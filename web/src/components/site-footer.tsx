@@ -12,6 +12,7 @@ const COLUMNS = [
       { href: "/#abilities", label: "What it does" },
       { href: "/#pricing", label: "Pricing" },
       { href: "/#faq", label: "Questions" },
+      { href: "/skydive-alternative", label: "Skydive alternative" },
       { href: "/account", label: "Your account" },
     ],
   },
