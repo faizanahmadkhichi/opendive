@@ -27,8 +27,13 @@ interface Sender {
 
 let sender: Promise<Sender> | undefined;
 
-/** Who the mail comes from: the account's first verified sender, asked for once. A failure is asked again. */
+/**
+ * Who the mail comes from: the address in the settings, which must be a verified sender of the account.
+ * Without one, the account's first verified sender, asked for once. A failure is asked again.
+ */
 function from(): Promise<Sender> {
+  const email = process.env.BREVO_SENDER?.trim();
+  if (email) return Promise.resolve({ name: "opendive", email });
   sender ??= brevo("/senders")
     .then(({ senders }: { senders?: (Sender & { active: boolean })[] }) => {
       const first = senders?.find((one) => one.active);
