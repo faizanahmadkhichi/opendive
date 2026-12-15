@@ -10,6 +10,7 @@ node_modules/
 
 # Local files
 .env
+.env.*.local
 /web/data/
 *.log
 .DS_Store

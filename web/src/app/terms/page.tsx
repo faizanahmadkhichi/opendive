@@ -34,7 +34,7 @@ export default function TermsPage() {
         </li>
       </ul>
       <p>
-        Payments are taken by Dodo Payments, which sells the installer to you on our behalf and sends you the download by email. A new price never applies to what you have already paid for. For money back and cancelling, see the <Link href={COMPANY_PAGES.refunds.path}>refund policy</Link>.
+        Payments are taken by Dodo Payments, which sells the installer to you on our behalf. You download it from your account on this website. A new price never applies to what you have already paid for. For money back and cancelling, see the <Link href={COMPANY_PAGES.refunds.path}>refund policy</Link>.
       </p>
 
       <h2>The model is not included</h2>

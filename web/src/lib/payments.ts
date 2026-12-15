@@ -1,4 +1,5 @@
-import type { Account, Plan, Store } from "./store";
+import type { DatabaseSync } from "node:sqlite";
+import { lapsed, recordPurchase, type Plan } from "./purchases";
 
 /**
  * Whether a payment was made is asked of Dodo Payments itself. The checkout sends the buyer back with
@@ -56,38 +57,46 @@ function paidUntil(subscription: Subscription | null, products: Products): numbe
   return subscription?.status === "active" && subscription.product_id === products.yearly && !Number.isNaN(until) ? until : null;
 }
 
+/** What a claimed payment gave, and to whom. `fresh` is false when it had been claimed before. */
+export interface Claimed {
+  email: string;
+  plan: Plan;
+  fresh: boolean;
+}
+
 /**
  * Gives an account the plan a payment bought, once Dodo says it was paid and not given back. The
  * account is the one our link to the checkout named, or else the one with the payer's address, so it
  * does not matter who is signed in, or whether anyone is. Asked twice, it changes nothing.
  */
-export async function claim(store: Store, dodo: Dodo, paymentId: string, products: Products): Promise<Account | null> {
+export async function claim(db: DatabaseSync, dodo: Dodo, paymentId: string, products: Products): Promise<Claimed | null> {
   const payment = await dodo.payment(paymentId);
   if (payment?.status !== "succeeded" || payment.refund_status === "full") return null;
-  const account = store.account(text(payment.metadata?.account)) ?? store.accountByEmail(text(payment.customer?.email));
-  if (!account) return null;
+  const user =
+    db.prepare("SELECT id, email FROM users WHERE id = ?").get(Number(text(payment.metadata?.account)) || 0) ??
+    db.prepare("SELECT id, email FROM users WHERE email = ?").get(text(payment.customer?.email).trim().toLowerCase());
+  if (!user) return null;
+  const [userId, email] = [Number(user.id), String(user.email)];
 
   const subscriptionId = text(payment.subscription_id);
   if (subscriptionId) {
     const until = paidUntil(await dodo.subscription(subscriptionId), products);
     if (until === null) return null;
-    store.recordPurchase({ id: subscriptionId, accountId: account.id, plan: "yearly", until });
-    return account;
+    return { email, plan: "yearly", fresh: recordPurchase(db, { id: subscriptionId, userId, plan: "yearly", until }) };
   }
 
   const cart = Array.isArray(payment.product_cart) ? payment.product_cart : [];
   if (!cart.some((item) => text(item?.product_id) === products.lifetime)) return null;
-  store.recordPurchase({ id: paymentId, accountId: account.id, plan: "lifetime", until: null });
-  return account;
+  return { email, plan: "lifetime", fresh: recordPurchase(db, { id: paymentId, userId, plan: "lifetime", until: null }) };
 }
 
 /**
  * A yearly plan that has run out may have been paid for again since: Dodo renews it without telling
  * us. Asks about the account's last one, and moves its date on when it was.
  */
-export async function renew(store: Store, dodo: Dodo, accountId: string, now: number, products: Products): Promise<void> {
-  const lapsed = store.lapsed(accountId, now);
-  if (!lapsed) return;
-  const until = paidUntil(await dodo.subscription(lapsed.id), products);
-  if (until !== null && until > lapsed.until) store.recordPurchase({ id: lapsed.id, accountId, plan: "yearly", until });
+export async function renew(db: DatabaseSync, dodo: Dodo, userId: number, now: number, products: Products): Promise<void> {
+  const over = lapsed(db, userId, now);
+  if (!over) return;
+  const until = paidUntil(await dodo.subscription(over.id), products);
+  if (until !== null && until > over.until) recordPurchase(db, { id: over.id, userId, plan: "yearly", until });
 }

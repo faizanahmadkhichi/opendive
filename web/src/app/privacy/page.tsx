@@ -47,7 +47,7 @@ export default function PrivacyPage() {
 
       <h2>If you buy the installer</h2>
       <p>Payments are taken by Dodo Payments, not by us. It asks for your name, email address, billing address and payment details, and its own privacy policy covers them.</p>
-      <p>We are told your name, email address, country and what you bought, so we can help you and give money back. We never see your card number.</p>
+      <p>When you come back from paying, we ask it whether the payment was made, and are told your name, email address, country and what you bought, so your account gets its download and we can give money back. We never see your card number.</p>
 
       <h2>If you write to us</h2>
       <p>We keep your message and email address to answer you. We do not sell them, or anything else about you.</p>

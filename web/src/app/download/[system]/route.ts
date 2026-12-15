@@ -2,9 +2,9 @@ import { createReadStream, statSync } from "node:fs";
 import { join } from "node:path";
 import { Readable } from "node:stream";
 import { notFound, redirect } from "next/navigation";
-import { installersIn, isSystem } from "@/server/installers";
-import { currentAccount } from "@/server/session";
-import { installersDir, standing } from "@/server/settings";
+import { currentUser } from "@/lib/auth";
+import { installersIn, isSystem } from "@/lib/installers";
+import { installersDir, standing } from "@/lib/plan";
 
 /**
  * The newest installer for Windows or macOS, for an account that has paid. The file's name is never
@@ -14,9 +14,9 @@ export async function GET(_: Request, { params }: RouteContext<"/download/[syste
   const { system } = await params;
   if (!isSystem(system)) notFound();
 
-  const account = await currentAccount();
-  if (!account) redirect("/sign-in");
-  if (!(await standing(account.id)).paid) redirect("/account");
+  const user = await currentUser();
+  if (!user) redirect("/sign-in");
+  if (!(await standing(user.id)).paid) redirect("/account");
 
   const installer = installersIn(installersDir())[system];
   if (!installer) notFound();

@@ -1,6 +1,9 @@
 import { redirect } from "next/navigation";
-import { claim } from "@/server/payments";
-import { payments, products, store } from "@/server/settings";
+import { db } from "@/lib/db";
+import { notify } from "@/lib/notify";
+import { claim } from "@/lib/payments";
+import { payments, products } from "@/lib/plan";
+import { INSTALLER_PRICE } from "@/lib/pricing";
 
 /**
  * Where the checkout sends a buyer back to, with the id of their payment in the address. Anyone can
@@ -12,7 +15,8 @@ export async function GET(request: Request) {
   const [dodo, plans] = [payments(), products()];
   if (!paymentId || !dodo || !plans) redirect("/account");
 
-  const account = await claim(store(), dodo, paymentId, plans);
-  console.log(`payments: ${paymentId} ${account ? `gave ${account.email} a plan` : "is not confirmed"}`);
-  redirect(account ? "/account" : `/account?unconfirmed=${encodeURIComponent(paymentId)}`);
+  const claimed = await claim(db(), dodo, paymentId, plans);
+  // Once for each payment: opening this address again says nothing more.
+  if (claimed?.fresh) notify(`Payment: ${claimed.email} bought the ${claimed.plan} plan ($${INSTALLER_PRICE[claimed.plan]})`);
+  redirect(claimed ? "/account" : `/account?unconfirmed=${encodeURIComponent(paymentId)}`);
 }

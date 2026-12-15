@@ -25,10 +25,6 @@ export function SiteHeader() {
         <Link href="/#faq" className={navLink}>
           FAQ
         </Link>
-        {/* Signed out, it leads to signing in. */}
-        <Link href="/account" prefetch={false} className={navLink}>
-          Account
-        </Link>
       </nav>
       <div className="ml-auto flex items-center gap-1.5">
         <a

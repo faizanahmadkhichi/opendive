@@ -1,5 +1,5 @@
 import { expect, test } from "vitest";
-import { installersIn, newest } from "../src/server/installers";
+import { installersIn, newest } from "../src/lib/installers";
 
 test("the newest version of each system is the one handed out", () => {
   const files = ["opendive_0.9.0_x64_en-US.msi", "opendive_0.10.0_x64_en-US.msi", "opendive_0.2.1_universal.dmg", "opendive_0.10.0_universal.dmg", "notes.txt", "opendive.msi"];
