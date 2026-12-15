@@ -4,6 +4,7 @@ description = "What opendive does with a screen and a pointer, with no operating
 version.workspace = true
 edition.workspace = true
 rust-version.workspace = true
+license.workspace = true
 publish.workspace = true
 
 [dependencies]

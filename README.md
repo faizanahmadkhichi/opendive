@@ -92,3 +92,12 @@ To ask the real model about a picture by hand (this costs a little each time):
 ```sh
 cargo run -p opendive-model --example ask -- picture.png "click the Save button"
 ```
+
+## License
+
+Copyright © 2026 Sourabh Sinha.
+
+[GPL-3.0](LICENSE): use it, change it and share it, for free. If you share a changed version, share its
+source too, under the same license.
+
+The name opendive and its logo are not part of the license: give a version of your own another name.
