@@ -5,11 +5,11 @@ import { COMPANY_PAGES, companyPageMetadata } from "@/lib/company-pages";
 
 export const metadata = companyPageMetadata(COMPANY_PAGES.privacy);
 
-/** What this says must match what the app and the site do (src/instrumentation-client.ts). */
+/** What this says must match what the app and the site do (src/instrumentation-client.ts, src/lib/auth.ts). */
 export default function PrivacyPage() {
   if (!COMPANY) notFound();
   return (
-    <TextPage title={COMPANY_PAGES.privacy.title} intro="The app sends us nothing. This website records visits." updated="December 15, 2026">
+    <TextPage title={COMPANY_PAGES.privacy.title} intro="The app sends us nothing. This website records visits, and keeps your email address if you make an account." updated="December 15, 2026">
       <h2>The app</h2>
       <p>opendive has no accounts and no server of its own. What you ask for, your screen and your voice never come to us.</p>
       <p>They go to the model provider you chose, with your own key:</p>
@@ -30,10 +30,20 @@ export default function PrivacyPage() {
         <li>a replay of the visit: what the page showed, and how you scrolled, moved and clicked;</li>
         <li>your browser, your device and your IP address.</li>
       </ul>
-      <p>Anything typed into a field is masked. We do not log clicks apart from the replay, and the site has no accounts, so we do not know who you are.</p>
-      <p>No cookie is set. PostHog keeps a random number in your browser&apos;s storage to tell one visitor from another, and the site keeps your choice of light or dark there. Clear the site&apos;s data in your browser to remove both.</p>
+      <p>Anything typed into a field is masked, and we do not log clicks apart from the replay. Visits are never tied to an account, so they do not say who you are.</p>
+      <p>PostHog sets no cookie. It keeps a random number in your browser&apos;s storage to tell one visitor from another, and the site keeps your choice of light or dark there. Clear the site&apos;s data in your browser to remove both.</p>
       <p>Turn on &quot;Do Not Track&quot; in your browser and PostHog records nothing.</p>
       <p>As with any website, the company that hosts this one also receives your IP address when you open a page.</p>
+
+      <h2>If you make an account</h2>
+      <p>Signing in for the first time makes an account. We keep:</p>
+      <ul>
+        <li>your email address, and when the account was made;</li>
+        <li>each sign-in code, in a form we cannot read back, with the IP address that asked for it. That is how we limit how many are sent. Those over an hour old are deleted when the next one is asked for.</li>
+      </ul>
+      <p>The code comes by email, so the mail service that delivers it receives your address and the code.</p>
+      <p>We may be told of a new account in Slack, a messaging service, which then holds your address too.</p>
+      <p>Signing in sets two cookies for 30 days: one keeps you signed in, and one lets the page show &quot;Account&quot; in place of &quot;Sign in&quot;. Signing out removes both.</p>
 
       <h2>If you buy the installer</h2>
       <p>Payments are taken by Dodo Payments, not by us. It asks for your name, email address, billing address and payment details, and its own privacy policy covers them.</p>
