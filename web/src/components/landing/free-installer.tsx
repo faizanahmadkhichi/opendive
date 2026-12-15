@@ -4,7 +4,7 @@ import { OpeningSteps } from "@/components/opening-steps";
 import { SYSTEMS, type System } from "@/lib/installers";
 import { COFFEE_URL } from "@/lib/site";
 
-const FEATURES = ["The installer: no build tools", "No account and no card", "Your own key, model and provider"];
+const FEATURES = ["The installer: no build tools", "Free: no account, no card", "Your own key, model and provider"];
 
 /** The way to the installer while it is free (FREE_FOR_NOW in src/lib/pricing.ts), in place of the plans. */
 export function FreeInstaller() {

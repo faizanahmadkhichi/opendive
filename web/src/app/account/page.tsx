@@ -35,7 +35,6 @@ export default async function AccountPage({ searchParams }: { searchParams: Prom
       {paid || FREE_FOR_NOW ? (
         <>
           <h2>Download</h2>
-          {!paid && <p>Free for now.</p>}
           <div className="flex flex-wrap gap-2.5">
             {(Object.keys(SYSTEMS) as System[]).map((system) => {
               const installer = found[system];

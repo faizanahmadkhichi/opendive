@@ -20,7 +20,7 @@ export const metadata = companyPageMetadata({
 
 const ROWS: { what: string; opendive: string; skydive: string }[] = [
   { what: "Runs on", opendive: "Windows. The macOS code builds, but is untried", skydive: "Mac. Windows is “soon”" },
-  { what: "To get it", opendive: FREE_FOR_NOW ? "Free for now, and always free from source" : `Free from source, or $${INSTALLER_PRICE.yearly} a year, or $${INSTALLER_PRICE.lifetime} once`, skydive: "ChatGPT Pro, from $100 a month, or Business Premium" },
+  { what: "To get it", opendive: FREE_FOR_NOW ? "Free, as an installer or from source" : `Free from source, or $${INSTALLER_PRICE.yearly} a year, or $${INSTALLER_PRICE.lifetime} once`, skydive: "ChatGPT Pro, from $100 a month, or Business Premium" },
   { what: "Model use", opendive: "You pay your provider, at their price", skydive: "Inside the plan, shared with Work and Codex" },
   { what: "Model", opendive: "Any that can read a picture", skydive: "OpenAI's, with no choice of model" },
   { what: "Weekly limit", opendive: "None of ours. Your provider may have one", skydive: "Up to 5 hours on Pro 100, 10 on Pro 200" },

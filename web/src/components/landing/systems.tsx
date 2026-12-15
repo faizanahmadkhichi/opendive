@@ -1,4 +1,4 @@
-/** The systems there is an installer for, each with its mark. */
+/** The systems there is an installer for, each with its mark. They look like something to press, so they lead to the installers. */
 const SYSTEMS = [
   { name: "Windows", mark: "M0 0h11.4v11.4H0zM12.6 0H24v11.4H12.6zM0 12.6h11.4V24H0zM12.6 12.6H24V24H12.6z", size: 13 },
   {
@@ -10,13 +10,15 @@ const SYSTEMS = [
 
 export function Systems() {
   return (
-    <ul aria-label="Runs on" className="mt-6 flex justify-center gap-6 text-sm font-medium">
+    <ul aria-label="Runs on" className="mt-5 flex justify-center gap-2 text-sm font-medium">
       {SYSTEMS.map(({ name, mark, size }) => (
-        <li key={name} className="flex items-center gap-2">
-          <svg width={size} height={size} viewBox="0 0 24 24" fill="currentColor" aria-hidden="true">
-            <path d={mark} />
-          </svg>
-          {name}
+        <li key={name}>
+          <a href="#pricing" className="flex items-center gap-2 rounded-md px-2 py-1.5 transition-colors hover:text-primary-text">
+            <svg width={size} height={size} viewBox="0 0 24 24" fill="currentColor" aria-hidden="true">
+              <path d={mark} />
+            </svg>
+            {name}
+          </a>
         </li>
       ))}
     </ul>

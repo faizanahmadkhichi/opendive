@@ -77,7 +77,7 @@ export default function HomePage() {
 
         <Sheet id="pricing">
           <div className="text-center">
-            <Title first="Skip the build." second={FREE_FOR_NOW ? "Free for now." : "Pay yearly, or once."} />
+            <Title first="Skip the build." second={FREE_FOR_NOW ? "Just download it." : "Pay yearly, or once."} />
           </div>
           <div className="mt-10">
             {FREE_FOR_NOW ? <FreeInstaller /> : <PricingPlans />}

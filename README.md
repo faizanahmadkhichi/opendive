@@ -27,8 +27,8 @@ It has been run on Windows only. The macOS code compiles from the same source bu
 
 ## Install it
 
-The installer is free for now on [opendive.chat](https://opendive.chat), without an account. Building
-opendive from source, as below, is always free.
+The installer is free on [opendive.chat](https://opendive.chat), without an account. Building
+opendive from source, as below, is free too.
 
 The installers are not signed yet, so your computer warns you before it opens one.
 

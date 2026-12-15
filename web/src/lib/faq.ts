@@ -34,7 +34,7 @@ export const HOME_QUESTIONS: Question[] = [
   },
   {
     q: "What does it cost?",
-    a: `${FREE_FOR_NOW ? "The installer is free for now." : `The installer costs $${INSTALLER_PRICE.yearly} a year or $${INSTALLER_PRICE.lifetime} once.`} Building the app from the source is free. The model is not included: you pay your provider for what you use, at their price. The app shows what each goal cost: in dollars with OpenRouter, in tokens with OpenAI.`,
+    a: `${FREE_FOR_NOW ? "Nothing: the installer is free." : `The installer costs $${INSTALLER_PRICE.yearly} a year or $${INSTALLER_PRICE.lifetime} once.`} Building the app from the source is free${FREE_FOR_NOW ? " too" : ""}. The model is not included: you pay your provider for what you use, at their price. The app shows what each goal cost: in dollars with OpenRouter, in tokens with OpenAI.`,
   },
   {
     q: "Is there an installer?",
