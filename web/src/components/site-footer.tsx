@@ -7,22 +7,16 @@ const COLUMNS = [
     title: "Product",
     links: [
       { href: "#demo", label: "Try the demo" },
-      { href: "#features", label: "Features" },
+      { href: "#pricing", label: "Pricing" },
       { href: "#faq", label: "Questions" },
-    ],
-  },
-  {
-    title: "Get it",
-    links: [
-      { href: "#run", label: "Run it" },
-      { href: RUN_URL, label: "How to run it" },
-      { href: `${REPO_URL}#commands`, label: "Commands" },
     ],
   },
   {
     title: "Source",
     links: [
       { href: REPO_URL, label: "GitHub" },
+      { href: RUN_URL, label: "How to run it" },
+      { href: `${REPO_URL}#commands`, label: "Commands" },
       { href: `${REPO_URL}/issues`, label: "Issues" },
     ],
   },
@@ -38,7 +32,7 @@ export function SiteFooter() {
             <Wordmark />
             <p className="mt-4 max-w-xs text-sm text-muted-foreground">Tell your computer what to do, and watch it happen.</p>
           </div>
-          <nav aria-label="Footer" className="grid grid-cols-2 gap-x-6 gap-y-10 sm:grid-cols-3">
+          <nav aria-label="Footer" className="grid grid-cols-2 gap-x-6 gap-y-10">
             {COLUMNS.map(({ title, links }) => (
               <div key={title}>
                 <h2 className="text-sm font-semibold">{title}</h2>
