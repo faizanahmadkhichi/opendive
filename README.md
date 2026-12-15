@@ -3,6 +3,10 @@
 An open-source alternative to OpenAI's Skydive: tell your computer what to do and watch it happen.
 For Windows and macOS, with any provider and any model.
 
+![Asked to turn on Dark mode, opendive's pointer clicks Appearance, then the switch, and the screen goes dark](docs/goal.gif)
+
+<sub>The app's own window and pointer, over a made-up Settings window. A real model takes longer to answer.</sub>
+
 Currently supported:
 - ask for something in plain words: a model looks at your screen, carries out the next commands,
   looks again, and goes on until it says it is done,
@@ -34,6 +38,11 @@ press Enter.
 
 You can also write a command yourself: click **Look at the screen**, click a place on the picture, and press
 Enter.
+
+<p>
+  <img src="docs/talk.gif" width="48%" alt="While the microphone button is held the window listens, then it writes “turn on Dark mode” into the box">
+  <img src="docs/aim.gif" width="48%" alt="A click on the picture of the screen writes a click command, and dry-run shows where it would act">
+</p>
 
 ## Give it a model
 
@@ -85,6 +94,7 @@ There is no `key escape`: Esc is the key that stops a goal.
 | `app/src-tauri` | The windows, joined to the three crates. |
 | `app/src` | The interface. Its tests are in `app/tests`. |
 | `web` | The website. It is a project of its own: `pnpm --dir web install`, then `pnpm --dir web dev`. |
+| `docs` | The pictures in this file. |
 
 ## Tests
 
