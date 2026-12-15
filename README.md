@@ -27,7 +27,7 @@ It has been run on Windows only. The macOS code compiles from the same source bu
 
 ## Install it
 
-The installer is free for now on [opendive.chat](https://opendive.chat): sign in and download it. Building
+The installer is free for now on [opendive.chat](https://opendive.chat), without an account. Building
 opendive from source, as below, is always free.
 
 The installers are not signed yet, so your computer warns you before it opens one.
@@ -95,7 +95,7 @@ something in plain words. A command you write yourself is carried out on your co
 so is one with a part missing, such as `click 640`: it is answered with how to write it.
 
 When it starts, opendive asks opendive.chat which version is the newest, and its title bar says so when a newer
-one is out. Pressing that opens your account, where the installer is. Nothing is downloaded by itself.
+one is out. Pressing that opens the website, where the installer is. Nothing is downloaded by itself.
 
 Under the box is what the goal has cost so far, and once it ends the list has that and everything spent through
 opendive on this computer. Press the model's name to see the total at any time. OpenRouter says what it charged
@@ -176,7 +176,7 @@ cargo run -p opendive-model --example hear -- speech.wav
 
 Set the new `version` in `Cargo.toml`, commit it, then push a tag of the same number, such as `v0.1.1`. GitHub
 builds an installer for Windows and one for macOS, not signed yet, and puts them in a private Cloudflare R2
-bucket. The website hands out the newest from there to anyone signed in, within five minutes and with
+bucket. The website hands out the newest from there to anyone, within five minutes and with
 nothing to copy, so try a build of your own before you push the tag. None is put in a GitHub
 release, so they can be sold again: `FREE_FOR_NOW` in `web/src/lib/pricing.ts` says whether they are.
 

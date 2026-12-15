@@ -24,7 +24,7 @@ export default function TermsPage() {
       </p>
 
       <h2>The installer</h2>
-      {FREE_FOR_NOW && <p>The installer is free for now: sign in and download it from your account. We may charge for it again later. The plans below are for those who paid for one.</p>}
+      {FREE_FOR_NOW && <p>The installer is free for now: download it from this website, without an account. We may charge for it again later. The plans below are for those who paid for one.</p>}
       <p>{FREE_FOR_NOW ? "The installer" : "You pay for the installer and for each new version of it. It"} is not signed yet, so Windows and macOS warn before they open it.</p>
       <ul>
         <li>

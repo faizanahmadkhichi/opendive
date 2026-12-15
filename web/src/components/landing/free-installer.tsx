@@ -1,8 +1,9 @@
 import { Check, Download } from "lucide-react";
-import Link from "next/link";
 import { InstallerNotes } from "@/components/landing/pricing-plans";
+import { OpeningSteps } from "@/components/opening-steps";
+import { SYSTEMS, type System } from "@/lib/installers";
 
-const FEATURES = ["The installer: no build tools", "For Windows and macOS", "Your own key, model and provider"];
+const FEATURES = ["The installer: no build tools", "No account and no card", "Your own key, model and provider"];
 
 /** The way to the installer while it is free (FREE_FOR_NOW in src/lib/pricing.ts), in place of the plans. */
 export function FreeInstaller() {
@@ -17,11 +18,17 @@ export function FreeInstaller() {
             </li>
           ))}
         </ul>
-        {/* The account page asks a visitor who is signed out to sign in first. */}
-        <Link href="/account" className="btn btn-ink mt-7 w-full">
-          <Download size={14} /> Download
-        </Link>
-        <p className="mt-3 text-center text-[13px] text-muted-foreground">Sign in with your email. No card.</p>
+        <div className="mt-7 mb-6 grid grid-cols-2 gap-2.5">
+          {(Object.keys(SYSTEMS) as System[]).map((system) => (
+            // Not a Link: this is a file to save, not a page to open.
+            <a key={system} href={`/download/${system}`} className="btn btn-ink">
+              <Download size={14} /> {SYSTEMS[system].name}
+            </a>
+          ))}
+        </div>
+        <div className="text-sm">
+          <OpeningSteps />
+        </div>
       </div>
 
       <InstallerNotes />

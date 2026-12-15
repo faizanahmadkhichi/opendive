@@ -1,6 +1,6 @@
 /**
- * While true, the installer is free: anyone signed in may download it, and the site shows no price and
- * sells nothing. Set it to false to sell it again, with the prices and plans below.
+ * While true, the installer is free: anyone may download it, without an account, and the site shows
+ * no price and sells nothing. Set it to false to sell it again, with the prices and plans below.
  */
 export const FREE_FOR_NOW: boolean = true;
 
