@@ -13,6 +13,14 @@ export const HOME_QUESTIONS: Question[] = [
     a: "It has been run on Windows. The macOS code builds from the same source, but nobody has tried it yet.",
   },
   {
+    q: "Can I talk to it?",
+    a: "Yes. Press the microphone once and talk: what you say is sent when you pause, also while it works and when it asks you something. It listens until you press again, so close it when you talk to someone else. A server of your own needs a speech model for this.",
+  },
+  {
+    q: "Can I step in while it works?",
+    a: "Yes. Say or write what to change, and it goes on from there. Move the mouse and it waits until you let go, then looks at the screen again. Typing on your keyboard is not noticed yet.",
+  },
+  {
     q: "Which models can I use?",
     a: "Any model that can read a picture. Add an OpenRouter or OpenAI key, or point it at any other server that speaks the same chat API, such as one on your own machine.",
   },
@@ -26,7 +34,7 @@ export const HOME_QUESTIONS: Question[] = [
   },
   {
     q: "What does it cost?",
-    a: `The installer costs $${INSTALLER_PRICE.yearly} a year or $${INSTALLER_PRICE.lifetime} once. Building the app from the source is free. The model is not included: you pay your provider for what you use, at their price.`,
+    a: `The installer costs $${INSTALLER_PRICE.yearly} a year or $${INSTALLER_PRICE.lifetime} once. Building the app from the source is free. The model is not included: you pay your provider for what you use, at their price. The app shows what each goal cost: in dollars with OpenRouter, in tokens with OpenAI.`,
   },
   {
     q: "Is there an installer?",
