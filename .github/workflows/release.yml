@@ -11,8 +11,8 @@ permissions:
   contents: read
 
 env:
-  R2_ACCOUNT_ID: ${{ secrets.R2_ACCOUNT_ID }}
-  R2_BUCKET: ${{ secrets.R2_BUCKET }}
+  S3_ENDPOINT_URL: ${{ secrets.S3_ENDPOINT_URL }}
+  STORAGE_BUCKET: ${{ secrets.STORAGE_BUCKET }}
 
 jobs:
   check:
@@ -22,10 +22,10 @@ jobs:
       # The installers take their version from Cargo.toml, so a tag that says another one stops here.
       - run: grep -Fxq "version = \"${GITHUB_REF_NAME#v}\"" Cargo.toml || { echo "::error::$GITHUB_REF_NAME is not the version in Cargo.toml"; exit 1; }
       # Building takes long, so a missing bucket is found first.
-      - run: aws s3 ls "s3://$R2_BUCKET" --endpoint-url "https://$R2_ACCOUNT_ID.r2.cloudflarestorage.com"
+      - run: aws s3 ls "s3://$STORAGE_BUCKET" --endpoint-url "$S3_ENDPOINT_URL"
         env:
-          AWS_ACCESS_KEY_ID: ${{ secrets.R2_ACCESS_KEY_ID }}
-          AWS_SECRET_ACCESS_KEY: ${{ secrets.R2_SECRET_ACCESS_KEY }}
+          AWS_ACCESS_KEY_ID: ${{ secrets.S3_ACCESS_KEY_ID }}
+          AWS_SECRET_ACCESS_KEY: ${{ secrets.S3_SECRET_ACCESS_KEY }}
           AWS_DEFAULT_REGION: auto
 
   build:
@@ -58,11 +58,11 @@ jobs:
       - run: pnpm --dir app install --frozen-lockfile
       # This builds the frontend too.
       - run: pnpm --dir app tauri build ${{ matrix.args }}
-      - run: aws s3 cp ${{ matrix.installer }} "s3://$R2_BUCKET/" --endpoint-url "https://$R2_ACCOUNT_ID.r2.cloudflarestorage.com"
+      - run: aws s3 cp ${{ matrix.installer }} "s3://$STORAGE_BUCKET/" --endpoint-url "$S3_ENDPOINT_URL"
         shell: bash
         env:
-          AWS_ACCESS_KEY_ID: ${{ secrets.R2_ACCESS_KEY_ID }}
-          AWS_SECRET_ACCESS_KEY: ${{ secrets.R2_SECRET_ACCESS_KEY }}
+          AWS_ACCESS_KEY_ID: ${{ secrets.S3_ACCESS_KEY_ID }}
+          AWS_SECRET_ACCESS_KEY: ${{ secrets.S3_SECRET_ACCESS_KEY }}
           AWS_DEFAULT_REGION: auto
           # R2 does not take every checksum the tool adds by itself.
           AWS_REQUEST_CHECKSUM_CALCULATION: when_required

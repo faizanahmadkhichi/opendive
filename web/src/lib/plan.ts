@@ -16,9 +16,9 @@ const setting = (name: string) => process.env[name]?.trim() ?? "";
 /** How long the list of installers is remembered: a new version is on the site within this time. */
 const LIST_KEPT_MS = 5 * 60 * 1000;
 
-const r2 = { account: setting("R2_ACCOUNT_ID"), name: setting("R2_BUCKET"), id: setting("R2_ACCESS_KEY_ID"), secret: setting("R2_SECRET_ACCESS_KEY") };
+const r2 = { endpoint: setting("S3_ENDPOINT_URL"), name: setting("STORAGE_BUCKET"), id: setting("S3_ACCESS_KEY_ID"), secret: setting("S3_SECRET_ACCESS_KEY") };
 /** The bucket the installers are in. Null unless all four settings are there: then they are in the folder. */
-const store = Object.values(r2).every(Boolean) ? remembered(bucket(r2.account, r2.name, r2), LIST_KEPT_MS) : null;
+const store = Object.values(r2).every(Boolean) ? remembered(bucket(r2.endpoint, r2.name, r2), LIST_KEPT_MS) : null;
 
 /** The folder the installers are in when there is no bucket. */
 const installersDir = () => setting("INSTALLERS_DIR") || "data/installers";

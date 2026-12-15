@@ -48,9 +48,9 @@ export function signed(address: string, key: BucketKey, { now = new Date(), regi
   return `${url.origin}${url.pathname}?${query}&X-Amz-Signature=${hmac(signingKey, toSign).toString("hex")}`;
 }
 
-/** The bucket over the network. `send` is the way out, so a test can stand in for it. */
-export function bucket(account: string, name: string, key: BucketKey, send: typeof fetch = fetch): Bucket {
-  const root = `https://${account}.r2.cloudflarestorage.com/${name}`;
+/** The bucket called `name` at R2's `endpoint`, over the network. `send` is the way out, so a test can stand in for it. */
+export function bucket(endpoint: string, name: string, key: BucketKey, send: typeof fetch = fetch): Bucket {
+  const root = `${endpoint.replace(/\/+$/, "")}/${name}`;
   async function get(address: string) {
     // The time is for the answer to start. A large file may take longer than that to arrive.
     const late = new AbortController();

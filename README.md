@@ -179,8 +179,8 @@ bucket. The website hands out the newest from there to accounts that have paid, 
 nothing to copy, so try a build of your own before you push the tag. The installers are sold: none is put in a
 GitHub release.
 
-This needs four repository secrets: `R2_ACCOUNT_ID`, `R2_BUCKET`, and `R2_ACCESS_KEY_ID` with
-`R2_SECRET_ACCESS_KEY`, a key that may write to that bucket. The website has settings of the same names, with a
+This needs four repository secrets: `S3_ENDPOINT_URL`, `STORAGE_BUCKET`, and `S3_ACCESS_KEY_ID` with
+`S3_SECRET_ACCESS_KEY`, a key that may write to that bucket. The website has settings of the same names, with a
 key that may only read: see `web/.env.example`.
 
 To build the one for your own system, run `pnpm --dir app tauri build`. It is put in `target/release/bundle`.

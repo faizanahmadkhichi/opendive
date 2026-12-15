@@ -2,6 +2,8 @@ import { expect, test, vi } from "vitest";
 import { type Bucket, bucket, remembered, signed } from "../src/lib/bucket";
 
 const KEY = { id: "AKIAIOSFODNN7EXAMPLE", secret: "wJalrXUtnFEMI/K7MDENG/bPxRfiCYEXAMPLEKEY" };
+/** With a slash at its end, as it may be pasted. */
+const ENDPOINT = "https://me.r2.cloudflarestorage.com/";
 
 /** A stand-in for the network: what was asked for, and one answer to all of it. */
 function network(answer: () => Response) {
@@ -20,10 +22,10 @@ test("an address is signed as in the example of the AWS documentation", () => {
 
 test("the files of the bucket are listed and opened, with a signature and without the secret", async () => {
   const listing = network(() => new Response("<ListBucketResult><Contents><Key>a_1.0.0.msi</Key></Contents><Contents><Key>b_1.0.0.dmg</Key></Contents></ListBucketResult>"));
-  expect(await bucket("me", "installers", KEY, listing.send).list()).toEqual(["a_1.0.0.msi", "b_1.0.0.dmg"]);
+  expect(await bucket(ENDPOINT, "installers", KEY, listing.send).list()).toEqual(["a_1.0.0.msi", "b_1.0.0.dmg"]);
 
   const file = network(() => new Response("bytes", { headers: { "Content-Length": "5" } }));
-  const { body, size } = await bucket("me", "installers", KEY, file.send).open("a 1.0.0.msi");
+  const { body, size } = await bucket(ENDPOINT, "installers", KEY, file.send).open("a 1.0.0.msi");
   expect([await new Response(body).text(), size]).toEqual(["bytes", "5"]);
 
   expect(listing.asked[0].origin + listing.asked[0].pathname).toBe("https://me.r2.cloudflarestorage.com/installers");
@@ -36,7 +38,7 @@ test("the files of the bucket are listed and opened, with a signature and withou
 
 test("a refusal is not taken for a file", async () => {
   const { send } = network(() => new Response("<Error/>", { status: 403 }));
-  await expect(bucket("me", "installers", KEY, send).open("a.msi")).rejects.toThrow("403");
+  await expect(bucket(ENDPOINT, "installers", KEY, send).open("a.msi")).rejects.toThrow("403");
 });
 
 test("the list is read once in a while, and the last one stands in when it cannot be read", async () => {
