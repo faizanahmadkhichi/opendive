@@ -7,6 +7,8 @@ use opendive_core::ModelError;
 
 /// The model to use. Any model the server offers that can read a picture.
 pub const MODEL: &str = "OPENDIVE_MODEL";
+/// The model that writes speech down. Any model the server offers for that.
+pub const SPEECH_MODEL: &str = "OPENDIVE_SPEECH_MODEL";
 /// `openrouter` or `openai`, to choose between two keys that are both set.
 pub const PROVIDER: &str = "OPENDIVE_PROVIDER";
 /// The address of any other server that speaks the same chat API, such as a local one.
@@ -49,6 +51,15 @@ impl Provider {
         }
     }
 
+    /// The model that writes speech down when none is named.
+    fn default_speech_model(self) -> Option<&'static str> {
+        match self {
+            Self::OpenRouter => Some("openai/whisper-large-v3"),
+            Self::OpenAi => Some("gpt-transcribe"),
+            Self::Other => None,
+        }
+    }
+
     fn named(name: &str) -> Option<Self> {
         match name.to_ascii_lowercase().as_str() {
             "openrouter" => Some(Self::OpenRouter),
@@ -64,6 +75,11 @@ pub struct Config {
     /// Where the chat request is sent.
     pub url: String,
     pub model: String,
+    /// Where speech is sent to be written down: the same server as the chat request.
+    pub speech_url: String,
+    /// The model that writes speech down. Another server has none until it is named, and only
+    /// speech needs it, so a setup without it is still good for goals that are typed.
+    pub speech_model: Option<String>,
     key: Option<String>,
 }
 
@@ -89,12 +105,16 @@ impl Config {
         let model = var(MODEL)
             .or_else(|| provider.default_model().map(str::to_owned))
             .ok_or_else(|| ModelError::NotSetUp(format!("Name the model to use in {MODEL}.")))?;
+        let speech_model = var(SPEECH_MODEL).or_else(|| provider.default_speech_model().map(str::to_owned));
         let base = var(BASE_URL).unwrap_or_else(|| provider.base_url().to_owned());
+        let base = base.trim_end_matches('/');
 
         Ok(Self {
             provider,
-            url: format!("{}/chat/completions", base.trim_end_matches('/')),
+            url: format!("{base}/chat/completions"),
             model,
+            speech_url: format!("{base}/audio/transcriptions"),
+            speech_model,
             key,
         })
     }
@@ -116,6 +136,8 @@ impl fmt::Debug for Config {
             .field("provider", &self.provider)
             .field("url", &self.url)
             .field("model", &self.model)
+            .field("speech_url", &self.speech_url)
+            .field("speech_model", &self.speech_model)
             .field("key", &self.key.as_ref().map(|_| "<hidden>"))
             .finish()
     }

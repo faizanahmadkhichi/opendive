@@ -70,10 +70,18 @@
   to { background-position: -120% 0; }
 }
 
+/* The microphone is open: its button is lit, and a ring leaves it again and again. */
+.btn.hearing { background: var(--danger); color: #fff; animation: hear 1400ms var(--ease-out) infinite; }
+@keyframes hear {
+  from { box-shadow: 0 0 0 0 color-mix(in oklch, var(--danger) 50%, transparent); }
+  to { box-shadow: 0 0 0 8px transparent; }
+}
+
 @media (prefers-reduced-motion: reduce) {
   .btn:active { transform: none; }
   .arrive, .aim { animation: none; }
   .looking::after { animation: none; opacity: 0; }
+  .btn.hearing { animation: none; box-shadow: none; }
 }
 
 /* The model is being asked: a small ring that turns. */

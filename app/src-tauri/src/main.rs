@@ -29,7 +29,9 @@ fn main() {
             commands::model,
             commands::look,
             commands::send,
-            commands::stop
+            commands::stop,
+            commands::listen,
+            commands::heard
         ])
         .setup(|app| {
             overlay::open(app.handle())?;

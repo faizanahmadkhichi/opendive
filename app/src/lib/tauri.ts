@@ -12,6 +12,8 @@ export const tauriDesktop: Desktop = {
   look: () => invoke<Shot>("look"),
   send: (line) => invoke<Ending | null>("send", { line }),
   stop: () => invoke("stop"),
+  listen: () => invoke("listen"),
+  heard: () => invoke<string>("heard"),
   onProgress: (handler) => {
     const listening = listen<Progress>("progress", (event) => handler(event.payload));
     return () => void listening.then((stop) => stop());

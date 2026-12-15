@@ -329,6 +329,175 @@ describe("Panel", () => {
     });
   });
 
+  describe("with the microphone", () => {
+    const microphone = () => button("Hold to talk");
+    const pointer = (kind: string) => act(async () => void microphone().dispatchEvent(new MouseEvent(kind, { bubbles: true, cancelable: true, button: 0 })));
+    const key = (kind: string, init: KeyboardEventInit) => act(async () => void window.dispatchEvent(new KeyboardEvent(kind, { bubbles: true, cancelable: true, ...init })));
+    const say = (words: string) => act(async () => desktop.say(words));
+    const heard = () => desktop.requests.filter((request) => request === "listen" || request === "heard");
+
+    it("listens for as long as its button is held", async () => {
+      await start();
+
+      await pointer("pointerdown");
+
+      expect(heard()).toEqual(["listen"]);
+      expect(microphone().getAttribute("aria-pressed")).toBe("true");
+      expect(note().textContent).toBe("Listening. Let go when you are done.");
+    });
+
+    it("has what was said written down once the button is let go", async () => {
+      await start();
+      await pointer("pointerdown");
+
+      await pointer("pointerup");
+
+      expect(heard()).toEqual(["listen", "heard"]);
+      expect(microphone().getAttribute("aria-pressed")).toBe("false");
+      expect(microphone().disabled).toBe(true);
+      expect(note().textContent).toBe("Writing down what you said.");
+    });
+
+    it("puts the words in the box and sends nothing", async () => {
+      await start();
+      await pointer("pointerdown");
+      await pointer("pointerup");
+
+      await say("turn on dark mode");
+
+      expect(field().value).toBe("turn on dark mode");
+      expect(desktop.sent("send")).toEqual([]);
+      expect(microphone().disabled).toBe(false);
+      expect(note().textContent).toBe("Dry-run shows where it would act. Nothing is clicked or typed.");
+      expect(document.activeElement).toBe(field());
+    });
+
+    it("puts the words after what is already written", async () => {
+      await start();
+      await type(field(), "open the settings and ");
+      await pointer("pointerdown");
+      await pointer("pointerup");
+
+      await say("turn on dark mode");
+
+      expect(field().value).toBe("open the settings and turn on dark mode");
+    });
+
+    it("says so when nothing was heard, and keeps what was written", async () => {
+      await start();
+      await type(field(), "open the settings");
+      await pointer("pointerdown");
+      await pointer("pointerup");
+
+      await say("");
+
+      expect(note().textContent).toBe("Nothing was heard. Hold it down while you speak.");
+      expect(field().value).toBe("open the settings");
+    });
+
+    it("says at once why the microphone could not be opened", async () => {
+      desktop.noMicrophone = "No microphone was found.";
+      await start();
+
+      await pointer("pointerdown");
+
+      expect(note().textContent).toBe("No microphone was found.");
+      expect(note().getAttribute("role")).toBe("alert");
+      expect(microphone().getAttribute("aria-pressed")).toBe("false");
+
+      await pointer("pointerup");
+      expect(heard()).toEqual(["listen"]);
+    });
+
+    it("shows why the words could not be written down", async () => {
+      await start();
+      await pointer("pointerdown");
+      await pointer("pointerup");
+
+      await act(async () => desktop.mishear("The model could not be reached: timeout"));
+
+      expect(note().textContent).toBe("The model could not be reached: timeout");
+      expect(field().value).toBe("");
+      expect(microphone().disabled).toBe(false);
+    });
+
+    it("opens with one press and closes with the next, for a screen reader that cannot hold a button", async () => {
+      await start();
+
+      await click(microphone());
+      expect(heard()).toEqual(["listen"]);
+      expect(microphone().getAttribute("aria-pressed")).toBe("true");
+
+      await click(microphone());
+      await say("look again");
+
+      expect(heard()).toEqual(["listen", "heard"]);
+      expect(field().value).toBe("look again");
+    });
+
+    it("does not take the click that ends a hold with the mouse for a press", async () => {
+      await start();
+      await pointer("pointerdown");
+      await pointer("pointerup");
+
+      await act(async () => void microphone().dispatchEvent(new MouseEvent("click", { bubbles: true, cancelable: true, detail: 1 })));
+
+      expect(heard()).toEqual(["listen", "heard"]);
+    });
+
+    it("listens while Ctrl+Space is held, anywhere in the window", async () => {
+      await start();
+
+      await key("keydown", { code: "Space", key: " ", ctrlKey: true });
+      // A key that is held says so again and again.
+      await key("keydown", { code: "Space", key: " ", ctrlKey: true, repeat: true });
+      expect(heard()).toEqual(["listen"]);
+      expect(note().textContent).toBe("Listening. Let go when you are done.");
+
+      await key("keyup", { code: "Space", key: " ", ctrlKey: true });
+      await say("look again");
+
+      expect(heard()).toEqual(["listen", "heard"]);
+      expect(field().value).toBe("look again");
+    });
+
+    it("stops listening when Ctrl is let go first", async () => {
+      await start();
+      await key("keydown", { code: "Space", key: " ", ctrlKey: true });
+
+      await key("keyup", { code: "ControlLeft", key: "Control" });
+
+      expect(heard()).toEqual(["listen", "heard"]);
+    });
+
+    it("stops listening when another window comes in front", async () => {
+      await start();
+      await key("keydown", { code: "Space", key: " ", ctrlKey: true });
+
+      await act(async () => void window.dispatchEvent(new Event("blur")));
+
+      expect(heard()).toEqual(["listen", "heard"]);
+    });
+
+    it("leaves Space alone when Ctrl is not held", async () => {
+      await start();
+
+      await key("keydown", { code: "Space", key: " " });
+
+      expect(heard()).toEqual([]);
+    });
+
+    it("does not listen while a goal is worked on", async () => {
+      await start();
+      await run("open the settings");
+
+      expect(microphone().disabled).toBe(true);
+      await key("keydown", { code: "Space", key: " ", ctrlKey: true });
+
+      expect(heard()).toEqual([]);
+    });
+  });
+
   it("minimizes and closes its window", async () => {
     await start();
 

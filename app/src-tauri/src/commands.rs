@@ -7,8 +7,8 @@ use std::time::Instant;
 use base64::Engine;
 use base64::engine::general_purpose::STANDARD;
 use opendive_core::{Agent, Display, Ending, Event, Executor, FRAME_WIDTH, Mode, Session, Size, Step, Stop, Written};
-use opendive_model::{ChatModel, Config};
-use opendive_platform::{SystemInput, SystemScreen};
+use opendive_model::{ChatModel, Config, SpeechModel};
+use opendive_platform::{Listening, SystemInput, SystemScreen};
 use serde::Serialize;
 use tauri::{AppHandle, Emitter, Manager, State};
 
@@ -30,6 +30,8 @@ pub struct Desk {
     session: Mutex<Desktop>,
     /// Stops the goal being worked on. It is apart from the session, which a run keeps locked.
     stop: Stop,
+    /// The open microphone, from `listen` until `heard`. The rest of the time there is none.
+    listening: Mutex<Option<Listening>>,
 }
 
 impl Default for Desk {
@@ -37,6 +39,7 @@ impl Default for Desk {
         Self {
             session: Mutex::new(Session::new(SystemScreen, Executor::new(SystemInput))),
             stop: Stop::default(),
+            listening: Mutex::default(),
         }
     }
 }
@@ -45,6 +48,10 @@ impl Desk {
     fn session(&self) -> MutexGuard<'_, Desktop> {
         // A command that panicked left nothing half-done in the session, so it is still good.
         self.session.lock().unwrap_or_else(PoisonError::into_inner)
+    }
+
+    fn listening(&self) -> MutexGuard<'_, Option<Listening>> {
+        self.listening.lock().unwrap_or_else(PoisonError::into_inner)
     }
 }
 
@@ -146,6 +153,37 @@ pub fn send(app: AppHandle, desk: State<'_, Desk>, line: String) -> Result<Optio
             Event::Problem { line, message } => tell(&app, Progress::Problem { line, message }),
         })
         .map(Some)
+        .map_err(|error| error.to_string())
+}
+
+/// Opens the microphone, which stays open until `heard`. It is refused when what it hears
+/// could not be written down afterwards, so nobody speaks for nothing.
+#[tauri::command(async)]
+pub fn listen(desk: State<'_, Desk>) -> Result<(), String> {
+    speech_model()?;
+    let listening = Listening::start().map_err(|error| error.to_string())?;
+    // One that was left open is closed by being replaced.
+    *desk.listening() = Some(listening);
+    Ok(())
+}
+
+/// Closes the microphone and has what it heard written down. The answer is the words, or
+/// nothing when none were said. The sound goes to the model's provider and is not kept.
+#[tauri::command(async)]
+pub fn heard(desk: State<'_, Desk>) -> Result<String, String> {
+    let Some(listening) = desk.listening().take() else {
+        return Ok(String::new());
+    };
+    let sound = listening.finish();
+    if sound.too_short() {
+        return Ok(String::new());
+    }
+    speech_model()?.words(&sound).map_err(|error| error.to_string())
+}
+
+fn speech_model() -> Result<SpeechModel, String> {
+    Config::from_process()
+        .and_then(SpeechModel::over_http)
         .map_err(|error| error.to_string())
 }
 

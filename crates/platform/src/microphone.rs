@@ -1,0 +1,88 @@
+//! The microphone, with `cpal`: Windows, macOS and Linux behind one call.
+
+use std::sync::{Arc, Mutex, PoisonError};
+
+use cpal::traits::{DeviceTrait, HostTrait, StreamTrait};
+use cpal::{Device, ErrorKind, FromSample, Sample, SampleFormat, SizedSample, Stream, SupportedStreamConfig};
+use opendive_core::{DesktopError, Sound};
+
+/// The most that is kept, in seconds. Listening that nobody ended stops growing here.
+const LONGEST_SECS: usize = 120;
+
+/// What was heard so far: for each moment one sample per channel, from -1 to 1.
+type Heard = Arc<Mutex<Vec<f32>>>;
+
+/// The microphone, listening. It listens from when it starts until it is finished or dropped,
+/// and at no other time.
+pub struct Listening {
+    /// The open microphone. Dropping it closes the microphone.
+    stream: Stream,
+    heard: Heard,
+    rate: u32,
+    channels: u16,
+}
+
+impl Listening {
+    /// Opens the microphone the system has chosen and starts keeping what it hears.
+    pub fn start() -> Result<Self, DesktopError> {
+        let device = cpal::default_host().default_input_device().ok_or(DesktopError::NoMicrophone)?;
+        let config = device.default_input_config().map_err(failed)?;
+        let (rate, channels) = (config.sample_rate(), config.channels());
+        let most = rate as usize * usize::from(channels) * LONGEST_SECS;
+        let heard = Heard::default();
+        let stream = match config.sample_format() {
+            SampleFormat::F32 => open::<f32>(&device, config, heard.clone(), most),
+            SampleFormat::I32 => open::<i32>(&device, config, heard.clone(), most),
+            SampleFormat::I16 => open::<i16>(&device, config, heard.clone(), most),
+            SampleFormat::I8 => open::<i8>(&device, config, heard.clone(), most),
+            other => Err(DesktopError::Microphone(format!(
+                "it gives sound as {other}, which is not read yet"
+            ))),
+        }?;
+        stream.play().map_err(failed)?;
+        Ok(Self {
+            stream,
+            heard,
+            rate,
+            channels,
+        })
+    }
+
+    /// Closes the microphone and gives what it heard.
+    pub fn finish(self) -> Sound {
+        drop(self.stream);
+        let heard = self.heard.lock().unwrap_or_else(PoisonError::into_inner);
+        Sound::from_microphone(self.rate, self.channels, &heard)
+    }
+}
+
+/// Opens the microphone for samples of the kind `T`, each kept as a number from -1 to 1.
+fn open<T>(device: &Device, config: SupportedStreamConfig, heard: Heard, most: usize) -> Result<Stream, DesktopError>
+where
+    T: SizedSample,
+    f32: FromSample<T>,
+{
+    device
+        .build_input_stream(
+            config.into(),
+            move |samples: &[T], _: &_| {
+                let mut heard = heard.lock().unwrap_or_else(PoisonError::into_inner);
+                let room = most.saturating_sub(heard.len());
+                heard.extend(samples.iter().take(room).map(|&sample| f32::from_sample(sample)));
+            },
+            // A microphone pulled out in the middle of a word leaves what was heard until then.
+            |_| {},
+            None,
+        )
+        .map_err(failed)
+}
+
+fn failed(error: cpal::Error) -> DesktopError {
+    match error.kind() {
+        ErrorKind::DeviceNotAvailable => DesktopError::NoMicrophone,
+        ErrorKind::PermissionDenied => {
+            DesktopError::Microphone("the system does not let this app use it. Allow it in the system's privacy settings.".into())
+        }
+        _ => DesktopError::Microphone(error.to_string()),
+    }
+}

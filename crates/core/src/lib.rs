@@ -15,6 +15,7 @@ pub mod geometry;
 pub mod model;
 pub mod prompt;
 pub mod session;
+pub mod sound;
 
 pub use agent::{Agent, Ending, Event, Stop};
 pub use command::{Button, Command, Key, ParseError, Written};
@@ -25,3 +26,4 @@ pub use frame::Frame;
 pub use geometry::{Display, FrameMap, OutsideFrame, Point, Size, Spot};
 pub use model::{Ask, Model, ModelError, Turn};
 pub use session::{FRAME_WIDTH, Session};
+pub use sound::Sound;

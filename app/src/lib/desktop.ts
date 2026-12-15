@@ -36,6 +36,9 @@ export type Shot = { frame: Size; display: Display; preview: string; tookMs: num
 /** How a goal ended: the model said so, dry-run showed its first turn, someone stopped it, or its turns ran out. */
 export type Ending = { reason: "done"; summary: string } | { reason: "shown" } | { reason: "stopped" } | { reason: "out-of-turns" };
 
+/** The microphone: closed, open while the person talks, or closed again while their words are written down. */
+export type Voice = "off" | "listening" | "writing";
+
 /** What happens while something that was sent is worked on. */
 export type Progress =
   /** The screen is being looked at and the model asked. Turns count from 1. `esc`: the Esc key will stop the run. */
@@ -62,6 +65,10 @@ export interface Desktop {
   send(line: string): Promise<Ending | null>;
   /** Ends the goal being worked on, before its next command. */
   stop(): Promise<void>;
+  /** Opens the microphone, which listens until `heard`. Rejects with why it could not. */
+  listen(): Promise<void>;
+  /** Closes the microphone. Resolves with the words that were said, or "" when none were. */
+  heard(): Promise<string>;
   /** Calls `handler` as things happen. Returns how to stop listening. */
   onProgress(handler: (progress: Progress) => void): () => void;
   minimize(): void;

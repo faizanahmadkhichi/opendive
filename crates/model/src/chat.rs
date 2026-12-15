@@ -7,13 +7,10 @@ use opendive_core::{Ask, Model, ModelError};
 use serde_json::{Value, json};
 
 use crate::config::Config;
-use crate::transport::{HttpTransport, Transport};
+use crate::transport::{HttpTransport, JSON, Transport};
 
 /// How finely the picture is kept, from 1 to 100. Small text must stay readable.
 const PICTURE_QUALITY: u8 = 85;
-
-/// The most of a server's answer quoted in an error.
-const QUOTED: usize = 300;
 
 pub struct ChatModel<T = HttpTransport> {
     config: Config,
@@ -60,31 +57,10 @@ impl<T: Transport> Model for ChatModel<T> {
         let body = self.body(ask)?.to_string();
         let answer = self
             .transport
-            .post(&self.config.url, self.config.key(), &body)
+            .post(&self.config.url, self.config.key(), JSON, body.as_bytes())
             .map_err(ModelError::Unreachable)?;
-        let parsed: Option<Value> = serde_json::from_str(&answer.body).ok();
-        if !(200..300).contains(&answer.status) {
-            return Err(ModelError::Refused {
-                status: answer.status,
-                message: parsed.as_ref().and_then(error_message).unwrap_or_else(|| quoted(&answer.body)),
-            });
-        }
-        let parsed = parsed.ok_or_else(|| ModelError::Unreadable(quoted(&answer.body)))?;
-        // Some servers answer 200 with an error inside.
-        if let Some(message) = error_message(&parsed) {
-            return Err(ModelError::Refused {
-                status: answer.status,
-                message,
-            });
-        }
-        reply_text(&parsed).ok_or_else(|| ModelError::Unreadable(quoted(&answer.body)))
+        reply_text(&answer.json()?).ok_or_else(|| answer.unreadable())
     }
-}
-
-/// The message in `{"error": {"message": "…"}}` or `{"error": "…"}`.
-fn error_message(body: &Value) -> Option<String> {
-    let error = body.get("error")?;
-    error.get("message").unwrap_or(error).as_str().map(str::to_owned)
 }
 
 /// The text of the first choice: a plain string, or the text parts of a list joined.
@@ -97,16 +73,5 @@ fn reply_text(body: &Value) -> Option<String> {
             (!texts.is_empty()).then(|| texts.join("\n"))
         }
         _ => None,
-    }
-}
-
-fn quoted(body: &str) -> String {
-    let body = body.trim();
-    if body.is_empty() {
-        return "the answer was empty".to_owned();
-    }
-    match body.char_indices().nth(QUOTED) {
-        Some((end, _)) => format!("{}…", &body[..end]),
-        None => body.to_owned(),
     }
 }

@@ -17,7 +17,7 @@ export const SHOT: Shot = {
  * else it is sent is a goal, which stays open until the test ends it with `finish` or `fail`.
  */
 export class FakeDesktop implements Desktop {
-  /** Every request, in order: "look", "send click 1 2", "setMode drive", "stop", "close". */
+  /** Every request, in order: "look", "send click 1 2", "setMode drive", "stop", "listen", "heard", "close". */
   requests: string[] = [];
   current: Mode = "dry-run";
   shot: Shot = SHOT;
@@ -25,8 +25,11 @@ export class FakeDesktop implements Desktop {
   modelName = "test-model";
   /** When set, look and send are refused with this sentence. */
   refusal = "";
+  /** When set, the microphone cannot be opened, with this sentence. */
+  noMicrophone = "";
   private handlers = new Set<(progress: Progress) => void>();
   private goal: { resolve: (ending: Ending) => void; reject: (reason: string) => void } | null = null;
+  private speech: { resolve: (words: string) => void; reject: (reason: string) => void } | null = null;
 
   sent(prefix: string): string[] {
     return this.requests.filter((request) => request.startsWith(prefix));
@@ -69,6 +72,31 @@ export class FakeDesktop implements Desktop {
     this.requests.push("stop");
     this.tell({ kind: "stopping" });
     return Promise.resolve();
+  }
+
+  listen(): Promise<void> {
+    this.requests.push("listen");
+    return this.noMicrophone ? Promise.reject(this.noMicrophone) : Promise.resolve();
+  }
+
+  /** Stays open, as while the words are written down, until the test ends it with `say` or `mishear`. */
+  heard(): Promise<string> {
+    this.requests.push("heard");
+    return new Promise((resolve, reject) => {
+      this.speech = { resolve, reject };
+    });
+  }
+
+  /** What was said into the microphone comes back as these words. Wrap it in `act`. */
+  say(words: string): void {
+    this.speech?.resolve(words);
+    this.speech = null;
+  }
+
+  /** What was said could not be written down, for this reason. */
+  mishear(reason: string): void {
+    this.speech?.reject(reason);
+    this.speech = null;
   }
 
   onProgress(handler: (progress: Progress) => void): () => void {

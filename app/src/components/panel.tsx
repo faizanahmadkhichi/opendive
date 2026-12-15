@@ -3,7 +3,7 @@ import { CommandBox } from "@/components/command-box";
 import { ScreenView } from "@/components/screen-view";
 import { StepList, type Entry, type EntryBody } from "@/components/step-list";
 import { TitleBar } from "@/components/title-bar";
-import { type Desktop, type Ending, type Mode, messageOf, type Point, type Shot, type Spot } from "@/lib/desktop";
+import { type Desktop, type Ending, type Mode, messageOf, type Point, type Shot, type Spot, type Voice } from "@/lib/desktop";
 
 /** What a run that ended without finishing leaves in the list. A run that finished has said so itself. */
 function endingNote(ending: Ending): string {
@@ -35,6 +35,9 @@ export function Panel({ desktop }: { desktop: Desktop }) {
   const [escStops, setEscStops] = useState(false);
   const [stopping, setStopping] = useState(false);
   const [error, setError] = useState("");
+  const [voice, setVoice] = useState<Voice>("off");
+  // The microphone being opened or open, for as long as the button or the key to talk is down.
+  const talking = useRef<Promise<void> | null>(null);
   const box = useRef<HTMLInputElement>(null);
   const nextId = useRef(1);
   // Whether anything was really done to the screen since the picture was taken.
@@ -142,6 +145,62 @@ export function Panel({ desktop }: { desktop: Desktop }) {
     }
   }
 
+  const talk = useCallback(() => {
+    if (talking.current || busy || voice !== "off") return;
+    const opened = desktop.listen();
+    talking.current = opened;
+    setVoice("listening");
+    setError("");
+    // A microphone that cannot be opened is said at once, not when the person has finished talking to it.
+    opened.catch((failure: unknown) => {
+      if (talking.current !== opened) return;
+      talking.current = null;
+      setVoice("off");
+      setError(messageOf(failure));
+    });
+  }, [desktop, busy, voice]);
+
+  const letGo = useCallback(async () => {
+    const opened = talking.current;
+    if (!opened) return;
+    talking.current = null;
+    setVoice("writing");
+    try {
+      await opened;
+      const words = await desktop.heard();
+      // The words go where typing would put them: after what is already written.
+      if (words) setLine((line) => (line.trim() ? `${line.trimEnd()} ${words}` : words));
+      setError(words ? "" : "Nothing was heard. Hold it down while you speak.");
+    } catch (failure) {
+      setError(messageOf(failure));
+    } finally {
+      setVoice("off");
+      box.current?.focus();
+    }
+  }, [desktop]);
+
+  // Ctrl+Space, held anywhere in the window, is the microphone button.
+  useEffect(() => {
+    const down = (event: KeyboardEvent) => {
+      if (event.code !== "Space" || !event.ctrlKey) return;
+      event.preventDefault();
+      if (!event.repeat) talk();
+    };
+    const up = (event: KeyboardEvent) => {
+      if (event.code === "Space" || event.key === "Control") void letGo();
+    };
+    // A key let go while another window is in front is never heard here.
+    const away = () => void letGo();
+    window.addEventListener("keydown", down);
+    window.addEventListener("keyup", up);
+    window.addEventListener("blur", away);
+    return () => {
+      window.removeEventListener("keydown", down);
+      window.removeEventListener("keyup", up);
+      window.removeEventListener("blur", away);
+    };
+  }, [talk, letGo]);
+
   function pick(place: Point) {
     setLine(`click ${place.x} ${place.y}`);
     setError("");
@@ -165,11 +224,14 @@ export function Panel({ desktop }: { desktop: Desktop }) {
           stoppable={working}
           stopping={stopping}
           escStops={escStops}
+          voice={voice}
           error={error}
           onChange={setLine}
           onMode={changeMode}
           onRun={run}
           onStop={() => void desktop.stop()}
+          onTalk={talk}
+          onLetGo={() => void letGo()}
         />
       </div>
     </main>
