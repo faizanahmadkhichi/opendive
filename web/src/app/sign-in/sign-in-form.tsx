@@ -1,12 +1,13 @@
 "use client";
 
 import { useActionState, useState } from "react";
+import { Captcha } from "@/components/captcha";
 import { signIn } from "./actions";
 
 const field = "h-10 w-full rounded-lg bg-surface px-3 text-[15px] ring-1 ring-black/[0.12] placeholder:text-ink-quiet dark:ring-white/[0.14]";
 
-/** Two steps in one place: the address, then the code mailed to it. */
-function Steps({ restart }: { restart: () => void }) {
+/** Two steps in one place: the address, then the code mailed to it. The robot checkbox, where there is one, is on the first. */
+function Steps({ captchaKey, restart }: { captchaKey: string; restart: () => void }) {
   const [state, action, pending] = useActionState(signIn, {});
 
   return (
@@ -20,7 +21,10 @@ function Steps({ restart }: { restart: () => void }) {
           <input name="code" aria-label="Code" placeholder="6-digit code" required autoFocus autoComplete="one-time-code" inputMode="numeric" pattern="[0-9]{6}" maxLength={6} className={`${field} tracking-[0.3em] tabular-nums placeholder:tracking-normal`} />
         </>
       ) : (
-        <input name="email" type="email" aria-label="Email" placeholder="you@example.com" required autoFocus autoComplete="email" defaultValue={state.email} className={field} />
+        <>
+          <input name="email" type="email" aria-label="Email" placeholder="you@example.com" required autoFocus autoComplete="email" defaultValue={state.email} className={field} />
+          {captchaKey && <Captcha siteKey={captchaKey} after={state} />}
+        </>
       )}
       {state.error && (
         <p role="alert" className="text-sm text-danger">
@@ -42,7 +46,7 @@ function Steps({ restart }: { restart: () => void }) {
 }
 
 /** Starting again is a new form: what the last one knew is dropped. */
-export function SignInForm() {
+export function SignInForm({ captchaKey }: { captchaKey: string }) {
   const [round, setRound] = useState(0);
-  return <Steps key={round} restart={() => setRound(round + 1)} />;
+  return <Steps key={round} captchaKey={captchaKey} restart={() => setRound(round + 1)} />;
 }
