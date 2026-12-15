@@ -1,5 +1,5 @@
 import clsx from "clsx";
-import { Check, CircleSlash, Keyboard, Mouse, MousePointer2, MousePointerClick, Timer } from "lucide-react";
+import { Check, CircleSlash, Grab, Keyboard, Mouse, MousePointer2, MousePointerClick, Timer } from "lucide-react";
 import { useEffect, useRef } from "react";
 import type { Command, Step } from "@/lib/desktop";
 import { stepPlace, stepTitle } from "@/lib/steps";
@@ -7,8 +7,10 @@ import { stepPlace, stepTitle } from "@/lib/steps";
 const ICONS: Record<Command["kind"], typeof Check> = {
   move: MousePointer2,
   click: MousePointerClick,
+  drag: Grab,
   scroll: Mouse,
   type: Keyboard,
+  key: Keyboard,
   wait: Timer,
   done: Check,
 };

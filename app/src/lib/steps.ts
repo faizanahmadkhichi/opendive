@@ -12,6 +12,8 @@ export function stepTitle(command: Command): string {
       const name = ["Click", "Double-click", "Triple-click"][command.count - 1] ?? "Click";
       return command.button === "left" ? name : `${command.button === "right" ? "Right" : "Middle"} ${name.toLowerCase()}`;
     }
+    case "drag":
+      return "Drag";
     case "scroll": {
       const parts = [turn(command.dy, "down", "up"), turn(command.dx, "right", "left")].filter(Boolean);
       return parts.length ? `Scroll ${parts.join(" and ")}` : "Scroll";
@@ -20,11 +22,20 @@ export function stepTitle(command: Command): string {
       const text = command.text.length > TEXT_SHOWN ? `${command.text.slice(0, TEXT_SHOWN)}…` : command.text;
       return `Type “${text}”`;
     }
+    case "key":
+      return `Press ${command.keys.map(keyName).join("+")}`;
     case "wait":
       return command.ms >= 1000 ? `Wait ${command.ms / 1000} s` : `Wait ${command.ms} ms`;
     case "done":
       return command.summary || "Done";
   }
+}
+
+/** A key as it is printed on a keyboard: "Ctrl", "Page Up", "T". */
+function keyName(key: string): string {
+  if (key === "pageup") return "Page Up";
+  if (key === "pagedown") return "Page Down";
+  return key.charAt(0).toUpperCase() + key.slice(1);
 }
 
 function turn(notches: number, forward: string, back: string): string {

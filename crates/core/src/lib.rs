@@ -17,7 +17,7 @@ pub mod prompt;
 pub mod session;
 
 pub use agent::{Agent, Ending, Event, Stop};
-pub use command::{Button, Command, ParseError, Written};
+pub use command::{Button, Command, Key, ParseError, Written};
 pub use desktop::{DesktopError, Input, Screen};
 pub use error::Error;
 pub use executor::{Executor, Mode, Step};

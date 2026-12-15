@@ -38,6 +38,156 @@ impl Button {
     }
 }
 
+/// A key of the keyboard, by its name in a command: `enter`, `ctrl`, `f4`, or a letter or digit.
+///
+/// Esc is not one of them: it is the key that stops a run, so a run cannot press it.
+#[derive(Debug, Clone, Copy, PartialEq, Eq, Serialize, Deserialize)]
+#[serde(into = "String", try_from = "String")]
+pub enum Key {
+    Ctrl,
+    Shift,
+    Alt,
+    /// The Windows key, which is Command on a Mac.
+    Win,
+    Enter,
+    Tab,
+    Backspace,
+    Delete,
+    Space,
+    Up,
+    Down,
+    Left,
+    Right,
+    Home,
+    End,
+    PageUp,
+    PageDown,
+    F1,
+    F2,
+    F3,
+    F4,
+    F5,
+    F6,
+    F7,
+    F8,
+    F9,
+    F10,
+    F11,
+    F12,
+    /// A letter or a digit, in lower case.
+    Char(char),
+}
+
+/// Every key with a name, in the order a model is told about them.
+const NAMED_KEYS: [Key; 29] = [
+    Key::Ctrl,
+    Key::Shift,
+    Key::Alt,
+    Key::Win,
+    Key::Enter,
+    Key::Tab,
+    Key::Backspace,
+    Key::Delete,
+    Key::Space,
+    Key::Up,
+    Key::Down,
+    Key::Left,
+    Key::Right,
+    Key::Home,
+    Key::End,
+    Key::PageUp,
+    Key::PageDown,
+    Key::F1,
+    Key::F2,
+    Key::F3,
+    Key::F4,
+    Key::F5,
+    Key::F6,
+    Key::F7,
+    Key::F8,
+    Key::F9,
+    Key::F10,
+    Key::F11,
+    Key::F12,
+];
+
+impl Key {
+    /// The name of every key that has one. Letters and digits are keys too, written as themselves.
+    pub fn names() -> impl Iterator<Item = String> {
+        NAMED_KEYS.iter().map(Key::to_string)
+    }
+
+    /// Whether this is a key held down while another is pressed.
+    pub fn is_modifier(self) -> bool {
+        matches!(self, Self::Ctrl | Self::Shift | Self::Alt | Self::Win)
+    }
+
+    /// The key a word names, in either case: `Ctrl` and `ctrl` are the same key.
+    fn named(word: &str) -> Option<Self> {
+        let word = word.to_ascii_lowercase();
+        if let Some(key) = NAMED_KEYS.into_iter().find(|key| key.to_string() == word) {
+            return Some(key);
+        }
+        let mut chars = word.chars();
+        match (chars.next(), chars.next()) {
+            (Some(ch), None) if ch.is_ascii_alphanumeric() => Some(Self::Char(ch)),
+            _ => None,
+        }
+    }
+}
+
+impl fmt::Display for Key {
+    fn fmt(&self, f: &mut fmt::Formatter<'_>) -> fmt::Result {
+        f.write_str(match self {
+            Self::Ctrl => "ctrl",
+            Self::Shift => "shift",
+            Self::Alt => "alt",
+            Self::Win => "win",
+            Self::Enter => "enter",
+            Self::Tab => "tab",
+            Self::Backspace => "backspace",
+            Self::Delete => "delete",
+            Self::Space => "space",
+            Self::Up => "up",
+            Self::Down => "down",
+            Self::Left => "left",
+            Self::Right => "right",
+            Self::Home => "home",
+            Self::End => "end",
+            Self::PageUp => "pageup",
+            Self::PageDown => "pagedown",
+            Self::F1 => "f1",
+            Self::F2 => "f2",
+            Self::F3 => "f3",
+            Self::F4 => "f4",
+            Self::F5 => "f5",
+            Self::F6 => "f6",
+            Self::F7 => "f7",
+            Self::F8 => "f8",
+            Self::F9 => "f9",
+            Self::F10 => "f10",
+            Self::F11 => "f11",
+            Self::F12 => "f12",
+            Self::Char(ch) => return write!(f, "{ch}"),
+        })
+    }
+}
+
+/// A key is sent to the windows as its name.
+impl From<Key> for String {
+    fn from(key: Key) -> Self {
+        key.to_string()
+    }
+}
+
+impl TryFrom<String> for Key {
+    type Error = String;
+
+    fn try_from(name: String) -> Result<Self, String> {
+        Self::named(&name).ok_or_else(|| format!("\"{name}\" is not a key."))
+    }
+}
+
 #[derive(Debug, Clone, PartialEq, Eq, Serialize, Deserialize)]
 #[serde(tag = "kind", rename_all = "lowercase")]
 pub enum Command {
@@ -49,6 +199,11 @@ pub enum Command {
         button: Button,
         count: u8,
     },
+    /// The left button held at `from`, moved to `to` and let go.
+    Drag {
+        from: Point,
+        to: Point,
+    },
     /// `dx` and `dy` are wheel notches: a positive `dy` scrolls down, a positive `dx` right.
     Scroll {
         at: Point,
@@ -57,6 +212,11 @@ pub enum Command {
     },
     Type {
         text: String,
+    },
+    /// Keys pressed together, as a shortcut is: every key before the last is held while the last
+    /// is pressed.
+    Key {
+        keys: Vec<Key>,
     },
     Wait {
         ms: u64,
@@ -70,7 +230,7 @@ pub enum Command {
 pub enum ParseError {
     #[error("Write a command, such as: click 640 360")]
     Empty,
-    #[error("\"{0}\" is not a command. Use move, click, double, scroll, type, wait or done.")]
+    #[error("\"{0}\" is not a command. Use move, click, double, drag, scroll, type, key, wait or done.")]
     Unknown(String),
     #[error("Write it as: {0}")]
     Usage(&'static str),
@@ -79,13 +239,15 @@ pub enum ParseError {
 const MOVE: &str = "move X Y";
 const CLICK: &str = "click X Y [left|right|middle] [xN]";
 const DOUBLE: &str = "double X Y";
+const DRAG: &str = "drag X1 Y1 X2 Y2";
 const SCROLL: &str = "scroll X Y DX DY";
 const TYPE: &str = "type \"text\"";
+const KEY: &str = "key [ctrl+][shift+][alt+][win+]KEY";
 const WAIT: &str = "wait MS";
 const DONE: &str = "done \"summary\"";
 
 /// Every command as it is written, in the order a model is told about them.
-pub const USAGES: [&str; 7] = [MOVE, CLICK, DOUBLE, SCROLL, TYPE, WAIT, DONE];
+pub const USAGES: [&str; 9] = [MOVE, CLICK, DOUBLE, DRAG, SCROLL, TYPE, KEY, WAIT, DONE];
 
 /// What a line written by a person is.
 #[derive(Debug, Clone, PartialEq, Eq)]
@@ -102,7 +264,7 @@ impl Written {
     pub fn read(line: &str) -> Self {
         match line.parse() {
             Ok(command) => Self::Command(command),
-            Err(error @ ParseError::Usage(_)) if only_numbers_follow(line) => Self::Mistyped(error),
+            Err(error @ ParseError::Usage(_)) if only_numbers_follow(line) || names_one_key(line) => Self::Mistyped(error),
             Err(ParseError::Empty) => Self::Mistyped(ParseError::Empty),
             Err(_) => Self::Goal,
         }
@@ -119,15 +281,22 @@ fn only_numbers_follow(line: &str) -> bool {
     })
 }
 
+/// Whether the line is `key` and one more word, as in a key command, and not a sentence.
+fn names_one_key(line: &str) -> bool {
+    let mut words = line.split_whitespace();
+    words.next() == Some("key") && words.next().is_some() && words.next().is_none()
+}
+
 /// The most clicks one command makes.
 const MAX_CLICKS: u8 = 3;
 
 impl Command {
-    /// The place on the frame this command points at, if it points at one.
+    /// The place on the frame this command points at, if it points at one. A drag points at
+    /// where it starts.
     pub fn at(&self) -> Option<Point> {
         match self {
-            Self::Move { at } | Self::Click { at, .. } | Self::Scroll { at, .. } => Some(*at),
-            Self::Type { .. } | Self::Wait { .. } | Self::Done { .. } => None,
+            Self::Move { at } | Self::Click { at, .. } | Self::Scroll { at, .. } | Self::Drag { from: at, .. } => Some(*at),
+            Self::Type { .. } | Self::Key { .. } | Self::Wait { .. } | Self::Done { .. } => None,
         }
     }
 }
@@ -155,6 +324,13 @@ impl FromStr for Command {
                 }),
                 _ => Err(ParseError::Usage(DOUBLE)),
             },
+            "drag" => match words[..] {
+                [x1, y1, x2, y2] => Ok(Self::Drag {
+                    from: place(x1, y1, DRAG)?,
+                    to: place(x2, y2, DRAG)?,
+                }),
+                _ => Err(ParseError::Usage(DRAG)),
+            },
             "scroll" => match words[..] {
                 [x, y, dx, dy] => Ok(Self::Scroll {
                     at: place(x, y, SCROLL)?,
@@ -164,6 +340,10 @@ impl FromStr for Command {
                 _ => Err(ParseError::Usage(SCROLL)),
             },
             "type" => Ok(Self::Type { text: quoted(rest, TYPE)? }),
+            "key" => match words[..] {
+                [combo] => keys(combo),
+                _ => Err(ParseError::Usage(KEY)),
+            },
             "wait" => match words[..] {
                 [ms] => Ok(Self::Wait {
                     ms: ms.parse().map_err(|_| ParseError::Usage(WAIT))?,
@@ -199,6 +379,19 @@ fn click(words: &[&str]) -> Result<Command, ParseError> {
         button: button.unwrap_or_default(),
         count: count.unwrap_or(1),
     })
+}
+
+/// `ctrl+shift+t` is three keys. Every key before the last must be one that is held.
+fn keys(combo: &str) -> Result<Command, ParseError> {
+    let keys: Vec<Key> = combo
+        .split('+')
+        .map(Key::named)
+        .collect::<Option<_>>()
+        .ok_or(ParseError::Usage(KEY))?;
+    match keys.split_last() {
+        Some((_, held)) if held.iter().all(|key| key.is_modifier()) => Ok(Command::Key { keys }),
+        _ => Err(ParseError::Usage(KEY)),
+    }
 }
 
 /// `x2` is two clicks.
@@ -265,8 +458,13 @@ impl fmt::Display for Command {
                 }
                 Ok(())
             }
+            Self::Drag { from, to } => write!(f, "drag {} {} {} {}", from.x, from.y, to.x, to.y),
             Self::Scroll { at, dx, dy } => write!(f, "scroll {} {} {dx} {dy}", at.x, at.y),
             Self::Type { text } => write!(f, "type {}", quote(text)),
+            Self::Key { keys } => {
+                let names: Vec<String> = keys.iter().map(Key::to_string).collect();
+                write!(f, "key {}", names.join("+"))
+            }
             Self::Wait { ms } => write!(f, "wait {ms}"),
             Self::Done { summary } => write!(f, "done {}", quote(summary)),
         }

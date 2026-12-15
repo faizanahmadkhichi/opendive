@@ -1,5 +1,5 @@
 use opendive_core::fakes::{FakeInput, FakeScreen, Sent};
-use opendive_core::{Button, DesktopError, Display, Error, Executor, Mode, ParseError, Point, Session, Size};
+use opendive_core::{Button, Command, DesktopError, Display, Error, Executor, Mode, ParseError, Point, Session, Size};
 
 fn session(screen: &FakeScreen, input: &FakeInput) -> Session<FakeScreen, FakeInput> {
     Session::new(screen.clone(), Executor::new(input.clone()))
@@ -177,6 +177,8 @@ fn a_step_is_sent_to_the_window_in_this_shape() {
 
     let click = serde_json::to_value(session.act("click 499 249 right x2").unwrap()).unwrap();
     let typed = serde_json::to_value(session.act("type \"hi\"").unwrap()).unwrap();
+    let pressed = serde_json::to_value(session.act("key ctrl+l").unwrap()).unwrap();
+    let dragged = serde_json::to_value(session.act("drag 10 20 499 249").unwrap()).unwrap();
 
     assert_eq!(
         click,
@@ -197,6 +199,17 @@ fn a_step_is_sent_to_the_window_in_this_shape() {
             "spot": null,
             "performed": false,
         })
+    );
+    assert_eq!(pressed["command"], serde_json::json!({ "kind": "key", "keys": ["ctrl", "l"] }));
+    assert_eq!(
+        dragged["command"],
+        serde_json::json!({ "kind": "drag", "from": { "x": 10, "y": 20 }, "to": { "x": 499, "y": 249 } })
+    );
+    // The place of a drag, for the pointer the overlay draws, is where it starts.
+    assert_eq!(dragged["at"], serde_json::json!({ "x": 10, "y": 20 }));
+    assert_eq!(
+        serde_json::from_value::<Command>(pressed["command"].clone()).unwrap(),
+        "key ctrl+l".parse().unwrap()
     );
     assert_eq!(serde_json::to_value(Mode::DryRun).unwrap(), "dry-run");
     assert_eq!(serde_json::from_value::<Mode>("drive".into()).unwrap(), Mode::Drive);

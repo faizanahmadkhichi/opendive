@@ -4,7 +4,7 @@
 
 use thiserror::Error;
 
-use crate::command::Button;
+use crate::command::{Button, Key};
 use crate::frame::Frame;
 use crate::geometry::{Display, Point};
 
@@ -32,8 +32,16 @@ pub trait Input {
     /// Press and release a button where the pointer is.
     fn click(&mut self, button: Button) -> Result<(), DesktopError>;
 
+    /// Hold the left button down at `from`, where the pointer already is, move to `to`, and let
+    /// go. The button comes up again even when the move fails.
+    fn drag(&mut self, from: Point, to: Point) -> Result<(), DesktopError>;
+
     /// Turn the wheel by notches: a positive `dy` scrolls down, a positive `dx` right.
     fn scroll(&mut self, dx: i32, dy: i32) -> Result<(), DesktopError>;
 
     fn type_text(&mut self, text: &str) -> Result<(), DesktopError>;
+
+    /// Press keys together, as a shortcut is pressed: they go down in order and come up in
+    /// reverse. Every key that went down comes up again, even when a later one fails.
+    fn press(&mut self, keys: &[Key]) -> Result<(), DesktopError>;
 }

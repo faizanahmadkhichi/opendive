@@ -8,7 +8,7 @@ use std::collections::VecDeque;
 use std::sync::atomic::{AtomicBool, AtomicUsize, Ordering};
 use std::sync::{Arc, Mutex};
 
-use crate::command::Button;
+use crate::command::{Button, Key};
 use crate::desktop::{DesktopError, Input, Screen};
 use crate::frame::Frame;
 use crate::geometry::{Display, Point, Size};
@@ -19,8 +19,10 @@ use crate::model::{Ask, Model, ModelError, Turn};
 pub enum Sent {
     Move(Point),
     Click(Button),
+    Drag { from: Point, to: Point },
     Scroll { dx: i32, dy: i32 },
     Text(String),
+    Keys(Vec<Key>),
 }
 
 /// A mouse and keyboard that only write down what they are asked.
@@ -63,12 +65,20 @@ impl Input for FakeInput {
         self.record(Sent::Click(button))
     }
 
+    fn drag(&mut self, from: Point, to: Point) -> Result<(), DesktopError> {
+        self.record(Sent::Drag { from, to })
+    }
+
     fn scroll(&mut self, dx: i32, dy: i32) -> Result<(), DesktopError> {
         self.record(Sent::Scroll { dx, dy })
     }
 
     fn type_text(&mut self, text: &str) -> Result<(), DesktopError> {
         self.record(Sent::Text(text.to_owned()))
+    }
+
+    fn press(&mut self, keys: &[Key]) -> Result<(), DesktopError> {
+        self.record(Sent::Keys(keys.to_vec()))
     }
 }
 

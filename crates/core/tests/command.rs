@@ -1,4 +1,4 @@
-use opendive_core::{Button, Command, ParseError, Point, Written};
+use opendive_core::{Button, Command, Key, ParseError, Point, Written};
 
 fn parse(line: &str) -> Result<Command, ParseError> {
     line.parse()
@@ -28,6 +28,13 @@ fn reads_each_command() {
         })
     );
     assert_eq!(
+        parse("drag 10 20 300 400"),
+        Ok(Command::Drag {
+            from: at(10, 20),
+            to: at(300, 400)
+        })
+    );
+    assert_eq!(
         parse("scroll 100 200 0 -3"),
         Ok(Command::Scroll {
             at: at(100, 200),
@@ -41,6 +48,7 @@ fn reads_each_command() {
             text: "hello world".into()
         })
     );
+    assert_eq!(parse("key enter"), Ok(Command::Key { keys: vec![Key::Enter] }));
     assert_eq!(parse("wait 250"), Ok(Command::Wait { ms: 250 }));
     assert_eq!(
         parse("done \"Opened the file\""),
@@ -75,6 +83,57 @@ fn a_click_takes_a_button_and_a_count_in_either_order() {
             count: 3
         })
     );
+}
+
+#[test]
+fn a_key_is_pressed_alone_or_with_others_held() {
+    let keys = |keys: &[Key]| Ok(Command::Key { keys: keys.to_vec() });
+    assert_eq!(parse("key win"), keys(&[Key::Win]));
+    assert_eq!(parse("key ctrl+l"), keys(&[Key::Ctrl, Key::Char('l')]));
+    assert_eq!(parse("key ctrl+shift+t"), keys(&[Key::Ctrl, Key::Shift, Key::Char('t')]));
+    assert_eq!(parse("key alt+f4"), keys(&[Key::Alt, Key::F4]));
+    assert_eq!(parse("key 7"), keys(&[Key::Char('7')]));
+    assert_eq!(parse("key pagedown"), keys(&[Key::PageDown]));
+}
+
+#[test]
+fn a_key_is_the_same_in_either_case() {
+    assert_eq!(parse("key Ctrl+L"), parse("key ctrl+l"));
+    assert_eq!(parse("key ENTER"), parse("key enter"));
+}
+
+#[test]
+fn every_named_key_is_read_and_printed_by_its_name() {
+    let names: Vec<String> = Key::names().collect();
+
+    assert_eq!(names.len(), 29);
+    for name in names {
+        let line = format!("key {name}");
+        assert_eq!(parse(&line).map(|command| command.to_string()), Ok(line));
+    }
+}
+
+#[test]
+fn a_key_that_is_not_one_says_how_to_write_it() {
+    for line in [
+        "key",
+        "key enter tab",
+        "key ctrl + l",
+        "key entr",
+        "key ctrl+",
+        "key +l",
+        "key ctrl++",
+        // Only the last key may be one that is not held.
+        "key enter+tab",
+        "key a+ctrl",
+        // Esc stops a run, so a run cannot press it.
+        "key escape",
+        "key esc",
+        "key é",
+        "key f13",
+    ] {
+        assert_eq!(parse(line), Err(ParseError::Usage("key [ctrl+][shift+][alt+][win+]KEY")), "{line}");
+    }
 }
 
 #[test]
@@ -116,7 +175,7 @@ fn an_unknown_word_is_named_in_the_error() {
     assert_eq!(error, ParseError::Unknown("tap".into()));
     assert_eq!(
         error.to_string(),
-        "\"tap\" is not a command. Use move, click, double, scroll, type, wait or done."
+        "\"tap\" is not a command. Use move, click, double, drag, scroll, type, key, wait or done."
     );
 }
 
@@ -138,6 +197,16 @@ fn a_badly_written_command_says_how_to_write_it() {
     assert_eq!(parse("move 1"), Err(ParseError::Usage("move X Y")));
     assert_eq!(parse("move 1 2 3"), Err(ParseError::Usage("move X Y")));
     assert_eq!(parse("double 1 2 right"), Err(ParseError::Usage("double X Y")));
+    for line in [
+        "drag",
+        "drag 1 2",
+        "drag 1 2 3",
+        "drag 1 2 3 4 5",
+        "drag 1 2 -3 4",
+        "drag 1 2 here there",
+    ] {
+        assert_eq!(parse(line), Err(ParseError::Usage("drag X1 Y1 X2 Y2")), "{line}");
+    }
     assert_eq!(parse("scroll 1 2 3"), Err(ParseError::Usage("scroll X Y DX DY")));
     assert_eq!(parse("scroll 1 2 up down"), Err(ParseError::Usage("scroll X Y DX DY")));
     assert_eq!(parse("wait"), Err(ParseError::Usage("wait MS")));
@@ -169,8 +238,10 @@ fn a_command_prints_as_a_line_that_reads_back_the_same() {
         ("click 640 360", "click 640 360"),
         ("click 1 2 x2 right", "click 1 2 right x2"),
         ("double 5 6", "click 5 6 x2"),
+        ("drag 10 20 300 400", "drag 10 20 300 400"),
         ("scroll 100 200 0 -3", "scroll 100 200 0 -3"),
         (r#"type "say \"hi\"\n""#, r#"type "say \"hi\"\n""#),
+        ("key Ctrl+Shift+T", "key ctrl+shift+t"),
         ("wait 250", "wait 250"),
         (r#"done "C:\\ is open""#, r#"done "C:\\ is open""#),
     ] {
@@ -185,7 +256,10 @@ fn only_pointer_commands_have_a_place() {
     assert_eq!(parse("move 3 4").unwrap().at(), Some(at(3, 4)));
     assert_eq!(parse("click 3 4").unwrap().at(), Some(at(3, 4)));
     assert_eq!(parse("scroll 3 4 0 1").unwrap().at(), Some(at(3, 4)));
+    // A drag points at where it starts.
+    assert_eq!(parse("drag 3 4 50 60").unwrap().at(), Some(at(3, 4)));
     assert_eq!(parse("type \"x\"").unwrap().at(), None);
+    assert_eq!(parse("key enter").unwrap().at(), None);
     assert_eq!(parse("wait 1").unwrap().at(), None);
     assert_eq!(parse("done \"x\"").unwrap().at(), None);
 }
@@ -194,6 +268,7 @@ fn only_pointer_commands_have_a_place() {
 fn a_line_that_parses_is_read_as_a_command() {
     assert!(matches!(Written::read("click 640 360"), Written::Command(Command::Click { .. })));
     assert!(matches!(Written::read("wait 5"), Written::Command(Command::Wait { ms: 5 })));
+    assert!(matches!(Written::read("key ctrl+c"), Written::Command(Command::Key { .. })));
 }
 
 #[test]
@@ -204,6 +279,8 @@ fn plain_words_are_read_as_a_goal_even_when_they_start_like_a_command() {
         "type hello into the search box",
         "click the 2nd link",
         "wait a second",
+        "drag the file into the folder",
+        "key in my password",
     ] {
         assert_eq!(Written::read(words), Written::Goal, "{words}");
     }
@@ -218,6 +295,10 @@ fn a_command_with_a_part_missing_is_mistyped_not_a_goal() {
         "scroll 5 5 1",
         "double 1 2 3",
         "click 5 5 right x9 7",
+        "drag 1 2 3",
+        "key",
+        "key entr",
+        "key escape",
         "  ",
     ] {
         assert!(matches!(Written::read(line), Written::Mistyped(_)), "{line}");

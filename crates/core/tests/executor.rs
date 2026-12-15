@@ -3,7 +3,7 @@ use std::time::Duration;
 
 use opendive_core::executor::MAX_WAIT;
 use opendive_core::fakes::{FakeInput, Sent};
-use opendive_core::{Button, Command, DesktopError, Display, Error, Executor, FrameMap, Mode, Point, Size};
+use opendive_core::{Button, Command, DesktopError, Display, Error, Executor, FrameMap, Key, Mode, Point, Size};
 
 /// A 960×540 frame of a 1920×1080 display.
 const MAP: FrameMap = FrameMap {
@@ -99,6 +99,66 @@ fn drive_moves_scrolls_and_types() {
     );
     assert!(done.performed);
     assert_eq!(done.at, None);
+}
+
+#[test]
+fn drive_moves_to_where_a_drag_starts_then_drags_to_where_it_ends() {
+    let input = FakeInput::new();
+
+    let step = driving(&input).run(&command("drag 10 10 480 270"), Some(&MAP)).unwrap();
+
+    assert!(step.performed);
+    assert_eq!(step.at, Some(Point::new(21, 21)));
+    let (from, to) = (Point::new(21, 21), Point::new(961, 541));
+    assert_eq!(input.sent(), [Sent::Move(from), Sent::Drag { from, to }]);
+}
+
+#[test]
+fn dry_run_says_where_a_drag_would_start_and_drags_nothing() {
+    let input = FakeInput::new();
+
+    let step = Executor::new(input.clone())
+        .run(&command("drag 10 10 480 270"), Some(&MAP))
+        .unwrap();
+
+    assert!(!step.performed);
+    assert_eq!(step.at, Some(Point::new(21, 21)));
+    assert_eq!(input.sent(), []);
+}
+
+#[test]
+fn a_drag_that_ends_off_the_frame_sends_nothing() {
+    let input = FakeInput::new();
+    let mut executor = driving(&input);
+
+    let error = executor.run(&command("drag 10 10 960 10"), Some(&MAP)).unwrap_err();
+
+    assert_eq!(error.to_string(), "(960, 10) is outside the 960×540 picture of the screen.");
+    assert_eq!(executor.plan(&command("drag 10 10 960 10"), Some(&MAP)), Err(error));
+    assert_eq!(executor.run(&command("drag 1 2 3 4"), None), Err(Error::NoFrame));
+    assert_eq!(input.sent(), []);
+}
+
+#[test]
+fn drive_presses_the_keys_of_a_shortcut_together_and_moves_nothing() {
+    let input = FakeInput::new();
+
+    let step = driving(&input).run(&command("key ctrl+shift+t"), None).unwrap();
+
+    assert!(step.performed);
+    assert_eq!(step.at, None);
+    assert_eq!(input.sent(), [Sent::Keys(vec![Key::Ctrl, Key::Shift, Key::Char('t')])]);
+}
+
+#[test]
+fn dry_run_presses_no_key() {
+    let input = FakeInput::new();
+
+    let step = Executor::new(input.clone()).run(&command("key enter"), None).unwrap();
+
+    assert!(!step.performed);
+    assert_eq!(step.line, "key enter");
+    assert_eq!(input.sent(), []);
 }
 
 #[test]

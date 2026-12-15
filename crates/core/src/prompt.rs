@@ -5,7 +5,7 @@
 
 use std::fmt::Write;
 
-use crate::command::USAGES;
+use crate::command::{Key, USAGES};
 use crate::executor::MAX_WAIT;
 use crate::geometry::Size;
 use crate::model::Turn;
@@ -17,6 +17,7 @@ pub const MAX_LINES: usize = 5;
 pub fn instructions(picture: Size) -> String {
     let Size { width, height } = picture;
     let commands = USAGES.join("\n");
+    let keys = Key::names().collect::<Vec<_>>().join(" ");
     let longest_wait = MAX_WAIT.as_millis();
     format!(
         "You use a computer for a person. Each turn you are shown a picture of their screen, {width}×{height} pixels, \
@@ -28,9 +29,12 @@ Commands:
 X and Y are pixels of the picture, counted from its top-left corner: X is 0 to {max_x} and Y is 0 to {max_y}. \
 Point at the middle of the thing you mean.
 double is a double-click. click takes a button and a count after the place, such as: click 640 360 right
+drag holds the left button at X1 Y1, moves to X2 Y2 and lets go: to move a thing, pull a slider or select text.
 scroll turns the wheel over a place by DX and DY notches. A positive DY scrolls down.
 type writes text where the keyboard is: click the field first. Inside the quotes write \\\" for a quote, \
 \\\\ for a backslash and \\n for a new line.
+key presses one key, or a shortcut with the keys before the last held down, such as: key enter, key ctrl+l, key win
+KEY is a letter, a digit, or one of: {keys}. win is the Windows key, which is Command on a Mac.
 wait pauses for something to load, {longest_wait} ms at most.
 
 Write at most {MAX_LINES} lines a turn. After them you are shown the screen again, so stop where you need to see \
