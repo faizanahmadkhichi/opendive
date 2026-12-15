@@ -37,17 +37,23 @@ Enter.
 
 ## Give it a model
 
-Copy `.env.example` to `.env` and fill in one key: `OPENROUTER_API_KEY` or `OPENAI_API_KEY`. The model must
-be able to read a picture. `OPENDIVE_MODEL` names another one, and `OPENDIVE_BASE_URL` points at any other
-server that speaks the same chat API, such as a local one.
+Press **Add a model** in the window, choose OpenRouter or OpenAI, and paste your key. The model must be able
+to read a picture: leave it empty for the usual one, or name another. Press the model's name to change any of
+it. The key is saved in a file in the app's own folder on your computer and is not shown again. **Forget**
+deletes it.
+
+Or use a file: copy `.env.example` to `.env` and fill in one key, `OPENROUTER_API_KEY` or `OPENAI_API_KEY`.
+`OPENDIVE_MODEL` names another model, and `OPENDIVE_BASE_URL` points at any other server that speaks the same
+chat API, such as a local one, which the window cannot set up yet. The file is read only while nothing is
+saved in the window: a setup saved there is used alone.
 
 Each turn sends a picture of your main display to that provider. Nothing is sent until you ask for something
 in plain words. A command you write yourself is carried out on your computer and sent nowhere, and so is
 one with a part missing, such as `click 640`: it is answered with how to write it.
 
 The microphone is open only while you hold its button. What it heard goes to the same provider to be written
-down, and is not kept on your computer. `OPENDIVE_SPEECH_MODEL` names another model for that. A server of
-your own must offer `audio/transcriptions` beside its chat API, and needs that model named.
+down, and is not kept on your computer. In the `.env` file, `OPENDIVE_SPEECH_MODEL` names another model for
+that. A server of your own must offer `audio/transcriptions` beside its chat API, and needs that model named.
 
 A goal ends when the model answers `done`, after 25 turns, or when you stop it: press **Stop**, or press Esc,
 which works from any program while a goal is worked on.

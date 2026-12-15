@@ -3025,6 +3025,7 @@ dependencies = [
  "dotenvy",
  "image",
  "opendive-core",
+ "serde",
  "serde_json",
  "ureq",
 ]

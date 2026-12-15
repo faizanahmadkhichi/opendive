@@ -1,9 +1,12 @@
-//! Which server to ask, which model, and with which key. Read from the environment, which the
-//! app fills from a `.env` file.
+//! Which server to ask, which model, and with which key. Read from the settings saved in the
+//! app, or from the environment, which the app fills from a `.env` file.
 
 use std::fmt;
 
 use opendive_core::ModelError;
+use serde::{Deserialize, Serialize};
+
+use crate::settings::Settings;
 
 /// The model to use. Any model the server offers that can read a picture.
 pub const MODEL: &str = "OPENDIVE_MODEL";
@@ -16,15 +19,28 @@ pub const BASE_URL: &str = "OPENDIVE_BASE_URL";
 /// The key for the server at [`BASE_URL`], if it wants one.
 pub const API_KEY: &str = "OPENDIVE_API_KEY";
 
-#[derive(Debug, Clone, Copy, PartialEq, Eq)]
+/// Written in settings as `openrouter` or `openai`.
+#[derive(Debug, Clone, Copy, PartialEq, Eq, Serialize, Deserialize)]
+#[serde(rename_all = "lowercase")]
 pub enum Provider {
     OpenRouter,
     OpenAi,
     /// Another server that speaks the same API, at an address of the person's choosing.
+    /// Settings cannot name it yet: it is set up in the environment.
+    #[serde(skip)]
     Other,
 }
 
 impl Provider {
+    /// The name [`PROVIDER`] chooses it by.
+    pub(crate) fn name(self) -> &'static str {
+        match self {
+            Self::OpenRouter => "openrouter",
+            Self::OpenAi => "openai",
+            Self::Other => "other",
+        }
+    }
+
     /// The variable its key is read from.
     pub fn key_name(self) -> &'static str {
         match self {
@@ -117,6 +133,11 @@ impl Config {
             speech_model,
             key,
         })
+    }
+
+    /// The setup saved in the app. It is the whole setup: the environment adds nothing to it.
+    pub fn from_settings(settings: &Settings) -> Result<Self, ModelError> {
+        Self::from_env(|name| settings.var(name))
     }
 
     /// The setup in this program's own environment.

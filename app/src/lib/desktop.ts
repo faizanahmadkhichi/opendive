@@ -36,6 +36,12 @@ export type Shot = { frame: Size; display: Display; preview: string; tookMs: num
 /** How a goal ended: the model said so, dry-run showed its first turn, someone stopped it, or its turns ran out. */
 export type Ending = { reason: "done"; summary: string } | { reason: "shown" } | { reason: "stopped" } | { reason: "out-of-turns" };
 
+/** The providers the app can be set up for from its own settings. */
+export type ProviderName = "openrouter" | "openai";
+
+/** The setup saved in the app. The key itself never comes back: only how it ends, or "" for a short one. `model` is "" for the usual one. */
+export type Settings = { provider: ProviderName; model: string; keyEnd: string };
+
 /** The microphone: closed, open while the person talks, or closed again while their words are written down. */
 export type Voice = "off" | "listening" | "writing";
 
@@ -56,6 +62,12 @@ export interface Desktop {
   setMode(mode: Mode): Promise<void>;
   /** The name of the model that goals are sent to. Rejects with why none is set up. */
   model(): Promise<string>;
+  /** The setup saved in the app, or null when none was. */
+  settings(): Promise<Settings | null>;
+  /** Saves a setup. An empty key keeps the one saved for that provider. Rejects with why it was not saved. */
+  saveSettings(change: { provider: ProviderName; key: string; model: string }): Promise<void>;
+  /** Deletes the saved setup, key and all. */
+  forgetSettings(): Promise<void>;
   look(): Promise<Shot>;
   /**
    * Sends what was written: a command, or a goal in plain words for the model. Steps arrive through

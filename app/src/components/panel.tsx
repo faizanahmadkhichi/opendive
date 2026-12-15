@@ -1,6 +1,7 @@
 import { useCallback, useEffect, useRef, useState } from "react";
 import { CommandBox } from "@/components/command-box";
 import { ScreenView } from "@/components/screen-view";
+import { SettingsView } from "@/components/settings-view";
 import { StepList, type Entry, type EntryBody } from "@/components/step-list";
 import { TitleBar } from "@/components/title-bar";
 import { type Desktop, type Ending, type Mode, messageOf, type Point, type Shot, type Spot, type Voice } from "@/lib/desktop";
@@ -36,6 +37,8 @@ export function Panel({ desktop }: { desktop: Desktop }) {
   const [stopping, setStopping] = useState(false);
   const [error, setError] = useState("");
   const [voice, setVoice] = useState<Voice>("off");
+  // The settings of the model are shown in place of everything under the title bar.
+  const [settingsOpen, setSettingsOpen] = useState(false);
   // The microphone being opened or open, for as long as the button or the key to talk is down.
   const talking = useRef<Promise<void> | null>(null);
   const box = useRef<HTMLInputElement>(null);
@@ -146,7 +149,7 @@ export function Panel({ desktop }: { desktop: Desktop }) {
   }
 
   const talk = useCallback(() => {
-    if (talking.current || busy || voice !== "off") return;
+    if (talking.current || busy || settingsOpen || voice !== "off") return;
     const opened = desktop.listen();
     talking.current = opened;
     setVoice("listening");
@@ -158,7 +161,7 @@ export function Panel({ desktop }: { desktop: Desktop }) {
       setVoice("off");
       setError(messageOf(failure));
     });
-  }, [desktop, busy, voice]);
+  }, [desktop, busy, settingsOpen, voice]);
 
   const letGo = useCallback(async () => {
     const opened = talking.current;
@@ -201,6 +204,14 @@ export function Panel({ desktop }: { desktop: Desktop }) {
     };
   }, [talk, letGo]);
 
+  function closeSettings(changed: boolean) {
+    setSettingsOpen(false);
+    if (!changed) return;
+    // Whatever went wrong before was said about the old setup.
+    setError("");
+    desktop.model().then(setModel, () => setModel(""));
+  }
+
   function pick(place: Point) {
     setLine(`click ${place.x} ${place.y}`);
     setError("");
@@ -210,7 +221,8 @@ export function Panel({ desktop }: { desktop: Desktop }) {
   return (
     <main className="flex h-full flex-col">
       <TitleBar onMinimize={desktop.minimize} onClose={desktop.close} />
-      <div className="flex min-h-0 flex-1 flex-col px-3 pb-3">
+      {settingsOpen && <SettingsView desktop={desktop} onDone={closeSettings} />}
+      <div className={settingsOpen ? "hidden" : "flex min-h-0 flex-1 flex-col px-3 pb-3"}>
         <ScreenView shot={shot} looking={looking} aim={aim} onLook={look} onPick={pick} />
         <div className="min-h-0 flex-1 overflow-y-auto py-1">
           <StepList entries={entries} asking={asking} />
@@ -232,6 +244,7 @@ export function Panel({ desktop }: { desktop: Desktop }) {
           onStop={() => void desktop.stop()}
           onTalk={talk}
           onLetGo={() => void letGo()}
+          onModel={() => setSettingsOpen(true)}
         />
       </div>
     </main>

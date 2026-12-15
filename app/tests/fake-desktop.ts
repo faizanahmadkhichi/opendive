@@ -1,4 +1,4 @@
-import type { Command, Desktop, Ending, Mode, Progress, Shot, Step } from "@/lib/desktop";
+import type { Command, Desktop, Ending, Mode, Progress, ProviderName, Settings, Shot, Step } from "@/lib/desktop";
 
 /** A 1×1 picture, so tests never hold a real screenshot. */
 const PIXEL = "data:image/gif;base64,R0lGODlhAQABAAAAACH5BAEKAAEALAAAAAABAAEAAAICTAEAOw==";
@@ -25,6 +25,11 @@ export class FakeDesktop implements Desktop {
   modelName = "test-model";
   /** When set, look and send are refused with this sentence. */
   refusal = "";
+  /** The setup saved in the app, and the key that goes with it. */
+  saved: Settings | null = null;
+  savedKey = "";
+  /** When set, settings cannot be saved or forgotten, with this sentence. */
+  noSaving = "";
   /** When set, the microphone cannot be opened, with this sentence. */
   noMicrophone = "";
   private handlers = new Set<(progress: Progress) => void>();
@@ -54,6 +59,32 @@ export class FakeDesktop implements Desktop {
   model(): Promise<string> {
     this.requests.push("model");
     return this.modelName ? Promise.resolve(this.modelName) : Promise.reject("No model is set up. Add OPENROUTER_API_KEY or OPENAI_API_KEY to the .env file.");
+  }
+
+  settings(): Promise<Settings | null> {
+    this.requests.push("settings");
+    return Promise.resolve(this.saved);
+  }
+
+  /** Saves as the real side does: an empty key keeps the one saved for that provider. The model in use becomes the one named, or the provider's usual one. */
+  saveSettings({ provider, key, model }: { provider: ProviderName; key: string; model: string }): Promise<void> {
+    this.requests.push(`saveSettings ${provider}`);
+    if (this.noSaving) return Promise.reject(this.noSaving);
+    const kept = this.saved?.provider === provider ? this.savedKey : "";
+    this.savedKey = key.trim() || kept;
+    if (!this.savedKey) return Promise.reject("Paste your key first.");
+    this.saved = { provider, model: model.trim(), keyEnd: this.savedKey.slice(-4) };
+    this.modelName = model.trim() || `usual-${provider}-model`;
+    return Promise.resolve();
+  }
+
+  forgetSettings(): Promise<void> {
+    this.requests.push("forgetSettings");
+    if (this.noSaving) return Promise.reject(this.noSaving);
+    this.saved = null;
+    this.savedKey = "";
+    this.modelName = "";
+    return Promise.resolve();
   }
 
   send(line: string): Promise<Ending | null> {
