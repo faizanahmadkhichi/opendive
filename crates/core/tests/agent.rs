@@ -352,6 +352,95 @@ fn nothing_can_be_said_to_a_run_that_failed() {
     assert!(!said.say("are you there?"));
 }
 
+const SEND_IT: &str = "ask \"Send this email to Dana?\"";
+
+#[test]
+fn a_question_is_waited_on_until_the_person_answers_it() {
+    let (screen, input) = (screen(), FakeInput::new());
+    let said = Said::default();
+    let model = FakeModel::replying([format!("{SEND_IT}\nclick 9 9").as_str(), "click 5 5", "done \"Sent.\""]);
+    // The person answers at the third look for an answer.
+    let (person, sent) = (said.clone(), input.clone());
+    let mut glances = 0;
+    let (agent, waits) = timed(&model, move |wait| {
+        if wait == GLANCE {
+            glances += 1;
+            assert_eq!(sent.sent(), [], "something was done before the answer");
+            if glances == 3 {
+                person.say("Yes");
+            }
+        }
+    });
+
+    let (ending, events) = run(&mut agent.with_said(said), &mut session(&screen, &input, Mode::Drive));
+
+    assert!(matches!(ending, Ok(Ending::Done { .. })));
+    assert_eq!(waits.lock().unwrap().iter().filter(|wait| **wait == GLANCE).count(), 3);
+    // The line written beside the question is left: only the one written after the answer is done.
+    assert_eq!(input.sent(), [Sent::Move(Point::new(5, 5)), Sent::Click(Button::Left)]);
+    assert_eq!(events[2], format!("step {SEND_IT}"));
+    let turn = &model.asked()[1].past[0];
+    assert_eq!(turn.results, [format!("{SEND_IT} (asked)")]);
+    assert_eq!(turn.said, ["Yes"]);
+}
+
+#[test]
+fn a_stop_ends_the_wait_for_an_answer() {
+    let input = FakeInput::new();
+    let stop = Stop::default();
+    let model = FakeModel::replying([SEND_IT]);
+    let pressed = stop.clone();
+    let (agent, _) = timed(&model, move |_| pressed.ask());
+
+    let (ending, _) = run(&mut agent.with_stop(stop), &mut session(&screen(), &input, Mode::Drive));
+
+    assert_eq!(ending, Ok(Ending::Stopped));
+    assert_eq!(input.sent(), []);
+    assert_eq!(model.asked().len(), 1);
+}
+
+#[test]
+fn what_was_said_before_a_question_does_not_answer_it() {
+    let said = Said::default();
+    let model = FakeModel::replying([SEND_IT, "done \"Left it.\""]);
+    let mut agent = agent(&model).with_said(said.clone());
+    let mut events = Vec::new();
+
+    agent
+        .run(&mut session(&screen(), &FakeInput::new(), Mode::Drive), "write to Dana", |event| {
+            if matches!(event, Event::Asking { turn: 1 }) {
+                said.say("yes, the blue one");
+            }
+            events.push(told(event));
+        })
+        .unwrap();
+
+    // The question is never put: the model hears what was said first, and can ask again.
+    assert!(!events.iter().any(|event| event.contains(SEND_IT)), "{events:?}");
+    assert_eq!(model.asked()[1].past[0].said, ["yes, the blue one"]);
+}
+
+#[test]
+fn a_question_after_other_commands_is_passed_over() {
+    let model = FakeModel::replying([format!("click 4 4\n{SEND_IT}").as_str(), "done \"Clicked.\""]);
+
+    run(&mut agent(&model), &mut session(&screen(), &FakeInput::new(), Mode::Drive))
+        .0
+        .unwrap();
+
+    assert_eq!(model.asked()[1].past[0].results, ["click 4 4 (carried out)"]);
+}
+
+#[test]
+fn in_dry_run_a_question_is_shown_and_not_waited_on() {
+    let model = FakeModel::replying([SEND_IT]);
+
+    let (ending, events) = run(&mut agent(&model), &mut session(&screen(), &FakeInput::new(), Mode::DryRun));
+
+    assert_eq!(ending, Ok(Ending::Shown));
+    assert_eq!(events[2], format!("step {SEND_IT} (shown)"));
+}
+
 /// An agent that writes down each wait instead of waiting, and runs `during` in its place.
 fn timed(model: &FakeModel, mut during: impl FnMut(Duration) + Send + 'static) -> (Agent<FakeModel>, Arc<Mutex<Vec<Duration>>>) {
     let waits = Arc::new(Mutex::new(Vec::new()));

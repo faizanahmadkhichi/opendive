@@ -30,6 +30,8 @@ export const CommandBox = forwardRef<
     stopping: boolean;
     /** The Esc key will stop it, from any program. */
     escStops: boolean;
+    /** What the goal being worked on has cost so far, or nothing. */
+    spent: string;
     voice: Voice;
     error: string;
     onChange: (value: string) => void;
@@ -41,11 +43,11 @@ export const CommandBox = forwardRef<
     /** The model's name was pressed, to change it or its key. */
     onModel: () => void;
   }
->(function CommandBox({ value, mode, model, busy, stoppable, stopping, escStops, voice, error, onChange, onMode, onRun, onStop, onTalk, onModel }, ref) {
+>(function CommandBox({ value, mode, model, busy, stoppable, stopping, escStops, spent, voice, error, onChange, onMode, onRun, onStop, onTalk, onModel }, ref) {
   // One quiet line under the box: what went wrong, or how to stop what is going on, or what the
   // microphone is doing, or else what the mode does.
   const working = stopping ? "Stopping. Nothing more will be clicked or typed." : escStops ? "Press Esc to stop." : "Press Stop to end it.";
-  const note = error || (voice !== "off" ? VOICE_ABOUT[voice] : stoppable ? working : MODE_ABOUT[mode]);
+  const note = error || (voice !== "off" ? VOICE_ABOUT[voice] : stoppable ? `${working}${spent && ` Spent ${spent} so far.`}` : MODE_ABOUT[mode]);
   // A single command, or a goal the model has not been asked about yet, holds the box until it ends.
   const heldUp = busy && !stoppable;
   return (

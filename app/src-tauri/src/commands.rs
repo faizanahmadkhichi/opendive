@@ -7,11 +7,11 @@ use std::time::Instant;
 
 use base64::Engine;
 use base64::engine::general_purpose::STANDARD;
-use opendive_core::{Agent, Display, Ending, Event, Executor, FRAME_WIDTH, Mode, Said, Session, Size, Step, Stop, Written};
-use opendive_model::{ChatModel, Config, Provider, Settings, SpeechModel};
+use opendive_core::{Agent, Command, Display, Ending, Event, Executor, FRAME_WIDTH, Mode, Said, Session, Size, Step, Stop, Written};
+use opendive_model::{ChatModel, Config, Provider, Settings, SpeechModel, Spent};
 use opendive_platform::{Listening, SystemInput, SystemScreen};
 use serde::Serialize;
-use tauri::{AppHandle, Emitter, Manager, State};
+use tauri::{AppHandle, Emitter, Manager, State, UserAttentionType};
 
 use crate::{PANEL, overlay, stop_key};
 
@@ -27,6 +27,9 @@ const PROGRESS: &str = "progress";
 /// The file the setup chosen in the app is kept in, in the app's own folder.
 const SETTINGS: &str = "settings.json";
 
+/// The file the total spent is kept in, in the same folder.
+const SPENT: &str = "spent.json";
+
 type Desktop = Session<SystemScreen, SystemInput>;
 
 /// The one session of the app: this computer's screen, mouse and keyboard.
@@ -38,6 +41,9 @@ pub struct Desk {
     said: Said,
     /// The open microphone, from `listen` until `heard`. The rest of the time there is none.
     listening: Mutex<Option<Listening>>,
+    /// Held while the total spent is added to: a goal and the microphone may both have cost
+    /// something in the same moment.
+    counting: Mutex<()>,
 }
 
 impl Default for Desk {
@@ -47,6 +53,7 @@ impl Default for Desk {
             stop: Stop::default(),
             said: Said::default(),
             listening: Mutex::default(),
+            counting: Mutex::default(),
         }
     }
 }
@@ -93,6 +100,11 @@ enum Progress<'a> {
     },
     /// The person has taken the mouse. Nothing is done until they have let go of it.
     Waiting,
+    /// An answer was paid for: what it cost, and everything spent so far.
+    Spent {
+        spent: Spent,
+        total: Spent,
+    },
     /// Someone asked the run to stop. It ends before its next command.
     Stopping,
 }
@@ -151,10 +163,35 @@ pub fn forget_settings(app: AppHandle) -> Result<(), String> {
     Settings::forget(&settings_file(&app)?).map_err(|error| format!("The settings could not be deleted: {error}"))
 }
 
+/// Everything spent through the app on this computer.
+#[tauri::command]
+pub fn spent(app: AppHandle) -> Result<Spent, String> {
+    Ok(Spent::read(&file_named(&app, SPENT)?))
+}
+
+/// Adds what an answer cost to the total, and tells the panel both.
+fn count(app: &AppHandle, spent: Spent) {
+    let desk = app.state::<Desk>();
+    let _counting = desk.counting.lock().unwrap_or_else(PoisonError::into_inner);
+    let file = file_named(app, SPENT).ok();
+    let mut total = file.as_deref().map(Spent::read).unwrap_or_default();
+    total += spent;
+    if let Some(file) = file {
+        // A total that cannot be kept must not end the goal it was spent on.
+        let _ = total.save(&file);
+    }
+    tell(app, Progress::Spent { spent, total });
+}
+
 fn settings_file(app: &AppHandle) -> Result<PathBuf, String> {
+    file_named(app, SETTINGS)
+}
+
+/// A file in the app's own folder.
+fn file_named(app: &AppHandle, name: &str) -> Result<PathBuf, String> {
     app.path()
         .app_config_dir()
-        .map(|folder| folder.join(SETTINGS))
+        .map(|folder| folder.join(name))
         .map_err(|error| format!("The folder for settings was not found: {error}"))
 }
 
@@ -209,14 +246,19 @@ pub fn send(app: AppHandle, desk: State<'_, Desk>, line: String) -> Result<Optio
     // Esc stops the run from anywhere, for as long as the run lasts.
     let stop_key = stop_key::Held::take(&app);
     let esc = stop_key.works();
-    let mut agent = Agent::new(ChatModel::over_http(config))
-        .with_stop(desk.stop.clone())
-        .with_said(desk.said.clone());
+    let counted = app.clone();
+    let model = ChatModel::over_http(config).with_spent(move |spent| count(&counted, spent));
+    let mut agent = Agent::new(model).with_stop(desk.stop.clone()).with_said(desk.said.clone());
     agent
         .run(&mut session, line, |event| match event {
             Event::Asking { turn } => tell(&app, Progress::Asking { turn, esc }),
             Event::Aim(step) => show(&app, step),
-            Event::Step(step) => took(&app, step),
+            Event::Step(step) => {
+                took(&app, step);
+                if step.performed && matches!(step.command, Command::Ask { .. }) {
+                    call(&app);
+                }
+            }
             Event::Problem { line, message } => tell(&app, Progress::Problem { line, message }),
             Event::Waiting => tell(&app, Progress::Waiting),
         })
@@ -257,7 +299,10 @@ pub fn heard(app: AppHandle, desk: State<'_, Desk>) -> Result<String, String> {
 }
 
 fn speech_model(app: &AppHandle) -> Result<SpeechModel, String> {
-    SpeechModel::over_http(config(app)?).map_err(|error| error.to_string())
+    let counted = app.clone();
+    SpeechModel::over_http(config(app)?)
+        .map(|model| model.with_spent(move |spent| count(&counted, spent)))
+        .map_err(|error| error.to_string())
 }
 
 /// Ends the goal being worked on, before its next command.
@@ -278,6 +323,15 @@ fn took(app: &AppHandle, step: &Step) {
         show(app, step);
     }
     tell(app, Progress::Step { step });
+}
+
+/// The goal waits for an answer: the panel may be behind other windows, so its button on the
+/// taskbar or the Dock asks for attention.
+fn call(app: &AppHandle) {
+    if let Some(panel) = app.get_webview_window(PANEL) {
+        // The question is in the panel whether or not the button could call for it.
+        let _ = panel.request_user_attention(Some(UserAttentionType::Critical));
+    }
 }
 
 fn show(app: &AppHandle, step: &Step) {

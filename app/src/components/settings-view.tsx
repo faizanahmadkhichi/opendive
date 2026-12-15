@@ -2,6 +2,7 @@ import { ArrowLeft } from "lucide-react";
 import { useEffect, useId, useState } from "react";
 import { Button, Choice } from "@/components/ui";
 import { type Desktop, messageOf, type ProviderName, type Settings } from "@/lib/desktop";
+import { spentText } from "@/lib/spent";
 
 const PROVIDERS: { value: ProviderName; label: string }[] = [
   { value: "openrouter", label: "OpenRouter" },
@@ -26,6 +27,7 @@ export function SettingsView({ desktop, onDone }: { desktop: Desktop; /** Back t
   const [provider, setProvider] = useState<ProviderName>("openrouter");
   const [key, setKey] = useState("");
   const [model, setModel] = useState("");
+  const [spent, setSpent] = useState("");
   const [busy, setBusy] = useState(false);
   const [error, setError] = useState("");
   const keyId = useId();
@@ -41,6 +43,10 @@ export function SettingsView({ desktop, onDone }: { desktop: Desktop; /** Back t
         setModel(settings.model);
       },
       // With nothing to show, the form starts empty.
+      () => {},
+    );
+    desktop.spent().then(
+      (total) => current && setSpent(spentText(total)),
       () => {},
     );
     return () => {
@@ -129,6 +135,7 @@ export function SettingsView({ desktop, onDone }: { desktop: Desktop; /** Back t
       <p id="settings-note" role={error ? "alert" : undefined} className={`mt-2.5 px-2 text-[12px] leading-snug select-text ${error ? "text-danger" : "text-muted-foreground"}`}>
         {error || "The key is kept on this computer and sent only to the provider."}
       </p>
+      {spent && <p className="mt-1 px-2 text-[12px] leading-snug text-muted-foreground tabular-nums select-text">Spent through opendive on this computer: {spent}.</p>}
     </section>
   );
 }

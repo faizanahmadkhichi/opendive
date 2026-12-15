@@ -53,6 +53,7 @@ fn ask(file: &str, goal: &str, model: Option<&String>) -> Result<(), String> {
     println!("picture {}×{}", size.width, size.height);
     let started = Instant::now();
     let reply = ChatModel::over_http(config)
+        .with_spent(|spent| println!("cost    ${:.6}, and {} tokens with no price", spent.dollars, spent.tokens))
         .next(&Ask {
             goal,
             picture: &picture,

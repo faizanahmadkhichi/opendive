@@ -7,6 +7,7 @@ use opendive_core::{Ask, Model, ModelError};
 use serde_json::{Value, json};
 
 use crate::config::Config;
+use crate::spent::{OnSpent, Spent};
 use crate::transport::{HttpTransport, JSON, Transport};
 
 /// How finely the picture is kept, from 1 to 100. Small text must stay readable.
@@ -15,6 +16,7 @@ const PICTURE_QUALITY: u8 = 85;
 pub struct ChatModel<T = HttpTransport> {
     config: Config,
     transport: T,
+    on_spent: OnSpent,
 }
 
 impl ChatModel<HttpTransport> {
@@ -26,7 +28,17 @@ impl ChatModel<HttpTransport> {
 
 impl<T: Transport> ChatModel<T> {
     pub fn new(config: Config, transport: T) -> Self {
-        Self { config, transport }
+        Self {
+            config,
+            transport,
+            on_spent: Box::new(|_| {}),
+        }
+    }
+
+    /// Calls `on_spent` with what each answer cost, even when its words cannot be used.
+    pub fn with_spent(mut self, on_spent: impl Fn(Spent) + Send + 'static) -> Self {
+        self.on_spent = Box::new(on_spent);
+        self
     }
 
     pub fn config(&self) -> &Config {
@@ -59,7 +71,11 @@ impl<T: Transport> Model for ChatModel<T> {
             .transport
             .post(&self.config.url, self.config.key(), JSON, body.as_bytes())
             .map_err(ModelError::Unreachable)?;
-        reply_text(&answer.json()?).ok_or_else(|| answer.unreadable())
+        let body = answer.json()?;
+        if let Some(spent) = Spent::on(&body) {
+            (self.on_spent)(spent);
+        }
+        reply_text(&body).ok_or_else(|| answer.unreadable())
     }
 }
 

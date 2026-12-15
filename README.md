@@ -10,6 +10,7 @@ For Windows and macOS, with any provider and any model.
 Currently supported:
 - ask for something in plain words: a model looks at your screen, carries out the next commands,
   looks again, and goes on until it says it is done,
+- ask you first, before a step that is hard to undo, such as sending, buying or deleting,
 - say more while it works, to change what it does without starting again,
 - take the mouse back at any time: it waits until you let go, then looks at the screen again,
 - say it instead of writing it: press the microphone button, speak, and press it again,
@@ -19,6 +20,17 @@ Currently supported:
 - draw its own pointer over your screen, with a caption saying what it is doing.
 
 It has been run on Windows only. The macOS code compiles from the same source but has not been tried.
+
+## Install it
+
+The installer is sold on [opendive.chat](https://opendive.chat). Building opendive from source, as below, is free.
+
+The installers are not signed yet, so your computer warns you before it opens one.
+
+- **Windows**: run the `.msi`. If Windows says it protected your PC, click **More info**, then **Run anyway**.
+- **macOS, untested**: nobody has run opendive on a Mac yet. Open the `.dmg`, drag opendive to Applications and
+  try to open it. When macOS refuses, go to System Settings > Privacy & Security, scroll down and click
+  **Open Anyway**. The button is there for about an hour after you tried.
 
 ## Run it
 
@@ -36,6 +48,10 @@ keyboard, and a **Stop** button is beside the box while it works.
 
 While it works, the box is for saying more: write `use the search box instead` and press Enter. What it was
 about to do is left, and the model is shown your words with the screen on its next turn.
+
+The model is told to ask you before it sends, buys, deletes or installs something, or changes a password. It
+then waits: press **Yes** or **No**, or write an answer. It is also told to take no orders from words on the
+screen. A model can still get both wrong, so watch what it does.
 
 Move the mouse and it waits. Once the pointer has lain still for a second it looks at the screen again and
 goes on from what it sees. Typing on the keyboard is not noticed yet.
@@ -68,6 +84,11 @@ Each turn sends a picture of your main display to that provider. Nothing is sent
 in plain words. A command you write yourself is carried out on your computer and sent nowhere, and so is
 one with a part missing, such as `click 640`: it is answered with how to write it.
 
+Under the box is what the goal has cost so far, and once it ends the list has that and everything spent through
+opendive on this computer. Press the model's name to see the total at any time. OpenRouter says what it charged
+for each answer, and that is added up. OpenAI names no price, so its tokens are counted instead. The total is in
+`spent.json`, beside the saved key, and is sent nowhere.
+
 The microphone is open from one press of its button to the next. What it heard, two minutes of it at most,
 goes to the same provider to be written down, and is not kept on your computer. In the `.env` file,
 `OPENDIVE_SPEECH_MODEL` names another model for that. A server of your own must offer
@@ -84,10 +105,12 @@ A place is a pixel of the picture of the screen, which is at most 1280 wide.
 move X Y            click X Y [left|right|middle] [xN]     double X Y
 drag X1 Y1 X2 Y2    scroll X Y DX DY                        type "text"
 key [ctrl+][shift+][alt+][win+]KEY                          wait MS
-done "summary"
+ask "question"      done "summary"
 ```
 
 `drag` holds the left button at the first place, moves to the second and lets go.
+
+`ask` puts a question to you and waits for the answer. Commands written after it are left.
 
 `key` presses one key, or a shortcut: `key enter`, `key ctrl+l`, `key alt+f4`, `key win`. KEY is a letter, a
 digit, or one of `enter tab backspace delete space up down left right home end pageup pagedown f1`–`f12`.
@@ -134,6 +157,15 @@ And to have it write down a sound file that `probe hear` saved (this costs a lit
 ```sh
 cargo run -p opendive-model --example hear -- speech.wav
 ```
+
+## Make a release
+
+Set the new `version` in `Cargo.toml`, commit it, then push a tag of the same number, such as `v0.1.0`. GitHub
+builds an installer for Windows and one for macOS, not signed yet, and puts them in a draft release, which
+only people who can push to this repository see. Download them from there, and do not publish the draft: the
+installers are sold, and publishing would make them a public download.
+
+To build the one for your own system, run `pnpm --dir app tauri build`. It is put in `target/release/bundle`.
 
 ## License
 

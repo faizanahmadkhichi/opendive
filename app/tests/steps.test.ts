@@ -26,6 +26,8 @@ describe("stepTitle", () => {
     [{ kind: "key", keys: ["pagedown"] }, "Press Page Down"],
     [{ kind: "wait", ms: 250 }, "Wait 250 ms"],
     [{ kind: "wait", ms: 1500 }, "Wait 1.5 s"],
+    [{ kind: "ask", question: "Send it?" }, "Send it?"],
+    [{ kind: "ask", question: "" }, "Go on?"],
     [{ kind: "done", summary: "Opened the file" }, "Opened the file"],
     [{ kind: "done", summary: "" }, "Done"],
   ])("%j is %s", (command, title) => {

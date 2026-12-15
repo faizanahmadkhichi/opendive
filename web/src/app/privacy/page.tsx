@@ -46,7 +46,8 @@ export default function PrivacyPage() {
       <p>Signing in sets two cookies for 30 days: one keeps you signed in, and one lets the page show &quot;Account&quot; in place of &quot;Sign in&quot;. Signing out removes both.</p>
 
       <h2>If you buy the installer</h2>
-      <p>It is not on sale yet. We plan to take payments through Dodo Payments, and will say here what is collected before sales start.</p>
+      <p>Payments are taken by Dodo Payments, not by us. It asks for your name, email address, billing address and payment details, and its own privacy policy covers them.</p>
+      <p>We are told your name, email address, country and what you bought, so we can help you and give money back. We never see your card number.</p>
 
       <h2>If you write to us</h2>
       <p>We keep your message and email address to answer you. We do not sell them, or anything else about you.</p>

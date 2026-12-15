@@ -1,10 +1,12 @@
 import { useCallback, useEffect, useRef, useState } from "react";
+import { Answer } from "@/components/answer";
 import { CommandBox } from "@/components/command-box";
 import { ScreenView } from "@/components/screen-view";
 import { SettingsView } from "@/components/settings-view";
 import { StepList, type Entry, type EntryBody } from "@/components/step-list";
 import { TitleBar } from "@/components/title-bar";
 import { type Desktop, type Ending, type Mode, messageOf, type Point, type Shot, type Spot, type Voice } from "@/lib/desktop";
+import { add as plus, NOTHING, spentText } from "@/lib/spent";
 
 /** What a run that ended without finishing leaves in the list. A run that finished has said so itself. */
 function endingNote(ending: Ending): string {
@@ -34,9 +36,13 @@ export function Panel({ desktop }: { desktop: Desktop }) {
   const [asking, setAsking] = useState(false);
   // The person has the mouse, and the goal waits until they have let go of it.
   const [waiting, setWaiting] = useState(false);
+  // The goal has asked something, and waits until something is said back.
+  const [asked, setAsked] = useState(false);
   // Whether the Esc key will stop the goal being worked on. Another program may hold that key.
   const [escStops, setEscStops] = useState(false);
   const [stopping, setStopping] = useState(false);
+  // What the goal being worked on has cost so far.
+  const [spent, setSpent] = useState(NOTHING);
   const [error, setError] = useState("");
   const [voice, setVoice] = useState<Voice>("off");
   // The settings of the model are shown in place of everything under the title bar.
@@ -49,6 +55,8 @@ export function Panel({ desktop }: { desktop: Desktop }) {
   const touched = useRef(false);
   // Where the newest step pointed, for `run` to read once it has finished waiting.
   const lastSpot = useRef<Spot | null>(null);
+  // What the goal has cost and everything spent, for `run` to read once the goal has ended.
+  const costs = useRef({ goal: NOTHING, total: NOTHING });
   // The goal that was sent, until the model is first asked about it: then it goes into the list.
   const goal = useRef("");
 
@@ -83,11 +91,17 @@ export function Panel({ desktop }: { desktop: Desktop }) {
             setWorking(true);
             setAsking(true);
             setWaiting(false);
+            setAsked(false);
             setEscStops(progress.esc);
             break;
           case "step":
             setAsking(false);
             add({ kind: "step", step: progress.step });
+            if (progress.step.command.kind === "ask") {
+              // In dry-run the question is only shown: nothing waits for an answer.
+              setAsked(progress.step.performed);
+              break;
+            }
             if (progress.step.performed) touched.current = true;
             if (progress.step.spot) {
               lastSpot.current = progress.step.spot;
@@ -101,6 +115,10 @@ export function Panel({ desktop }: { desktop: Desktop }) {
           case "waiting":
             setAsking(false);
             setWaiting(true);
+            break;
+          case "spent":
+            costs.current = { goal: plus(costs.current.goal, progress.spent), total: progress.total };
+            setSpent(costs.current.goal);
             break;
           case "stopping":
             setStopping(true);
@@ -140,6 +158,8 @@ export function Panel({ desktop }: { desktop: Desktop }) {
     if (!sent) return;
     setBusy(true);
     goal.current = sent;
+    costs.current.goal = NOTHING;
+    setSpent(NOTHING);
     try {
       const ending = await desktop.send(sent);
       const note = ending ? endingNote(ending) : "";
@@ -152,10 +172,14 @@ export function Panel({ desktop }: { desktop: Desktop }) {
       // The goal is put back to be sent again, unless something else was written since.
       setLine((now) => now || sent);
     } finally {
+      // However it ended, it was paid for.
+      const cost = spentText(costs.current.goal);
+      if (cost) add({ kind: "spent", text: `Spent ${cost} · ${spentText(costs.current.total)} in all` });
       setBusy(false);
       setWorking(false);
       setAsking(false);
       setWaiting(false);
+      setAsked(false);
       setStopping(false);
       box.current?.focus();
     }
@@ -167,14 +191,14 @@ export function Panel({ desktop }: { desktop: Desktop }) {
     }
   }
 
-  /** Says more to the goal being worked on. */
-  async function steer() {
-    const words = line.trim();
+  /** Says more to the goal being worked on: what is written in the box, or an answer to what it asked. */
+  async function steer(words: string) {
     if (!words) return;
     try {
       // When the goal ended in that moment nobody heard it: the words stay, to be sent as the next goal.
       if (!(await desktop.steer(words))) return;
       add({ kind: "said", text: words });
+      setAsked(false);
       setLine((now) => (now.trim() === words ? "" : now));
       setError("");
     } catch (failure) {
@@ -258,6 +282,7 @@ export function Panel({ desktop }: { desktop: Desktop }) {
         <div className="min-h-0 flex-1 overflow-y-auto py-1">
           <StepList entries={entries} status={waiting ? "Waiting while you use the mouse" : asking ? "Looking at the screen" : ""} />
         </div>
+        {working && asked && !stopping && <Answer onAnswer={(words) => void steer(words)} />}
         <CommandBox
           ref={box}
           value={line}
@@ -267,11 +292,12 @@ export function Panel({ desktop }: { desktop: Desktop }) {
           stoppable={working}
           stopping={stopping}
           escStops={escStops}
+          spent={spentText(spent)}
           voice={voice}
           error={error}
           onChange={setLine}
           onMode={changeMode}
-          onRun={() => void (working ? steer() : run())}
+          onRun={() => void (working ? steer(line.trim()) : run())}
           onStop={() => void desktop.stop()}
           onTalk={pressTalk}
           onModel={() => setSettingsOpen(true)}
