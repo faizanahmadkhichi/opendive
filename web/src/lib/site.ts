@@ -8,6 +8,9 @@ export const TITLE = "opendive: tell your computer what to do";
 /** Where the source code is. */
 export const REPO_URL = "https://github.com/sourabhsinha396/opendive";
 
+/** Where someone who likes it can give a little. */
+export const COFFEE_URL = "https://buymeacoffee.com/sourabhsinz";
+
 /** How to run it: the part of the README that says so. */
 export const RUN_URL = `${REPO_URL}#run-it`;
 

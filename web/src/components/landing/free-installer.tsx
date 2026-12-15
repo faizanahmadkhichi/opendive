@@ -1,7 +1,8 @@
-import { Check, Download } from "lucide-react";
+import { Check, Coffee, Download } from "lucide-react";
 import { InstallerNotes } from "@/components/landing/pricing-plans";
 import { OpeningSteps } from "@/components/opening-steps";
 import { SYSTEMS, type System } from "@/lib/installers";
+import { COFFEE_URL } from "@/lib/site";
 
 const FEATURES = ["The installer: no build tools", "No account and no card", "Your own key, model and provider"];
 
@@ -29,6 +30,9 @@ export function FreeInstaller() {
         <div className="text-sm">
           <OpeningSteps />
         </div>
+        <a href={COFFEE_URL} target="_blank" rel="noopener noreferrer" className="btn btn-plain mt-6 w-full">
+          <Coffee size={14} /> Buy me a coffee
+        </a>
       </div>
 
       <InstallerNotes />

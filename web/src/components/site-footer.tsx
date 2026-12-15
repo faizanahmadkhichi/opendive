@@ -2,7 +2,7 @@ import Link from "next/link";
 import { Wordmark } from "@/components/logo";
 import { companyPages } from "@/lib/company-pages";
 import { FREE_FOR_NOW } from "@/lib/pricing";
-import { REPO_URL, RUN_URL } from "@/lib/site";
+import { COFFEE_URL, REPO_URL, RUN_URL } from "@/lib/site";
 
 /** A new link is one line here, and a new group one more entry. */
 const COLUMNS = [
@@ -24,6 +24,7 @@ const COLUMNS = [
       { href: RUN_URL, label: "How to run it" },
       { href: `${REPO_URL}#commands`, label: "Commands" },
       { href: `${REPO_URL}/issues`, label: "Issues" },
+      { href: COFFEE_URL, label: "Buy me a coffee" },
     ],
   },
   { title: "Company", links: companyPages().map(({ path, label }) => ({ href: path, label })) },
