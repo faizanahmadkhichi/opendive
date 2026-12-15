@@ -1,3 +1,5 @@
+import { INSTALLER_PRICE } from "@/lib/pricing";
+
 /** Questions on the homepage. Each answer describes what the app does today. */
 
 export interface Question {
@@ -24,10 +26,10 @@ export const HOME_QUESTIONS: Question[] = [
   },
   {
     q: "What does it cost?",
-    a: "The app is open source, and you run it from the source. You pay your model's provider for what you use, at their price.",
+    a: `The signed installer, which updates itself, will cost $${INSTALLER_PRICE.yearly} a year or $${INSTALLER_PRICE.lifetime} once. The model is not included: you pay your provider for what you use, at their price.`,
   },
   {
     q: "Is there an installer?",
-    a: "Not yet. Today you run it from the source, which needs Rust, Node.js 22 and pnpm.",
+    a: "Not yet. It is on the way, as the paid way to get the app. Today you run it from the source, which needs Rust, Node.js 22 and pnpm.",
   },
 ];

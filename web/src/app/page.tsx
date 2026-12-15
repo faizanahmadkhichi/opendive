@@ -1,20 +1,20 @@
 import { ArrowDown, ArrowRight } from "lucide-react";
 import { GithubMark } from "@/components/github-mark";
 import { Demo } from "@/components/landing/demo";
+import { Dive } from "@/components/landing/dive";
 import { Faq } from "@/components/landing/faq";
-import { RunIt } from "@/components/landing/run-it";
+import { PricingPlans } from "@/components/landing/pricing-plans";
 import { Sheet, Title } from "@/components/landing/sheet";
-import { Tiles } from "@/components/landing/tiles";
 import { Wordmark } from "@/components/logo";
 import { SiteFooter } from "@/components/site-footer";
 import { ThemeToggle } from "@/components/theme-toggle";
-import { REPO_URL, RUN_URL } from "@/lib/site";
+import { REPO_URL } from "@/lib/site";
 
 const navLink = "rounded-md px-2.5 py-1.5 text-sm text-muted-foreground transition-colors hover:text-foreground";
 
 /**
- * The whole site, for now: the app at work, what keeps you in charge, how to run it, and the
- * questions people ask. Each part is a sheet on a grey ground, with few words.
+ * The whole site, for now: the app at work, what it costs, and the questions people ask.
+ * Each part is a sheet on a grey ground, with few words.
  */
 export default function HomePage() {
   return (
@@ -27,8 +27,8 @@ export default function HomePage() {
           <a href="#demo" className={navLink}>
             Demo
           </a>
-          <a href="#features" className={navLink}>
-            Features
+          <a href="#pricing" className={navLink}>
+            Pricing
           </a>
           <a href="#faq" className={navLink}>
             FAQ
@@ -46,8 +46,8 @@ export default function HomePage() {
             <GithubMark size={18} />
           </a>
           <ThemeToggle />
-          <a href="#run" className="btn btn-ink h-8 px-3 text-[13px]">
-            Run it <ArrowRight size={14} />
+          <a href="#pricing" className="btn btn-ink h-8 px-3 text-[13px]">
+            Get it <ArrowRight size={14} />
           </a>
         </div>
       </header>
@@ -77,8 +77,8 @@ export default function HomePage() {
             </h1>
             <p className="mx-auto mt-6 max-w-md text-[17px] leading-relaxed text-muted-foreground">Ask in plain words. It looks at your screen, clicks and types, and looks again until it is done.</p>
             <div className="mt-8 flex justify-center gap-2.5">
-              <a href="#run" className="btn btn-ink">
-                Run it
+              <a href="#pricing" className="btn btn-ink">
+                Get it
               </a>
               <a href="#demo" className="btn btn-plain">
                 Try it here <ArrowDown size={14} />
@@ -96,28 +96,12 @@ export default function HomePage() {
           <p className="mt-4 text-center text-[13px] text-muted-foreground">This one drives a pretend screen. The app drives yours.</p>
         </Sheet>
 
-        <Sheet id="features">
-          <Title first="You stay in charge." second="Try each one." />
-          <div className="mt-12">
-            <Tiles />
+        <Sheet id="pricing">
+          <div className="text-center">
+            <Title first="Skip the build." second="Pay yearly, or once." />
           </div>
-        </Sheet>
-
-        <Sheet id="run">
-          <div className="mx-auto max-w-2xl text-center">
-            <Title first="Open source." second="Run it today." />
-            <div className="mt-10">
-              <RunIt />
-            </div>
-            <p className="mt-4 text-[13px] text-muted-foreground">Needs Rust, Node.js 22 and pnpm. Tried on Windows; the macOS build is untested.</p>
-            <div className="mt-8 flex justify-center gap-2.5">
-              <a href={REPO_URL} target="_blank" rel="noopener noreferrer" className="btn btn-ink">
-                <GithubMark size={15} /> Get the source
-              </a>
-              <a href={RUN_URL} target="_blank" rel="noopener noreferrer" className="btn btn-plain">
-                Read how to run it
-              </a>
-            </div>
+          <div className="mt-10">
+            <PricingPlans />
           </div>
         </Sheet>
 
@@ -129,14 +113,19 @@ export default function HomePage() {
           <div className="text-center">
             <Title first="Ask for it." second="Watch it happen." />
             <div className="mt-8 flex justify-center gap-2.5">
-              <a href="#run" className="btn btn-ink">
-                Run it
+              <a href="#pricing" className="btn btn-ink">
+                Get it
               </a>
               <a href="#demo" className="btn btn-plain">
                 Try the demo
               </a>
             </div>
           </div>
+        </Sheet>
+
+        {/* The name, played out. The sheet clips what goes past its round corners. */}
+        <Sheet wide className="overflow-hidden pt-6">
+          <Dive />
         </Sheet>
       </main>
 

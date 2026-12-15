@@ -157,18 +157,11 @@
   .btn-plain:hover { background: var(--muted); }
   .dark .btn-ink { box-shadow: 0 0 0 0.5px rgb(255 255 255 / 0.4); }
   .dark .btn-plain { box-shadow: 0 0 0 1px rgb(255 255 255 / 0.12); }
-
-  /* A key of the keyboard. It goes down when pressed. */
-  .keycap {
-    display: inline-grid; place-items: center; height: 2.5rem; min-width: 3.5rem; padding: 0 0.75rem; border-radius: 10px;
-    background: var(--surface); font-family: var(--font-mono); font-size: 13px; font-weight: 500;
-    box-shadow: 0 0 0 0.5px rgb(0 0 0 / 0.18), 0 3px 0 rgb(0 0 0 / 0.14), 0 5px 8px -2px rgb(0 0 0 / 0.16);
-    transition: transform 120ms var(--ease-out), box-shadow 120ms;
-  }
-  .keycap:active { transform: translateY(3px); box-shadow: 0 0 0 0.5px rgb(0 0 0 / 0.18), 0 0 0 rgb(0 0 0 / 0.14); }
-  .dark .keycap { box-shadow: 0 0 0 1px rgb(255 255 255 / 0.14), 0 3px 0 rgb(255 255 255 / 0.1); }
-  .dark .keycap:active { box-shadow: 0 0 0 1px rgb(255 255 255 / 0.14); }
 }
+
+/* A card's lit top edge. */
+.lit { box-shadow: inset 0 1px 0 rgb(255 255 255 / 0.75), inset 0 -1px 0 rgb(0 0 0 / 0.04); }
+.dark .lit { box-shadow: inset 0 1px 0 rgb(255 255 255 / 0.04); }
 
 /* The quiet word in the headline, printed as fine dots of the blue. */
 .halftone {
@@ -329,8 +322,25 @@
   to { opacity: 0; transform: scale(1.6); }
 }
 
+/*
+  The dive at the foot of the page. Where the pointer meets the water, drops fly out, each one
+  drawn from its near end and then let go from the same end, and two rings widen on the surface.
+*/
+.dive-spray { stroke-dasharray: 1; animation: dive-spray 720ms var(--ease-out) both; }
+@keyframes dive-spray {
+  0% { stroke-dashoffset: 1; opacity: 1; }
+  50% { stroke-dashoffset: 0; opacity: 1; }
+  100% { stroke-dashoffset: -1; opacity: 0; }
+}
+.dive-ring { transform-box: fill-box; transform-origin: center; animation: dive-ring 1100ms var(--ease-out) both; }
+@keyframes dive-ring {
+  from { opacity: 0.7; transform: scale(0.4); }
+  to { opacity: 0; transform: scale(5, 3.2); }
+}
+
 @media (prefers-reduced-motion: reduce) {
   html { scroll-behavior: auto; }
+  .dive-spray, .dive-ring { animation: none; opacity: 0; }
   .btn:active { transform: none; }
   .aurora, .word-in, .arrive, .companion-caption { animation: none; }
   .looking::after, .companion-ring { animation: none; opacity: 0; }
