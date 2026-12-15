@@ -10,7 +10,7 @@ import { installersDir, standing } from "@/lib/plan";
  * The newest installer for Windows or macOS, for an account that has paid. The file's name is never
  * taken from the address, so nothing else on the server can be asked for.
  */
-export async function GET(_: Request, { params }: RouteContext<"/download/[system]">) {
+export async function GET(_: Request, { params }: { params: Promise<{ system: string }> }) {
   const { system } = await params;
   if (!isSystem(system)) notFound();
 

@@ -8,7 +8,7 @@ import { SITE_URL } from "@/lib/site";
  * The way to the checkout. It goes through here so the payment names the account that pays: when the
  * buyer comes back (/paid), Dodo Payments tells us that name, and that is how the account gets its plan.
  */
-export async function GET(request: Request, { params }: RouteContext<"/buy/[plan]">) {
+export async function GET(request: Request, { params }: { params: Promise<{ plan: string }> }) {
   const { plan } = await params;
   if (!CHECKOUT || (plan !== "yearly" && plan !== "lifetime")) redirect("/#pricing");
 
