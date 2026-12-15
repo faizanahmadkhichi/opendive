@@ -69,10 +69,12 @@ fn a_later_question_lists_what_came_of_each_turn() {
         Turn {
             reply: "click 10 20".into(),
             results: vec!["click 10 20 (carried out)".into()],
+            said: vec![],
         },
         Turn {
             reply: "press enter".into(),
             results: vec!["press enter (not carried out: \"press\" is not a command.)".into()],
+            said: vec![],
         },
     ];
 
@@ -81,6 +83,38 @@ fn a_later_question_lists_what_came_of_each_turn() {
     assert!(text.contains("Turn 1:\n  click 10 20 (carried out)\n"));
     assert!(text.contains("Turn 2:\n  press enter (not carried out:"));
     assert!(!text.contains("This is the first turn."));
+}
+
+#[test]
+fn what_the_person_said_meanwhile_is_under_the_turn_they_said_it_in() {
+    let past = [
+        Turn {
+            reply: "click 10 20".into(),
+            results: vec!["click 10 20 (carried out)".into()],
+            said: vec!["use the search box instead".into(), "and close it after".into()],
+        },
+        Turn {
+            reply: "wait 50".into(),
+            results: vec!["wait 50 (carried out)".into()],
+            said: vec![],
+        },
+    ];
+
+    let text = question("open the settings", &past);
+
+    assert!(
+        text.contains(
+            "Turn 1:\n  click 10 20 (carried out)\n  The person then said: use the search box instead\n  The person then said: and close it after\nTurn 2:\n"
+        ),
+        "{text}"
+    );
+}
+
+#[test]
+fn the_instructions_say_that_the_person_may_say_more() {
+    let text = instructions(Size::new(1280, 720));
+
+    assert!(text.contains("The person may say more while you work."), "{text}");
 }
 
 #[test]

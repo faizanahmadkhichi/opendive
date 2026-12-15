@@ -5,7 +5,7 @@ use crate::desktop::{DesktopError, Input, Screen};
 use crate::error::Error;
 use crate::executor::{Executor, Mode, Step};
 use crate::frame::Frame;
-use crate::geometry::FrameMap;
+use crate::geometry::{FrameMap, Point};
 
 /// The widest picture of the screen that is looked at. Commands point at its pixels.
 pub const FRAME_WIDTH: u32 = 1280;
@@ -49,6 +49,11 @@ impl<S: Screen, I: Input> Session<S, I> {
             display: frame.display(),
         });
         Ok(frame)
+    }
+
+    /// Where the pointer is now, in the display's units.
+    pub fn pointer(&mut self) -> Result<Point, Error> {
+        self.executor.pointer()
     }
 
     /// Where a command line would act, without acting.

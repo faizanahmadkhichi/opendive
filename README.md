@@ -10,7 +10,9 @@ For Windows and macOS, with any provider and any model.
 Currently supported:
 - ask for something in plain words: a model looks at your screen, carries out the next commands,
   looks again, and goes on until it says it is done,
-- say it instead of writing it: hold the microphone button and your words are written into the box,
+- say more while it works, to change what it does without starting again,
+- take the mouse back at any time: it waits until you let go, then looks at the screen again,
+- say it instead of writing it: press the microphone button, speak, and press it again,
 - take a picture of your screen,
 - carry out a command you write (`click 640 360`, `type "hello"`) with the real mouse and keyboard,
   or in dry-run only show where it would act,
@@ -30,17 +32,23 @@ pnpm --dir app tauri dev
 
 Write what you want in the box, such as `turn on Dark mode`, and press Enter. The app starts in dry-run,
 where the first commands are only shown and nothing is clicked or typed. **Drive** uses your real mouse and
-keyboard, and the button that sends becomes **Stop** while it works.
+keyboard, and a **Stop** button is beside the box while it works.
 
-To say it instead, hold the microphone button, or Ctrl+Space while the window is in front, and let go when
-you are done. Your words are written into the box, after anything already there. Nothing is sent until you
-press Enter.
+While it works, the box is for saying more: write `use the search box instead` and press Enter. What it was
+about to do is left, and the model is shown your words with the screen on its next turn.
+
+Move the mouse and it waits. Once the pointer has lain still for a second it looks at the screen again and
+goes on from what it sees. Typing on the keyboard is not noticed yet.
+
+To say it instead, press the microphone button, or Ctrl+Space while the window is in front, and press it
+again when you are done. Your words are written into the box, after anything already there. Nothing is sent
+until you press Enter.
 
 You can also write a command yourself: click **Look at the screen**, click a place on the picture, and press
 Enter.
 
 <p>
-  <img src="docs/talk.gif" width="48%" alt="While the microphone button is held the window listens, then it writes “turn on Dark mode” into the box">
+  <img src="docs/talk.gif" width="48%" alt="After a press of the microphone button the window listens, then it writes “turn on Dark mode” into the box">
   <img src="docs/aim.gif" width="48%" alt="A click on the picture of the screen writes a click command, and dry-run shows where it would act">
 </p>
 
@@ -60,9 +68,10 @@ Each turn sends a picture of your main display to that provider. Nothing is sent
 in plain words. A command you write yourself is carried out on your computer and sent nowhere, and so is
 one with a part missing, such as `click 640`: it is answered with how to write it.
 
-The microphone is open only while you hold its button. What it heard goes to the same provider to be written
-down, and is not kept on your computer. In the `.env` file, `OPENDIVE_SPEECH_MODEL` names another model for
-that. A server of your own must offer `audio/transcriptions` beside its chat API, and needs that model named.
+The microphone is open from one press of its button to the next. What it heard, two minutes of it at most,
+goes to the same provider to be written down, and is not kept on your computer. In the `.env` file,
+`OPENDIVE_SPEECH_MODEL` names another model for that. A server of your own must offer
+`audio/transcriptions` beside its chat API, and needs that model named.
 
 A goal ends when the model answers `done`, after 25 turns, or when you stop it: press **Stop**, or press Esc,
 which works from any program while a goal is worked on.
@@ -109,6 +118,7 @@ To try the real screen, mouse and microphone by hand, without the app:
 
 ```sh
 cargo run -p opendive-platform --example probe -- shot screen.png
+cargo run -p opendive-platform --example probe -- pointer
 cargo run -p opendive-platform --example probe -- act "click 640 360"
 cargo run -p opendive-platform --example probe -- hear speech.wav
 ```

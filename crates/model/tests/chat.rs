@@ -24,6 +24,7 @@ fn ask(transport: &FakeTransport) -> Result<String, ModelError> {
     let past = [Turn {
         reply: "click 3 4".into(),
         results: vec!["click 3 4 (carried out)".into()],
+        said: vec![],
     }];
     ChatModel::new(config(), transport.clone()).next(&Ask {
         goal: "open the settings",

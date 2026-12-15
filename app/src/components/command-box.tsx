@@ -6,14 +6,15 @@ import type { Mode, Voice } from "@/lib/desktop";
 
 /** What the microphone is doing, in one line. */
 const VOICE_ABOUT: Record<Exclude<Voice, "off">, string> = {
-  listening: "Listening. Let go when you are done.",
+  listening: "Listening. Press the microphone again when you are done.",
   writing: "Writing down what you said.",
 };
 
 /**
  * The one place to ask for something: a line for a goal or a command, with the mode and the model
- * beside the button that sends it. While a goal is worked on, that button stops it. The microphone
- * beside it is held to say the line instead of writing it.
+ * beside the button that sends it. While a goal is worked on, the line is for saying more to it,
+ * and a button beside it stops it. The microphone is pressed to say the line instead of writing it,
+ * and pressed again when it has been said.
  */
 export const CommandBox = forwardRef<
   HTMLInputElement,
@@ -23,7 +24,7 @@ export const CommandBox = forwardRef<
     /** The model goals are sent to, or nothing when none is set up. */
     model: string;
     busy: boolean;
-    /** A goal is being worked on and can be stopped. */
+    /** A goal is being worked on: it can be stopped, and what is sent is said to it. */
     stoppable: boolean;
     /** It was asked to stop and has not ended yet. */
     stopping: boolean;
@@ -35,24 +36,23 @@ export const CommandBox = forwardRef<
     onMode: (mode: Mode) => void;
     onRun: () => void;
     onStop: () => void;
-    /** The microphone button or its key went down. */
+    /** The microphone button was pressed: to open it, or to close it again. */
     onTalk: () => void;
-    /** It came up again. */
-    onLetGo: () => void;
     /** The model's name was pressed, to change it or its key. */
     onModel: () => void;
   }
->(function CommandBox({ value, mode, model, busy, stoppable, stopping, escStops, voice, error, onChange, onMode, onRun, onStop, onTalk, onLetGo, onModel }, ref) {
+>(function CommandBox({ value, mode, model, busy, stoppable, stopping, escStops, voice, error, onChange, onMode, onRun, onStop, onTalk, onModel }, ref) {
   // One quiet line under the box: what went wrong, or how to stop what is going on, or what the
   // microphone is doing, or else what the mode does.
   const working = stopping ? "Stopping. Nothing more will be clicked or typed." : escStops ? "Press Esc to stop." : "Press Stop to end it.";
-  const note = error || (stoppable ? working : voice === "off" ? MODE_ABOUT[mode] : VOICE_ABOUT[voice]);
-  const held = (key: string) => key === " " || key === "Enter";
+  const note = error || (voice !== "off" ? VOICE_ABOUT[voice] : stoppable ? working : MODE_ABOUT[mode]);
+  // A single command, or a goal the model has not been asked about yet, holds the box until it ends.
+  const heldUp = busy && !stoppable;
   return (
     <form
       onSubmit={(event) => {
         event.preventDefault();
-        if (!busy && value.trim()) onRun();
+        if (!heldUp && value.trim()) onRun();
       }}
     >
       <div className="rounded-2xl bg-surface p-2 shadow-float transition-shadow focus-within:shadow-[var(--elev-float),0_0_0_3px_color-mix(in_oklch,var(--ring)_26%,transparent)]">
@@ -63,7 +63,7 @@ export const CommandBox = forwardRef<
           aria-describedby="command-note"
           value={value}
           onChange={(event) => onChange(event.target.value)}
-          placeholder="Ask for something, or write a command"
+          placeholder={stoppable ? "Say what to change" : "Ask for something, or write a command"}
           autoComplete="off"
           spellCheck={false}
           className="block h-9 w-full bg-transparent px-2 text-[13px] outline-none select-text placeholder:text-ink-quiet"
@@ -89,43 +89,24 @@ export const CommandBox = forwardRef<
           </span>
           <button
             type="button"
-            aria-label="Hold to talk"
+            aria-label="Talk"
             aria-pressed={voice === "listening"}
             aria-keyshortcuts="Control+Space"
-            title="Hold to talk (Ctrl+Space)"
-            disabled={busy || voice === "writing"}
-            onPointerDown={(event) => {
-              if (event.button !== 0) return;
-              // The button keeps the pointer, so letting go anywhere is heard here.
-              event.currentTarget.setPointerCapture(event.pointerId);
-              onTalk();
-            }}
-            onPointerUp={onLetGo}
-            onPointerCancel={onLetGo}
-            // A screen reader presses a button without holding it: one press opens the microphone, the next closes it.
-            onClick={(event) => {
-              if (event.detail === 0) (voice === "listening" ? onLetGo : onTalk)();
-            }}
-            onKeyDown={(event) => {
-              if (!held(event.key)) return;
-              event.preventDefault();
-              if (!event.repeat) onTalk();
-            }}
-            onKeyUp={(event) => held(event.key) && onLetGo()}
-            onBlur={onLetGo}
-            className={clsx("btn btn-plain size-8 shrink-0 rounded-[10px] p-0", voice === "listening" && "hearing")}
+            title={voice === "listening" ? "Stop listening (Ctrl+Space)" : "Talk (Ctrl+Space)"}
+            disabled={heldUp || voice === "writing"}
+            onClick={onTalk}
+            className={clsx("btn btn-plain btn-icon", voice === "listening" && "hearing")}
           >
-            {voice === "writing" ? <span aria-hidden="true" className="thinking size-3.5" /> : <Mic size={14} strokeWidth={2.2} />}
+            {voice === "writing" ? <span aria-hidden="true" className="thinking size-4" /> : <Mic size={18} strokeWidth={2} />}
           </button>
-          {stoppable ? (
-            <button type="button" aria-label="Stop" disabled={stopping} onClick={onStop} className="btn btn-plain size-8 shrink-0 rounded-[10px] p-0">
-              <Square size={12} strokeWidth={0} fill="currentColor" />
-            </button>
-          ) : (
-            <button type="submit" aria-label="Run" disabled={busy || !value.trim()} className="btn btn-ink size-8 shrink-0 rounded-[10px] p-0">
-              <ArrowUp size={15} strokeWidth={2.4} />
+          {stoppable && (
+            <button type="button" aria-label="Stop" disabled={stopping} onClick={onStop} className="btn btn-plain btn-icon">
+              <Square size={13} strokeWidth={0} fill="currentColor" />
             </button>
           )}
+          <button type="submit" aria-label={stoppable ? "Say" : "Run"} disabled={heldUp || !value.trim()} className="btn btn-ink btn-icon">
+            <ArrowUp size={19} strokeWidth={2.4} />
+          </button>
         </div>
       </div>
       <p

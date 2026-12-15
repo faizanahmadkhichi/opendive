@@ -53,6 +53,8 @@ export type Progress =
   | { kind: "step"; step: Step }
   /** A line the model wrote that could not be carried out. */
   | { kind: "problem"; line: string; message: string }
+  /** The person has taken the mouse. Nothing is done until they have let go of it. */
+  | { kind: "waiting" }
   /** Someone asked the run to stop, with the button or the Esc key. It ends before its next command. */
   | { kind: "stopping" };
 
@@ -75,6 +77,11 @@ export interface Desktop {
    * to show the person.
    */
   send(line: string): Promise<Ending | null>;
+  /**
+   * Says more to the goal being worked on: the model is shown it on its next turn. Resolves false
+   * when no goal is worked on, as when it ended in that moment: the words went nowhere.
+   */
+  steer(line: string): Promise<boolean>;
   /** Ends the goal being worked on, before its next command. */
   stop(): Promise<void>;
   /** Opens the microphone, which listens until `heard`. Rejects with why it could not. */

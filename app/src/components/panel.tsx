@@ -32,6 +32,8 @@ export function Panel({ desktop }: { desktop: Desktop }) {
   // A goal is with the model: it is being asked, or its commands are being carried out.
   const [working, setWorking] = useState(false);
   const [asking, setAsking] = useState(false);
+  // The person has the mouse, and the goal waits until they have let go of it.
+  const [waiting, setWaiting] = useState(false);
   // Whether the Esc key will stop the goal being worked on. Another program may hold that key.
   const [escStops, setEscStops] = useState(false);
   const [stopping, setStopping] = useState(false);
@@ -39,7 +41,7 @@ export function Panel({ desktop }: { desktop: Desktop }) {
   const [voice, setVoice] = useState<Voice>("off");
   // The settings of the model are shown in place of everything under the title bar.
   const [settingsOpen, setSettingsOpen] = useState(false);
-  // The microphone being opened or open, for as long as the button or the key to talk is down.
+  // The microphone being opened or open, from one press of its button or key until the next.
   const talking = useRef<Promise<void> | null>(null);
   const box = useRef<HTMLInputElement>(null);
   const nextId = useRef(1);
@@ -47,6 +49,8 @@ export function Panel({ desktop }: { desktop: Desktop }) {
   const touched = useRef(false);
   // Where the newest step pointed, for `run` to read once it has finished waiting.
   const lastSpot = useRef<Spot | null>(null);
+  // The goal that was sent, until the model is first asked about it: then it goes into the list.
+  const goal = useRef("");
 
   const add = useCallback((entry: EntryBody) => setEntries((entries) => [...entries, { id: nextId.current++, ...entry }]), []);
 
@@ -71,8 +75,14 @@ export function Panel({ desktop }: { desktop: Desktop }) {
       desktop.onProgress((progress) => {
         switch (progress.kind) {
           case "asking":
+            if (progress.turn === 1) {
+              // The goal is with the model now. The box is free for what the person says next.
+              add({ kind: "said", text: goal.current });
+              setLine("");
+            }
             setWorking(true);
             setAsking(true);
+            setWaiting(false);
             setEscStops(progress.esc);
             break;
           case "step":
@@ -87,6 +97,10 @@ export function Panel({ desktop }: { desktop: Desktop }) {
           case "problem":
             setAsking(false);
             add({ kind: "note", text: `Skipped: ${progress.line}`, about: progress.message });
+            break;
+          case "waiting":
+            setAsking(false);
+            setWaiting(true);
             break;
           case "stopping":
             setStopping(true);
@@ -125,18 +139,23 @@ export function Panel({ desktop }: { desktop: Desktop }) {
     const sent = line.trim();
     if (!sent) return;
     setBusy(true);
+    goal.current = sent;
     try {
       const ending = await desktop.send(sent);
       const note = ending ? endingNote(ending) : "";
       if (note) add({ kind: "note", text: note });
-      setLine("");
+      // What was written since, for the next goal, stays.
+      setLine((now) => (now.trim() === sent ? "" : now));
       setError("");
     } catch (failure) {
       setError(messageOf(failure));
+      // The goal is put back to be sent again, unless something else was written since.
+      setLine((now) => now || sent);
     } finally {
       setBusy(false);
       setWorking(false);
       setAsking(false);
+      setWaiting(false);
       setStopping(false);
       box.current?.focus();
     }
@@ -148,8 +167,24 @@ export function Panel({ desktop }: { desktop: Desktop }) {
     }
   }
 
+  /** Says more to the goal being worked on. */
+  async function steer() {
+    const words = line.trim();
+    if (!words) return;
+    try {
+      // When the goal ended in that moment nobody heard it: the words stay, to be sent as the next goal.
+      if (!(await desktop.steer(words))) return;
+      add({ kind: "said", text: words });
+      setLine((now) => (now.trim() === words ? "" : now));
+      setError("");
+    } catch (failure) {
+      setError(messageOf(failure));
+    }
+  }
+
   const talk = useCallback(() => {
-    if (talking.current || busy || settingsOpen || voice !== "off") return;
+    // While a goal is worked on the microphone is for saying more to it.
+    if (talking.current || (busy && !working) || settingsOpen || voice !== "off") return;
     const opened = desktop.listen();
     talking.current = opened;
     setVoice("listening");
@@ -161,7 +196,7 @@ export function Panel({ desktop }: { desktop: Desktop }) {
       setVoice("off");
       setError(messageOf(failure));
     });
-  }, [desktop, busy, settingsOpen, voice]);
+  }, [desktop, busy, working, settingsOpen, voice]);
 
   const letGo = useCallback(async () => {
     const opened = talking.current;
@@ -173,7 +208,7 @@ export function Panel({ desktop }: { desktop: Desktop }) {
       const words = await desktop.heard();
       // The words go where typing would put them: after what is already written.
       if (words) setLine((line) => (line.trim() ? `${line.trimEnd()} ${words}` : words));
-      setError(words ? "" : "Nothing was heard. Hold it down while you speak.");
+      setError(words ? "" : "Nothing was heard. Press the microphone, speak, and press it again.");
     } catch (failure) {
       setError(messageOf(failure));
     } finally {
@@ -182,27 +217,23 @@ export function Panel({ desktop }: { desktop: Desktop }) {
     }
   }, [desktop]);
 
-  // Ctrl+Space, held anywhere in the window, is the microphone button.
+  /** One press opens the microphone, the next closes it and has what it heard written down. */
+  const pressTalk = useCallback(() => {
+    if (talking.current) void letGo();
+    else talk();
+  }, [talk, letGo]);
+
+  // Ctrl+Space, anywhere in the window, is the microphone button.
   useEffect(() => {
     const down = (event: KeyboardEvent) => {
       if (event.code !== "Space" || !event.ctrlKey) return;
       event.preventDefault();
-      if (!event.repeat) talk();
+      // A key that is held says so again and again: it is one press.
+      if (!event.repeat) pressTalk();
     };
-    const up = (event: KeyboardEvent) => {
-      if (event.code === "Space" || event.key === "Control") void letGo();
-    };
-    // A key let go while another window is in front is never heard here.
-    const away = () => void letGo();
     window.addEventListener("keydown", down);
-    window.addEventListener("keyup", up);
-    window.addEventListener("blur", away);
-    return () => {
-      window.removeEventListener("keydown", down);
-      window.removeEventListener("keyup", up);
-      window.removeEventListener("blur", away);
-    };
-  }, [talk, letGo]);
+    return () => window.removeEventListener("keydown", down);
+  }, [pressTalk]);
 
   function closeSettings(changed: boolean) {
     setSettingsOpen(false);
@@ -225,7 +256,7 @@ export function Panel({ desktop }: { desktop: Desktop }) {
       <div className={settingsOpen ? "hidden" : "flex min-h-0 flex-1 flex-col px-3 pb-3"}>
         <ScreenView shot={shot} looking={looking} aim={aim} onLook={look} onPick={pick} />
         <div className="min-h-0 flex-1 overflow-y-auto py-1">
-          <StepList entries={entries} asking={asking} />
+          <StepList entries={entries} status={waiting ? "Waiting while you use the mouse" : asking ? "Looking at the screen" : ""} />
         </div>
         <CommandBox
           ref={box}
@@ -240,10 +271,9 @@ export function Panel({ desktop }: { desktop: Desktop }) {
           error={error}
           onChange={setLine}
           onMode={changeMode}
-          onRun={run}
+          onRun={() => void (working ? steer() : run())}
           onStop={() => void desktop.stop()}
-          onTalk={talk}
-          onLetGo={() => void letGo()}
+          onTalk={pressTalk}
           onModel={() => setSettingsOpen(true)}
         />
       </div>

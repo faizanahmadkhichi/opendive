@@ -33,6 +33,7 @@ fn main() {
             commands::forget_settings,
             commands::look,
             commands::send,
+            commands::steer,
             commands::stop,
             commands::listen,
             commands::heard

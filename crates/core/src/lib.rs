@@ -17,7 +17,7 @@ pub mod prompt;
 pub mod session;
 pub mod sound;
 
-pub use agent::{Agent, Ending, Event, Stop};
+pub use agent::{Agent, Ending, Event, Said, Stop};
 pub use command::{Button, Command, Key, ParseError, Written};
 pub use desktop::{DesktopError, Input, Screen};
 pub use error::Error;

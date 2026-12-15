@@ -66,6 +66,11 @@ impl<I: Input> Executor<I> {
         self.mode = mode;
     }
 
+    /// Where the pointer is now, in the display's units.
+    pub fn pointer(&mut self) -> Result<Point, Error> {
+        Ok(self.input.pointer()?)
+    }
+
     /// Where a command would act, without acting. `map` is the frame the command's place is on.
     pub fn plan(&self, command: &Command, map: Option<&FrameMap>) -> Result<Step, Error> {
         let (at, spot) = match command.at() {

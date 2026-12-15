@@ -29,6 +29,8 @@ pub enum Sent {
 #[derive(Debug, Clone, Default)]
 pub struct FakeInput {
     sent: Arc<Mutex<Vec<Sent>>>,
+    /// Where the pointer is: where it was last sent, or where [`FakeInput::nudge`] put it.
+    pointer: Arc<Mutex<Point>>,
     broken: Arc<AtomicBool>,
 }
 
@@ -47,9 +49,18 @@ impl FakeInput {
         self.broken.store(true, Ordering::SeqCst);
     }
 
+    /// The person moves the mouse: the pointer is here now, and nothing was asked of the fake.
+    pub fn nudge(&self, at: Point) {
+        *self.pointer.lock().expect("the pointer") = at;
+    }
+
     fn record(&self, sent: Sent) -> Result<(), DesktopError> {
         if self.broken.load(Ordering::SeqCst) {
             return Err(DesktopError::Input("the fake is broken".into()));
+        }
+        match sent {
+            Sent::Move(at) | Sent::Drag { to: at, .. } => self.nudge(at),
+            _ => {}
         }
         self.sent.lock().expect("the record of input").push(sent);
         Ok(())
@@ -59,6 +70,13 @@ impl FakeInput {
 impl Input for FakeInput {
     fn move_to(&mut self, at: Point) -> Result<(), DesktopError> {
         self.record(Sent::Move(at))
+    }
+
+    fn pointer(&mut self) -> Result<Point, DesktopError> {
+        if self.broken.load(Ordering::SeqCst) {
+            return Err(DesktopError::Input("the fake is broken".into()));
+        }
+        Ok(*self.pointer.lock().expect("the pointer"))
     }
 
     fn click(&mut self, button: Button) -> Result<(), DesktopError> {

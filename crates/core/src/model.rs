@@ -24,6 +24,8 @@ pub struct Turn {
     pub reply: String,
     /// One sentence a line, in the order the lines were written.
     pub results: Vec<String>,
+    /// What the person said while this turn was worked on, in their words, oldest first.
+    pub said: Vec<String>,
 }
 
 #[derive(Debug, Clone, PartialEq, Eq, Error)]
