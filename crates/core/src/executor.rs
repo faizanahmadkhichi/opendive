@@ -75,6 +75,8 @@ impl<I: Input> Executor<I> {
             }
             None => (None, None),
         };
+        // Both ends of a drag are on the picture before anything moves.
+        drag_end(command, map)?;
         Ok(Step {
             line: command.to_string(),
             command: command.clone(),
@@ -100,11 +102,25 @@ impl<I: Input> Executor<I> {
                     self.input.click(*button)?;
                 }
             }
+            Command::Drag { .. } => {
+                if let (Some(from), Some(to)) = (step.at, drag_end(command, map)?) {
+                    self.input.drag(from, to)?;
+                }
+            }
             Command::Scroll { dx, dy, .. } => self.input.scroll(*dx, *dy)?,
             Command::Type { text } => self.input.type_text(text)?,
+            Command::Key { keys } => self.input.press(keys)?,
             Command::Wait { ms } => (self.pause)(Duration::from_millis(*ms).min(MAX_WAIT)),
         }
         step.performed = true;
         Ok(step)
+    }
+}
+
+/// Where a drag ends on the screen. Nothing for a command that is not a drag.
+fn drag_end(command: &Command, map: Option<&FrameMap>) -> Result<Option<Point>, Error> {
+    match command {
+        Command::Drag { to, .. } => Ok(Some(map.ok_or(Error::NoFrame)?.to_screen(*to)?)),
+        _ => Ok(None),
     }
 }

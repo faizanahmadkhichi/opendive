@@ -1,6 +1,6 @@
 use opendive_core::command::USAGES;
 use opendive_core::prompt::{command_lines, instructions, question};
-use opendive_core::{Command, Size, Turn};
+use opendive_core::{Command, Key, Size, Turn};
 
 #[test]
 fn the_instructions_show_every_command_the_parser_reads() {
@@ -20,6 +20,20 @@ fn every_command_in_the_instructions_starts_with_a_word_the_parser_knows() {
         let error = word.parse::<Command>().unwrap_err().to_string();
 
         assert!(!error.contains(&unknown), "the parser does not know: {word}");
+    }
+}
+
+#[test]
+fn the_instructions_name_every_key_and_each_name_is_one_the_parser_reads() {
+    let text = instructions(Size::new(1280, 720));
+    let names: Vec<String> = Key::names().collect();
+
+    assert!(text.contains(&format!("one of: {}.", names.join(" "))), "{text}");
+    for name in names {
+        assert!(
+            format!("key {name}").parse::<Command>().is_ok(),
+            "the parser does not know the key: {name}"
+        );
     }
 }
 

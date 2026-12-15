@@ -49,9 +49,16 @@ A place is a pixel of the picture of the screen, which is at most 1280 wide.
 
 ```
 move X Y            click X Y [left|right|middle] [xN]     double X Y
-scroll X Y DX DY    type "text"                             wait MS
+drag X1 Y1 X2 Y2    scroll X Y DX DY                        type "text"
+key [ctrl+][shift+][alt+][win+]KEY                          wait MS
 done "summary"
 ```
+
+`drag` holds the left button at the first place, moves to the second and lets go.
+
+`key` presses one key, or a shortcut: `key enter`, `key ctrl+l`, `key alt+f4`, `key win`. KEY is a letter, a
+digit, or one of `enter tab backspace delete space up down left right home end pageup pagedown f1`–`f12`.
+There is no `key escape`: Esc is the key that stops a goal.
 
 ## Where things are
 

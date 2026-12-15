@@ -15,8 +15,12 @@ export type Button = "left" | "right" | "middle";
 export type Command =
   | { kind: "move"; at: Point }
   | { kind: "click"; at: Point; button: Button; count: number }
+  /** The left button held at `from`, moved to `to` and let go. */
+  | { kind: "drag"; from: Point; to: Point }
   | { kind: "scroll"; at: Point; dx: number; dy: number }
   | { kind: "type"; text: string }
+  /** Keys pressed together, by name: `["ctrl", "l"]`. Every key before the last is held. */
+  | { kind: "key"; keys: string[] }
   | { kind: "wait"; ms: number }
   | { kind: "done"; summary: string };
 
