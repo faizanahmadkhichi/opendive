@@ -59,7 +59,7 @@ export async function sendCode(email: string): Promise<string | null> {
   const sent = store.prepare("SELECT COALESCE(SUM(email = ?), 0) AS toEmail, COALESCE(SUM(ip = ?), 0) AS fromIp FROM sign_in_codes").get(email, ip);
   if (Number(sent?.toEmail) >= CODES_PER_EMAIL || Number(sent?.fromIp) >= CODES_PER_IP) return "Too many codes. Try again in an hour.";
 
-  const code = String(randomInt(1_000_000)).padStart(6, "0");
+  const code = String(randomInt(10_000)).padStart(4, "0");
   store.prepare("INSERT INTO sign_in_codes (email, code_hash, ip, created_at, expires_at) VALUES (?, ?, ?, ?, ?)").run(email, hash(`${email}:${code}`), ip, now, now + CODE_LIFE);
 
   if (!mailReady()) {

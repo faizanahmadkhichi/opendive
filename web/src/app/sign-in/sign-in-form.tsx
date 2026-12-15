@@ -18,7 +18,7 @@ function Steps({ captchaKey, restart }: { captchaKey: string; restart: () => voi
             We sent a code to <strong>{state.email}</strong>. It works for 10 minutes.
           </p>
           <input type="hidden" name="email" value={state.email} />
-          <input name="code" aria-label="Code" placeholder="6-digit code" required autoFocus autoComplete="one-time-code" inputMode="numeric" pattern="[0-9]{6}" maxLength={6} className={`${field} tracking-[0.3em] tabular-nums placeholder:tracking-normal`} />
+          <input name="code" aria-label="Code" placeholder="4-digit code" required autoFocus autoComplete="one-time-code" inputMode="numeric" pattern="[0-9]{4}" maxLength={4} className={`${field} tracking-[0.3em] tabular-nums placeholder:tracking-normal`} />
         </>
       ) : (
         <>
