@@ -69,6 +69,7 @@ There is no `key escape`: Esc is the key that stops a goal.
 | `crates/model` | The real model, asked over the network. |
 | `app/src-tauri` | The windows, joined to the three crates. |
 | `app/src` | The interface. Its tests are in `app/tests`. |
+| `web` | The website. It is a project of its own: `pnpm --dir web install`, then `pnpm --dir web dev`. |
 
 ## Tests
 
