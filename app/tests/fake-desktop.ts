@@ -17,7 +17,7 @@ export const SHOT: Shot = {
  * else it is sent is a goal, which stays open until the test ends it with `finish` or `fail`.
  */
 export class FakeDesktop implements Desktop {
-  /** Every request, in order: "look", "send click 1 2", "setMode drive", "stop", "listen", "heard", "close". */
+  /** Every request, in order: "look", "send click 1 2", "steer use the menu", "setMode drive", "stop", "listen", "heard", "close". */
   requests: string[] = [];
   current: Mode = "dry-run";
   shot: Shot = SHOT;
@@ -97,6 +97,12 @@ export class FakeDesktop implements Desktop {
     return new Promise((resolve, reject) => {
       this.goal = { resolve, reject };
     });
+  }
+
+  /** Heard only while a goal is open, as on the real side. */
+  steer(line: string): Promise<boolean> {
+    this.requests.push(`steer ${line}`);
+    return Promise.resolve(this.goal !== null);
   }
 
   stop(): Promise<void> {

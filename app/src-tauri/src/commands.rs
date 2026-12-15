@@ -7,7 +7,7 @@ use std::time::Instant;
 
 use base64::Engine;
 use base64::engine::general_purpose::STANDARD;
-use opendive_core::{Agent, Display, Ending, Event, Executor, FRAME_WIDTH, Mode, Session, Size, Step, Stop, Written};
+use opendive_core::{Agent, Display, Ending, Event, Executor, FRAME_WIDTH, Mode, Said, Session, Size, Step, Stop, Written};
 use opendive_model::{ChatModel, Config, Provider, Settings, SpeechModel};
 use opendive_platform::{Listening, SystemInput, SystemScreen};
 use serde::Serialize;
@@ -34,6 +34,8 @@ pub struct Desk {
     session: Mutex<Desktop>,
     /// Stops the goal being worked on. It is apart from the session, which a run keeps locked.
     stop: Stop,
+    /// What is said to the goal being worked on. Apart from the session for the same reason.
+    said: Said,
     /// The open microphone, from `listen` until `heard`. The rest of the time there is none.
     listening: Mutex<Option<Listening>>,
 }
@@ -43,6 +45,7 @@ impl Default for Desk {
         Self {
             session: Mutex::new(Session::new(SystemScreen, Executor::new(SystemInput))),
             stop: Stop::default(),
+            said: Said::default(),
             listening: Mutex::default(),
         }
     }
@@ -88,6 +91,8 @@ enum Progress<'a> {
         line: &'a str,
         message: &'a str,
     },
+    /// The person has taken the mouse. Nothing is done until they have let go of it.
+    Waiting,
     /// Someone asked the run to stop. It ends before its next command.
     Stopping,
 }
@@ -204,16 +209,26 @@ pub fn send(app: AppHandle, desk: State<'_, Desk>, line: String) -> Result<Optio
     // Esc stops the run from anywhere, for as long as the run lasts.
     let stop_key = stop_key::Held::take(&app);
     let esc = stop_key.works();
-    let mut agent = Agent::new(ChatModel::over_http(config)).with_stop(desk.stop.clone());
+    let mut agent = Agent::new(ChatModel::over_http(config))
+        .with_stop(desk.stop.clone())
+        .with_said(desk.said.clone());
     agent
         .run(&mut session, line, |event| match event {
             Event::Asking { turn } => tell(&app, Progress::Asking { turn, esc }),
             Event::Aim(step) => show(&app, step),
             Event::Step(step) => took(&app, step),
             Event::Problem { line, message } => tell(&app, Progress::Problem { line, message }),
+            Event::Waiting => tell(&app, Progress::Waiting),
         })
         .map(Some)
         .map_err(|error| error.to_string())
+}
+
+/// Says more to the goal being worked on: the model is shown it on its next turn. False when no
+/// goal is worked on, as when it ended in that moment: the words went nowhere.
+#[tauri::command]
+pub fn steer(desk: State<'_, Desk>, line: String) -> bool {
+    desk.said.say(line.trim())
 }
 
 /// Opens the microphone, which stays open until `heard`. It is refused when what it hears

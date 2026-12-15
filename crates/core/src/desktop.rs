@@ -33,6 +33,9 @@ pub trait Screen {
 pub trait Input {
     fn move_to(&mut self, at: Point) -> Result<(), DesktopError>;
 
+    /// Where the pointer is now.
+    fn pointer(&mut self) -> Result<Point, DesktopError>;
+
     /// Press and release a button where the pointer is.
     fn click(&mut self, button: Button) -> Result<(), DesktopError>;
 

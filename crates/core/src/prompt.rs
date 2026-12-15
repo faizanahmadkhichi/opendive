@@ -42,6 +42,8 @@ what happened.
 When the picture shows that the goal is reached, or it cannot be reached, answer with one line and no other command: \
 done \"what happened, in a sentence for the person\"
 Never write done in the same turn as another command: you have not yet seen what that command did.
+The person may say more while you work. It is shown under the turn they said it in. Where it differs from the goal, \
+do what they said last.
 A small window named opendive may be on the screen. It is this tool: leave it alone.
 No explanations, no code fences and no numbering.",
         max_x = width.saturating_sub(1),
@@ -62,6 +64,9 @@ pub fn question(goal: &str, past: &[Turn]) -> String {
         let _ = writeln!(text, "Turn {}:", index + 1);
         for result in &turn.results {
             let _ = writeln!(text, "  {result}");
+        }
+        for words in &turn.said {
+            let _ = writeln!(text, "  The person then said: {words}");
         }
     }
     text.push_str("\nThe picture is the screen as it is now, after those turns.");

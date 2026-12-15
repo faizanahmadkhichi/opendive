@@ -3,6 +3,7 @@
 //! ```sh
 //! cargo run -p opendive-platform --example probe -- displays
 //! cargo run -p opendive-platform --example probe -- shot screen.png [max width]
+//! cargo run -p opendive-platform --example probe -- pointer                 # where the pointer is
 //! cargo run -p opendive-platform --example probe -- act "move 640 360"      # dry-run
 //! cargo run -p opendive-platform --example probe -- drive "click 640 360"   # really clicks
 //! cargo run -p opendive-platform --example probe -- hear speech.wav [seconds]
@@ -52,6 +53,7 @@ fn run(args: &[&str]) -> Result<(), String> {
             let size = frame.size();
             println!("{}×{} in {} ms, saved to {path}", size.width, size.height, took.as_millis());
         }
+        ["pointer"] => println!("{:?}", session.pointer().map_err(|error| error.to_string())?),
         [mode @ ("act" | "drive"), line] => {
             session.set_mode(if *mode == "drive" { Mode::Drive } else { Mode::DryRun });
             session.look(FRAME_WIDTH).map_err(|error| error.to_string())?;
@@ -75,7 +77,11 @@ fn run(args: &[&str]) -> Result<(), String> {
                 sound.rate()
             );
         }
-        _ => return Err("Use: probe displays | shot FILE [MAX WIDTH] | act \"COMMAND\" | drive \"COMMAND\" | hear FILE [SECONDS]".into()),
+        _ => {
+            return Err(
+                "Use: probe displays | shot FILE [MAX WIDTH] | pointer | act \"COMMAND\" | drive \"COMMAND\" | hear FILE [SECONDS]".into(),
+            );
+        }
     }
     Ok(())
 }

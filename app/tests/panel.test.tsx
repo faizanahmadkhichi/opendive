@@ -185,7 +185,19 @@ describe("Panel", () => {
       await tell({ kind: "asking", turn: 1, esc: true });
 
       expect(desktop.sent("send")).toEqual(["send open the settings"]);
-      expect(steps()).toEqual(["Looking at the screen"]);
+      expect(steps()).toEqual(["open the settings", "Looking at the screen"]);
+    });
+
+    it("moves the goal into the list once the model is asked, and frees the box", async () => {
+      await start();
+      await run("open the settings");
+      expect(field().value).toBe("open the settings");
+
+      await tell({ kind: "asking", turn: 1, esc: true });
+
+      expect(field().value).toBe("");
+      expect(field().placeholder).toBe("Say what to change");
+      expect(steps()[0]).toBe("open the settings");
     });
 
     it("lists each step as it happens", async () => {
@@ -194,13 +206,13 @@ describe("Panel", () => {
       await tell({ kind: "asking", turn: 1, esc: true });
 
       await tell({ kind: "step", step: step("click 640 360") });
-      expect(steps()).toEqual(["Click960, 540Shown"]);
+      expect(steps()).toEqual(["open the settings", "Click960, 540Shown"]);
 
       await tell({ kind: "asking", turn: 2, esc: true });
-      expect(steps()).toEqual(["Click960, 540Shown", "Looking at the screen"]);
+      expect(steps()).toEqual(["open the settings", "Click960, 540Shown", "Looking at the screen"]);
     });
 
-    it("turns Run into Stop while the goal is worked on, and asks the app to stop", async () => {
+    it("shows Stop while the goal is worked on, and asks the app to stop", async () => {
       await start();
       await run("open the settings");
       await tell({ kind: "asking", turn: 1, esc: true });
@@ -210,7 +222,7 @@ describe("Panel", () => {
       await finish({ reason: "stopped" });
 
       expect(desktop.sent("stop")).toEqual(["stop"]);
-      expect(steps()).toEqual(["Stopped"]);
+      expect(steps()).toEqual(["open the settings", "Stopped"]);
       expect(button("Stop")).toBeUndefined();
       expect(button("Run")).toBeDefined();
     });
@@ -248,7 +260,7 @@ describe("Panel", () => {
       expect(desktop.sent("stop")).toEqual([]);
 
       await finish({ reason: "stopped" });
-      expect(steps()).toEqual(["Stopped"]);
+      expect(steps()).toEqual(["open the settings", "Stopped"]);
       expect(note().textContent).toBe("Dry-run shows where it would act. Nothing is clicked or typed.");
     });
 
@@ -270,7 +282,7 @@ describe("Panel", () => {
       await tell({ kind: "step", step: step('done "The settings are open."') });
       await finish({ reason: "done", summary: "The settings are open." });
 
-      expect(steps()).toEqual(["The settings are open."]);
+      expect(steps()).toEqual(["open the settings", "The settings are open."]);
       expect(field().value).toBe("");
     });
 
@@ -281,6 +293,7 @@ describe("Panel", () => {
       await finish({ reason: "out-of-turns" });
 
       expect(steps()).toEqual(["Gave up: it did not finish in the turns it has"]);
+      expect(field().value).toBe("");
     });
 
     it("lists a line that was skipped, with why behind it", async () => {
@@ -293,7 +306,7 @@ describe("Panel", () => {
       expect(drawn.box.querySelector('ol[aria-label="Steps"] [title]')!.getAttribute("title")).toBe('"press" is not a command.');
     });
 
-    it("shows why the goal failed and keeps what was written", async () => {
+    it("shows why the goal failed and puts it back in the box", async () => {
       await start();
       await run("open the settings");
       await tell({ kind: "asking", turn: 1, esc: true });
@@ -302,8 +315,86 @@ describe("Panel", () => {
 
       expect(note().textContent).toBe("The model could not be reached: timeout");
       expect(field().value).toBe("open the settings");
-      expect(steps()).toEqual([]);
+      expect(steps()).toEqual(["open the settings"]);
       expect(button("Run")).toBeDefined();
+    });
+
+    it("says it is waiting while the person has the mouse, until the screen is looked at again", async () => {
+      await start();
+      await run("open the settings");
+      await tell({ kind: "asking", turn: 1, esc: true });
+      await tell({ kind: "step", step: step("click 640 360", true) });
+
+      await tell({ kind: "waiting" });
+      expect(steps()).toEqual(["open the settings", "Click960, 540Done", "Waiting while you use the mouse"]);
+
+      await tell({ kind: "asking", turn: 2, esc: true });
+      expect(steps()).toEqual(["open the settings", "Click960, 540Done", "Looking at the screen"]);
+    });
+
+    it("says more to the goal being worked on, and lists it", async () => {
+      await start();
+      await run("open the settings");
+      await tell({ kind: "asking", turn: 1, esc: true });
+      await tell({ kind: "step", step: step("click 640 360") });
+
+      await run("use the menu instead");
+
+      expect(desktop.sent("steer")).toEqual(["steer use the menu instead"]);
+      expect(desktop.sent("send")).toEqual(["send open the settings"]);
+      expect(steps()).toEqual(["open the settings", "Click960, 540Shown", "use the menu instead"]);
+      expect(field().value).toBe("");
+      expect(button("Stop")).toBeDefined();
+    });
+
+    it("sends what is written with the Say button while the goal is worked on", async () => {
+      await start();
+      await run("open the settings");
+      await tell({ kind: "asking", turn: 1, esc: true });
+      expect(button("Say").disabled).toBe(true);
+
+      await type(field(), "use the menu instead");
+
+      expect(button("Say").disabled).toBe(false);
+      expect(button("Say").getAttribute("type")).toBe("submit");
+    });
+
+    it("keeps what was said in the box when the goal ended in that moment", async () => {
+      await start();
+      await run("open the settings");
+      await tell({ kind: "asking", turn: 1, esc: true });
+      // The goal has ended on the other side, and the panel has not been told yet.
+      desktop.steer = (line) => {
+        desktop.requests.push(`steer ${line}`);
+        return Promise.resolve(false);
+      };
+
+      await run("use the menu instead");
+
+      expect(field().value).toBe("use the menu instead");
+      expect(steps()).toEqual(["open the settings", "Looking at the screen"]);
+    });
+
+    it("keeps what was being written for the next goal when this one ends", async () => {
+      await start();
+      await run("open the settings");
+      await tell({ kind: "asking", turn: 1, esc: true });
+      await type(field(), "then close it");
+
+      await finish({ reason: "done", summary: "Opened." });
+
+      expect(field().value).toBe("then close it");
+    });
+
+    it("holds the box until the model is first asked", async () => {
+      await start();
+
+      await run("open the settings");
+      await type(field(), "something else");
+      await submit(drawn.box.querySelector("form")!);
+
+      expect(desktop.sent("send")).toEqual(["send open the settings"]);
+      expect(desktop.sent("steer")).toEqual([]);
     });
 
     it("looks again once a goal that touched the screen has ended", async () => {
@@ -330,27 +421,27 @@ describe("Panel", () => {
   });
 
   describe("with the microphone", () => {
-    const microphone = () => button("Hold to talk");
-    const pointer = (kind: string) => act(async () => void microphone().dispatchEvent(new MouseEvent(kind, { bubbles: true, cancelable: true, button: 0 })));
+    const microphone = () => button("Talk");
     const key = (kind: string, init: KeyboardEventInit) => act(async () => void window.dispatchEvent(new KeyboardEvent(kind, { bubbles: true, cancelable: true, ...init })));
+    const ctrlSpace = (init: KeyboardEventInit = {}) => key("keydown", { code: "Space", key: " ", ctrlKey: true, ...init });
     const say = (words: string) => act(async () => desktop.say(words));
     const heard = () => desktop.requests.filter((request) => request === "listen" || request === "heard");
 
-    it("listens for as long as its button is held", async () => {
+    it("listens from one press of its button, with nothing held", async () => {
       await start();
 
-      await pointer("pointerdown");
+      await click(microphone());
 
       expect(heard()).toEqual(["listen"]);
       expect(microphone().getAttribute("aria-pressed")).toBe("true");
-      expect(note().textContent).toBe("Listening. Let go when you are done.");
+      expect(note().textContent).toBe("Listening. Press the microphone again when you are done.");
     });
 
-    it("has what was said written down once the button is let go", async () => {
+    it("has what was said written down once the button is pressed again", async () => {
       await start();
-      await pointer("pointerdown");
+      await click(microphone());
 
-      await pointer("pointerup");
+      await click(microphone());
 
       expect(heard()).toEqual(["listen", "heard"]);
       expect(microphone().getAttribute("aria-pressed")).toBe("false");
@@ -360,8 +451,8 @@ describe("Panel", () => {
 
     it("puts the words in the box and sends nothing", async () => {
       await start();
-      await pointer("pointerdown");
-      await pointer("pointerup");
+      await click(microphone());
+      await click(microphone());
 
       await say("turn on dark mode");
 
@@ -375,8 +466,8 @@ describe("Panel", () => {
     it("puts the words after what is already written", async () => {
       await start();
       await type(field(), "open the settings and ");
-      await pointer("pointerdown");
-      await pointer("pointerup");
+      await click(microphone());
+      await click(microphone());
 
       await say("turn on dark mode");
 
@@ -386,12 +477,12 @@ describe("Panel", () => {
     it("says so when nothing was heard, and keeps what was written", async () => {
       await start();
       await type(field(), "open the settings");
-      await pointer("pointerdown");
-      await pointer("pointerup");
+      await click(microphone());
+      await click(microphone());
 
       await say("");
 
-      expect(note().textContent).toBe("Nothing was heard. Hold it down while you speak.");
+      expect(note().textContent).toBe("Nothing was heard. Press the microphone, speak, and press it again.");
       expect(field().value).toBe("open the settings");
     });
 
@@ -399,20 +490,21 @@ describe("Panel", () => {
       desktop.noMicrophone = "No microphone was found.";
       await start();
 
-      await pointer("pointerdown");
+      await click(microphone());
 
       expect(note().textContent).toBe("No microphone was found.");
       expect(note().getAttribute("role")).toBe("alert");
       expect(microphone().getAttribute("aria-pressed")).toBe("false");
 
-      await pointer("pointerup");
-      expect(heard()).toEqual(["listen"]);
+      // The next press tries again: there is nothing open to close.
+      await click(microphone());
+      expect(heard()).toEqual(["listen", "listen"]);
     });
 
     it("shows why the words could not be written down", async () => {
       await start();
-      await pointer("pointerdown");
-      await pointer("pointerup");
+      await click(microphone());
+      await click(microphone());
 
       await act(async () => desktop.mishear("The model could not be reached: timeout"));
 
@@ -421,62 +513,32 @@ describe("Panel", () => {
       expect(microphone().disabled).toBe(false);
     });
 
-    it("opens with one press and closes with the next, for a screen reader that cannot hold a button", async () => {
+    it("listens from one press of Ctrl+Space, anywhere in the window, until the next", async () => {
       await start();
 
-      await click(microphone());
-      expect(heard()).toEqual(["listen"]);
-      expect(microphone().getAttribute("aria-pressed")).toBe("true");
-
-      await click(microphone());
-      await say("look again");
-
-      expect(heard()).toEqual(["listen", "heard"]);
-      expect(field().value).toBe("look again");
-    });
-
-    it("does not take the click that ends a hold with the mouse for a press", async () => {
-      await start();
-      await pointer("pointerdown");
-      await pointer("pointerup");
-
-      await act(async () => void microphone().dispatchEvent(new MouseEvent("click", { bubbles: true, cancelable: true, detail: 1 })));
-
-      expect(heard()).toEqual(["listen", "heard"]);
-    });
-
-    it("listens while Ctrl+Space is held, anywhere in the window", async () => {
-      await start();
-
-      await key("keydown", { code: "Space", key: " ", ctrlKey: true });
+      await ctrlSpace();
       // A key that is held says so again and again.
-      await key("keydown", { code: "Space", key: " ", ctrlKey: true, repeat: true });
-      expect(heard()).toEqual(["listen"]);
-      expect(note().textContent).toBe("Listening. Let go when you are done.");
-
+      await ctrlSpace({ repeat: true });
       await key("keyup", { code: "Space", key: " ", ctrlKey: true });
+      expect(heard()).toEqual(["listen"]);
+      expect(note().textContent).toBe("Listening. Press the microphone again when you are done.");
+
+      await ctrlSpace();
       await say("look again");
 
       expect(heard()).toEqual(["listen", "heard"]);
       expect(field().value).toBe("look again");
     });
 
-    it("stops listening when Ctrl is let go first", async () => {
+    it("goes on listening when the keys are let go or another window comes in front", async () => {
       await start();
-      await key("keydown", { code: "Space", key: " ", ctrlKey: true });
+      await ctrlSpace();
 
       await key("keyup", { code: "ControlLeft", key: "Control" });
-
-      expect(heard()).toEqual(["listen", "heard"]);
-    });
-
-    it("stops listening when another window comes in front", async () => {
-      await start();
-      await key("keydown", { code: "Space", key: " ", ctrlKey: true });
-
       await act(async () => void window.dispatchEvent(new Event("blur")));
 
-      expect(heard()).toEqual(["listen", "heard"]);
+      expect(heard()).toEqual(["listen"]);
+      expect(microphone().getAttribute("aria-pressed")).toBe("true");
     });
 
     it("leaves Space alone when Ctrl is not held", async () => {
@@ -487,14 +549,28 @@ describe("Panel", () => {
       expect(heard()).toEqual([]);
     });
 
-    it("does not listen while a goal is worked on", async () => {
+    it("does not listen before the model is first asked about a goal", async () => {
       await start();
       await run("open the settings");
 
       expect(microphone().disabled).toBe(true);
-      await key("keydown", { code: "Space", key: " ", ctrlKey: true });
+      await ctrlSpace();
 
       expect(heard()).toEqual([]);
+    });
+
+    it("listens while a goal is worked on, to say more to it", async () => {
+      await start();
+      await run("open the settings");
+      await act(async () => desktop.tell({ kind: "asking", turn: 1, esc: true }));
+
+      await ctrlSpace();
+      expect(note().textContent).toBe("Listening. Press the microphone again when you are done.");
+      await ctrlSpace();
+      await say("use the menu instead");
+
+      expect(field().value).toBe("use the menu instead");
+      expect(desktop.sent("steer")).toEqual([]);
     });
   });
 

@@ -18,7 +18,7 @@ export const HOME_QUESTIONS: Question[] = [
   },
   {
     q: "What does it send, and where?",
-    a: "Each turn sends a picture of your main display to the provider you chose. What you say while you hold the microphone button goes there too, to be written down. Nothing is sent until you ask for something. A command you write yourself is carried out on your computer and sent nowhere.",
+    a: "Each turn sends a picture of your main display to the provider you chose. What you say between two presses of the microphone button goes there too, to be written down. Nothing is sent until you ask for something. A command you write yourself is carried out on your computer and sent nowhere.",
   },
   {
     q: "Can it do something I did not ask for?",

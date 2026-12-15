@@ -18,6 +18,11 @@ impl Input for SystemInput {
         connect()?.move_mouse(at.x, at.y, Coordinate::Abs).map_err(failed)
     }
 
+    fn pointer(&mut self) -> Result<Point, DesktopError> {
+        let (x, y) = connect()?.location().map_err(failed)?;
+        Ok(Point::new(x, y))
+    }
+
     fn click(&mut self, button: Button) -> Result<(), DesktopError> {
         let button = match button {
             Button::Left => enigo::Button::Left,

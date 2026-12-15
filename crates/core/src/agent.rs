@@ -1,8 +1,8 @@
 //! A goal, worked on turn by turn: look at the screen, ask the model for the next commands,
 //! carry them out, and look again.
 
-use std::sync::Arc;
 use std::sync::atomic::{AtomicBool, Ordering};
+use std::sync::{Arc, Mutex, MutexGuard, PoisonError};
 use std::time::Duration;
 
 use serde::Serialize;
@@ -11,6 +11,7 @@ use crate::command::Command;
 use crate::desktop::{Input, Screen};
 use crate::error::Error;
 use crate::executor::{Mode, Step};
+use crate::geometry::Point;
 use crate::model::{Ask, Model, Turn};
 use crate::prompt::{MAX_LINES, command_lines};
 use crate::session::{FRAME_WIDTH, Session};
@@ -20,6 +21,17 @@ pub const MAX_TURNS: usize = 25;
 
 /// How long the screen is left to change after a turn's commands, before it is looked at again.
 pub const SETTLE: Duration = Duration::from_millis(700);
+
+/// How often the pointer is looked for while the person has the mouse.
+pub const GLANCE: Duration = Duration::from_millis(250);
+
+/// How many glances in a row must find the pointer where it was before the person is taken to
+/// have let go of the mouse: a second in all.
+pub const AT_REST: usize = 4;
+
+/// How far the pointer may be from where the run left it, in the display's units, and still be
+/// taken as not moved. A mouse lying still can shiver by a unit or two.
+const SHIVER: i32 = 3;
 
 /// A way to stop a run from somewhere else, such as a button. A clone stops the same run.
 #[derive(Debug, Clone, Default)]
@@ -40,6 +52,58 @@ impl Stop {
     }
 }
 
+/// What a person says to a run while it works, from somewhere else, such as the box they write
+/// in. A clone speaks to the same run.
+#[derive(Debug, Clone, Default)]
+pub struct Said(Arc<Mutex<Option<Vec<String>>>>);
+
+impl Said {
+    /// Tells the run that is working. False when none is: the words went nowhere, and whoever
+    /// said them should be told so.
+    pub fn say(&self, words: &str) -> bool {
+        match self.unread().as_mut() {
+            Some(unread) => {
+                unread.push(words.to_owned());
+                true
+            }
+            None => false,
+        }
+    }
+
+    /// What was said that the run has not read yet. Nothing at all while no run is working.
+    fn unread(&self) -> MutexGuard<'_, Option<Vec<String>>> {
+        // Whoever panicked while holding it left the words whole.
+        self.0.lock().unwrap_or_else(PoisonError::into_inner)
+    }
+
+    /// A run starts listening. Nothing said before it is meant for it.
+    fn open(&self) {
+        *self.unread() = Some(Vec::new());
+    }
+
+    /// What was said since the run last read.
+    fn take(&self) -> Vec<String> {
+        self.unread().as_mut().map(std::mem::take).unwrap_or_default()
+    }
+
+    /// The run means to end. If something was said that it has not read, that comes back and the
+    /// run goes on listening. Otherwise the listening ends here, so nothing can be said to a run
+    /// that will never read it.
+    fn finish(&self) -> Vec<String> {
+        let mut unread = self.unread();
+        let last = unread.take().unwrap_or_default();
+        if !last.is_empty() {
+            *unread = Some(Vec::new());
+        }
+        last
+    }
+
+    /// The run has ended. What nobody read is dropped.
+    fn close(&self) {
+        *self.unread() = None;
+    }
+}
+
 /// What a run tells whoever is watching it, as it happens.
 #[derive(Debug, Clone, Copy, PartialEq)]
 pub enum Event<'a> {
@@ -51,6 +115,8 @@ pub enum Event<'a> {
     Step(&'a Step),
     /// A line that could not be carried out. The model is told, and tries again next turn.
     Problem { line: &'a str, message: &'a str },
+    /// The person has taken the mouse. Nothing is done until they have let go of it.
+    Waiting,
 }
 
 /// How a run ended.
@@ -73,6 +139,7 @@ pub struct Agent<M> {
     settle: Duration,
     pause: Box<dyn FnMut(Duration) + Send>,
     stop: Stop,
+    said: Said,
 }
 
 impl<M: Model> Agent<M> {
@@ -83,6 +150,7 @@ impl<M: Model> Agent<M> {
             settle: SETTLE,
             pause: Box::new(std::thread::sleep),
             stop: Stop::default(),
+            said: Said::default(),
         }
     }
 
@@ -103,18 +171,51 @@ impl<M: Model> Agent<M> {
         self
     }
 
+    /// Hears what is said to this agent's runs while they work. Keep a clone where a person can
+    /// reach it.
+    pub fn with_said(mut self, said: Said) -> Self {
+        self.said = said;
+        self
+    }
+
     /// Works on a goal until the model says it is done, someone stops it, or the turns run out.
     /// In dry-run it stops after the first turn, because nothing on the screen will change.
+    ///
+    /// What is said to it meanwhile is shown to the model on the next turn. The commands the
+    /// model had already written are left: they were written without knowing of it.
+    ///
+    /// When the person moves the mouse, the run waits until they have let go of it, and then
+    /// looks at the screen again: they may have changed what is on it.
     pub fn run<S: Screen, I: Input>(
+        &mut self,
+        session: &mut Session<S, I>,
+        goal: &str,
+        on: impl FnMut(Event<'_>),
+    ) -> Result<Ending, Error> {
+        // A stop asked for during the last run is not meant for this one.
+        self.stop.clear();
+        self.said.open();
+        let ending = self.work(session, goal, on);
+        self.said.close();
+        ending
+    }
+
+    fn work<S: Screen, I: Input>(
         &mut self,
         session: &mut Session<S, I>,
         goal: &str,
         mut on: impl FnMut(Event<'_>),
     ) -> Result<Ending, Error> {
-        // A stop asked for during the last run is not meant for this one.
-        self.stop.clear();
         let mut past: Vec<Turn> = Vec::new();
+        // Where the run last put the pointer. Nowhere until it has, and again once the person
+        // has moved it.
+        let mut left: Option<Point> = None;
         for turn in 1..=self.max_turns {
+            // The picture is taken once the person's hand is off the mouse.
+            self.give_way(session, &mut left, &mut on)?;
+            if self.stop.asked() {
+                return Ok(Ending::Stopped);
+            }
             on(Event::Asking { turn });
             let picture = session.look(FRAME_WIDTH)?;
             let reply = self.model.next(&Ask {
@@ -124,19 +225,34 @@ impl<M: Model> Agent<M> {
             })?;
 
             let mut results = Vec::new();
+            let mut said = Vec::new();
             for line in command_lines(&reply).take(MAX_LINES) {
                 if self.stop.asked() {
                     return Ok(Ending::Stopped);
+                }
+                said = self.said.take();
+                if !said.is_empty() {
+                    results.push(format!("{line} (not carried out: the person said something new first)"));
+                    break;
+                }
+                if self.give_way(session, &mut left, &mut on)? {
+                    results.push(format!("{line} (not carried out: the person used the mouse first)"));
+                    break;
                 }
                 // `done` after other commands was written before their effect could be seen.
                 // It is passed over: the model looks at the screen again and can say it then.
                 if !results.is_empty() && is_done(line) {
                     break;
                 }
-                match carry_out(session, line, &mut on) {
+                match carry_out(session, line, &mut left, &mut on) {
                     Ok(step) => {
                         if let Command::Done { summary } = step.command {
-                            return Ok(Ending::Done { summary });
+                            said = self.said.finish();
+                            if said.is_empty() {
+                                return Ok(Ending::Done { summary });
+                            }
+                            results.push(format!("{line} (but the person then said more)"));
+                            break;
                         }
                         results.push(format!("{line} (carried out)"));
                     }
@@ -160,10 +276,47 @@ impl<M: Model> Agent<M> {
             if results.is_empty() {
                 results.push("(the reply had no command in it)".to_owned());
             }
-            past.push(Turn { reply, results });
+            // And what was said while the last command was carried out.
+            said.extend(self.said.take());
+            past.push(Turn { reply, results, said });
             (self.pause)(self.settle);
         }
         Ok(Ending::OutOfTurns)
+    }
+}
+
+impl<M> Agent<M> {
+    /// Waits while the person has the mouse: the pointer is not where the run left it. The wait
+    /// ends once the pointer has lain still for a second, or the run is asked to stop. True when
+    /// there was anything to wait for.
+    fn give_way<S: Screen, I: Input>(
+        &mut self,
+        session: &mut Session<S, I>,
+        left: &mut Option<Point>,
+        on: &mut impl FnMut(Event<'_>),
+    ) -> Result<bool, Error> {
+        let Some(was) = *left else {
+            return Ok(false);
+        };
+        let mut at = session.pointer()?;
+        if (at.x - was.x).abs() <= SHIVER && (at.y - was.y).abs() <= SHIVER {
+            return Ok(false);
+        }
+        // The pointer is the person's from here on, until the run next puts it somewhere.
+        *left = None;
+        on(Event::Waiting);
+        let mut rests = 0;
+        while rests < AT_REST && !self.stop.asked() {
+            (self.pause)(GLANCE);
+            let now = session.pointer()?;
+            if now == at {
+                rests += 1;
+            } else {
+                rests = 0;
+                at = now;
+            }
+        }
+        Ok(true)
     }
 }
 
@@ -171,10 +324,21 @@ fn is_done(line: &str) -> bool {
     matches!(line.parse(), Ok(Command::Done { .. }))
 }
 
-fn carry_out<S: Screen, I: Input>(session: &mut Session<S, I>, line: &str, on: &mut impl FnMut(Event<'_>)) -> Result<Step, Error> {
+/// Carries one line out, and keeps in `left` where it put the pointer.
+fn carry_out<S: Screen, I: Input>(
+    session: &mut Session<S, I>,
+    line: &str,
+    left: &mut Option<Point>,
+    on: &mut impl FnMut(Event<'_>),
+) -> Result<Step, Error> {
     let aim = session.plan(line)?;
     on(Event::Aim(&aim));
     let step = session.act(line)?;
+    // Only a command with a place puts the pointer somewhere. After any other, a pointer that
+    // is elsewhere was moved by the person. It is read at once, before anyone can move it.
+    if step.performed && step.at.is_some() {
+        *left = Some(session.pointer()?);
+    }
     on(Event::Step(&step));
     Ok(step)
 }

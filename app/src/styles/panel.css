@@ -35,6 +35,9 @@
   border-radius: 8px; font-size: 13px; font-weight: 500; white-space: nowrap;
   transition: transform 160ms var(--ease-out), background-color 150ms, box-shadow 150ms, opacity 150ms;
 }
+/* A square button that holds one icon. Its size is set here: the padding above would win over a
+   utility class and squeeze the icon. */
+.btn-icon { width: 2.25rem; height: 2.25rem; padding: 0; border-radius: 11px; flex: none; }
 .btn:active { transform: scale(0.97); }
 .btn:disabled { opacity: 0.5; pointer-events: none; }
 .btn-ink { background: var(--ink); color: var(--ink-foreground); box-shadow: inset 0 1px 0 rgb(255 255 255 / 0.12), 0 0 0 0.5px rgb(0 0 0 / 0.5), 0 1px 2px rgb(0 0 0 / 0.16); }

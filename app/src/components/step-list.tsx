@@ -1,5 +1,5 @@
 import clsx from "clsx";
-import { Check, CircleSlash, Grab, Keyboard, Mouse, MousePointer2, MousePointerClick, Timer } from "lucide-react";
+import { Check, CircleSlash, CornerDownRight, Grab, Keyboard, Mouse, MousePointer2, MousePointerClick, Timer } from "lucide-react";
 import { useEffect, useRef } from "react";
 import type { Command, Step } from "@/lib/desktop";
 import { stepPlace, stepTitle } from "@/lib/steps";
@@ -16,34 +16,36 @@ const ICONS: Record<Command["kind"], typeof Check> = {
 };
 
 /**
- * One line of the list, with a number of its own so two of the same can be told apart: a step, or
- * a note about the run, such as a line that was skipped or that the run was stopped.
+ * One line of the list, with a number of its own so two of the same can be told apart: a step,
+ * a note about the run, such as a line that was skipped or that the run was stopped, or what the
+ * person asked for, at the start or while it was worked on.
  */
 export type Entry = { id: number } & EntryBody;
-export type EntryBody = { kind: "step"; step: Step } | { kind: "note"; text: string; about?: string };
+export type EntryBody = { kind: "step"; step: Step } | { kind: "note"; text: string; about?: string } | { kind: "said"; text: string };
 
 /**
- * Everything that happened so far, oldest first. The newest stays in view. While the model is being
- * asked, a last line says so. Nothing is drawn until there is something to show.
+ * Everything that happened so far, oldest first. The newest stays in view. While the goal waits,
+ * for the model or for the person to let go of the mouse, a last line says what for. Nothing is
+ * drawn until there is something to show.
  */
-export function StepList({ entries, asking = false }: { entries: Entry[]; asking?: boolean }) {
+export function StepList({ entries, status = "" }: { entries: Entry[]; status?: string }) {
   const end = useRef<HTMLLIElement>(null);
   useEffect(() => {
     end.current?.scrollIntoView?.({ block: "nearest" });
-  }, [entries.length, asking]);
+  }, [entries.length, status]);
 
-  if (entries.length === 0 && !asking) return null;
+  if (entries.length === 0 && !status) return null;
   return (
     <ol aria-label="Steps" className="space-y-0.5">
       {entries.map((entry, index) => (
-        <li key={entry.id} ref={!asking && index === entries.length - 1 ? end : undefined} className="arrive flex items-center gap-2.5 px-2 py-1 text-[12.5px]">
-          {entry.kind === "step" ? <StepLine step={entry.step} /> : <NoteLine text={entry.text} about={entry.about} />}
+        <li key={entry.id} ref={!status && index === entries.length - 1 ? end : undefined} className="arrive flex items-center gap-2.5 px-2 py-1 text-[12.5px]">
+          {entry.kind === "step" ? <StepLine step={entry.step} /> : entry.kind === "said" ? <SaidLine text={entry.text} /> : <NoteLine text={entry.text} about={entry.about} />}
         </li>
       ))}
-      {asking && (
+      {status && (
         <li ref={end} role="status" className="arrive flex items-center gap-2.5 px-2 py-1 text-[12.5px] text-muted-foreground">
           <span aria-hidden="true" className="thinking size-[14px] shrink-0" />
-          <span>Looking at the screen</span>
+          <span>{status}</span>
         </li>
       )}
     </ol>
@@ -65,6 +67,16 @@ function StepLine({ step }: { step: Step }) {
           {step.performed ? "Done" : "Shown"}
         </span>
       )}
+    </>
+  );
+}
+
+/** The person's own words, whole: they are what the steps under them are for. */
+function SaidLine({ text }: { text: string }) {
+  return (
+    <>
+      <CornerDownRight size={14} className="shrink-0 self-start mt-0.5 text-primary-text" />
+      <span className="min-w-0 flex-1 font-medium select-text">{text}</span>
     </>
   );
 }

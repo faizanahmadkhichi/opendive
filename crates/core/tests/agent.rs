@@ -1,9 +1,11 @@
 use std::sync::{Arc, Mutex};
 use std::time::Duration;
 
-use opendive_core::agent::SETTLE;
+use opendive_core::agent::{AT_REST, GLANCE, SETTLE};
 use opendive_core::fakes::{FakeInput, FakeModel, FakeScreen, Sent};
-use opendive_core::{Agent, Button, DesktopError, Ending, Error, Event, Executor, Mode, ModelError, Point, Session, Size, Stop};
+use opendive_core::{
+    Agent, Button, Command, DesktopError, Ending, Error, Event, Executor, Mode, ModelError, Point, Said, Session, Size, Stop,
+};
 
 /// A screen the size of the picture a model is shown, so a pixel of one is a pixel of the other.
 fn screen() -> FakeScreen {
@@ -34,6 +36,7 @@ fn told(event: Event<'_>) -> String {
         Event::Aim(step) => format!("aim {}", step.line),
         Event::Step(step) => format!("step {}{}", step.line, if step.performed { "" } else { " (shown)" }),
         Event::Problem { line, message } => format!("problem {line}: {message}"),
+        Event::Waiting => "waiting".to_owned(),
     }
 }
 
@@ -239,6 +242,299 @@ fn a_stop_from_the_last_run_does_not_stop_the_next_one() {
             summary: "Second run.".into()
         })
     );
+}
+
+#[test]
+fn what_is_said_during_a_turn_leaves_the_rest_undone_and_is_shown_on_the_next() {
+    let input = FakeInput::new();
+    let said = Said::default();
+    let model = FakeModel::replying(["click 1 1\nclick 2 2", "done \"Used the menu.\""]);
+    let mut agent = agent(&model).with_said(said.clone());
+    let mut session = session(&screen(), &input, Mode::Drive);
+
+    // The person speaks as the first click lands.
+    let ending = agent.run(&mut session, "open the settings", |event| {
+        if matches!(event, Event::Step(step) if step.line == "click 1 1") {
+            assert!(said.say("use the menu instead"));
+        }
+    });
+
+    assert_eq!(
+        ending,
+        Ok(Ending::Done {
+            summary: "Used the menu.".into()
+        })
+    );
+    assert_eq!(input.sent(), [Sent::Move(Point::new(1, 1)), Sent::Click(Button::Left)]);
+    let turn = &model.asked()[1].past[0];
+    assert_eq!(
+        turn.results,
+        [
+            "click 1 1 (carried out)",
+            "click 2 2 (not carried out: the person said something new first)"
+        ]
+    );
+    assert_eq!(turn.said, ["use the menu instead"]);
+}
+
+#[test]
+fn what_is_said_while_the_model_is_asked_is_heard_before_its_reply_is_carried_out() {
+    let input = FakeInput::new();
+    let said = Said::default();
+    let model = FakeModel::replying(["click 1 1", "done \"Left it alone.\""]);
+    let mut agent = agent(&model).with_said(said.clone());
+    let mut session = session(&screen(), &input, Mode::Drive);
+
+    agent
+        .run(&mut session, "open the settings", |event| {
+            if matches!(event, Event::Asking { turn: 1 }) {
+                said.say("no, leave it");
+            }
+        })
+        .unwrap();
+
+    assert_eq!(input.sent(), []);
+    assert_eq!(model.asked()[1].past[0].said, ["no, leave it"]);
+}
+
+#[test]
+fn what_is_said_as_the_model_says_done_keeps_the_run_going() {
+    let said = Said::default();
+    let model = FakeModel::replying(["done \"Opened.\"", "done \"Closed again.\""]);
+    let mut agent = agent(&model).with_said(said.clone());
+    let mut session = session(&screen(), &FakeInput::new(), Mode::Drive);
+    let mut spoken = false;
+
+    // The person speaks in the moment the run is ending.
+    let ending = agent.run(&mut session, "open the settings", |event| {
+        if matches!(event, Event::Step(step) if matches!(step.command, Command::Done { .. })) && !spoken {
+            spoken = said.say("now close it again");
+        }
+    });
+
+    assert_eq!(
+        ending,
+        Ok(Ending::Done {
+            summary: "Closed again.".into()
+        })
+    );
+    let turn = &model.asked()[1].past[0];
+    assert_eq!(turn.results, ["done \"Opened.\" (but the person then said more)"]);
+    assert_eq!(turn.said, ["now close it again"]);
+}
+
+#[test]
+fn nothing_can_be_said_when_no_run_is_working() {
+    let said = Said::default();
+    let model = FakeModel::replying(["wait 1", "done \"Waited.\""]);
+    let mut agent = agent(&model).with_said(said.clone());
+
+    // Said before the run: nobody is listening, and the run that follows never hears it.
+    assert!(!said.say("too early"));
+    agent
+        .run(&mut session(&screen(), &FakeInput::new(), Mode::Drive), "wait a little", |_| {})
+        .unwrap();
+
+    assert_eq!(model.asked()[1].past[0].said, Vec::<String>::new());
+    assert!(!said.say("too late"));
+}
+
+#[test]
+fn nothing_can_be_said_to_a_run_that_failed() {
+    let said = Said::default();
+    let model = FakeModel::default();
+    let mut agent = agent(&model).with_said(said.clone());
+
+    agent
+        .run(&mut session(&screen(), &FakeInput::new(), Mode::Drive), "open the settings", |_| {})
+        .unwrap_err();
+
+    assert!(!said.say("are you there?"));
+}
+
+/// An agent that writes down each wait instead of waiting, and runs `during` in its place.
+fn timed(model: &FakeModel, mut during: impl FnMut(Duration) + Send + 'static) -> (Agent<FakeModel>, Arc<Mutex<Vec<Duration>>>) {
+    let waits = Arc::new(Mutex::new(Vec::new()));
+    let record = waits.clone();
+    let agent = Agent::new(model.clone()).with_pause(move |wait| {
+        record.lock().unwrap().push(wait);
+        during(wait);
+    });
+    (agent, waits)
+}
+
+#[test]
+fn it_waits_while_the_person_has_the_mouse_and_then_looks_again() {
+    let (screen, input) = (screen(), FakeInput::new());
+    let model = FakeModel::replying(["click 10 10\nclick 20 20", "done \"Left it to you.\""]);
+    let (mut agent, waits) = timed(&model, |_| {});
+    let person = input.clone();
+    let mut events = Vec::new();
+
+    // The person takes the mouse as the first click lands, and then leaves it where it is.
+    let ending = agent.run(&mut session(&screen, &input, Mode::Drive), "open the settings", |event| {
+        if matches!(event, Event::Step(step) if step.line == "click 10 10") {
+            person.nudge(Point::new(500, 400));
+        }
+        events.push(told(event));
+    });
+
+    assert!(matches!(ending, Ok(Ending::Done { .. })));
+    assert_eq!(input.sent(), [Sent::Move(Point::new(10, 10)), Sent::Click(Button::Left)]);
+    assert_eq!(
+        events,
+        [
+            "asking 1",
+            "aim click 10 10",
+            "step click 10 10",
+            "waiting",
+            "asking 2",
+            "aim done \"Left it to you.\"",
+            "step done \"Left it to you.\""
+        ]
+    );
+    // A second of the pointer lying still, and then the usual wait for the screen.
+    assert_eq!(*waits.lock().unwrap(), [vec![GLANCE; AT_REST], vec![SETTLE]].concat());
+    assert_eq!(screen.captures(), 2);
+    assert_eq!(
+        model.asked()[1].past[0].results,
+        [
+            "click 10 10 (carried out)",
+            "click 20 20 (not carried out: the person used the mouse first)"
+        ]
+    );
+}
+
+#[test]
+fn it_goes_on_waiting_for_as_long_as_the_pointer_keeps_moving() {
+    let input = FakeInput::new();
+    let model = FakeModel::replying(["click 10 10\nclick 20 20", "done \"Left it to you.\""]);
+    let person = input.clone();
+    // The pointer is somewhere new at each of the first three glances.
+    let mut glances = 0;
+    let (mut agent, waits) = timed(&model, move |wait| {
+        if wait == GLANCE && glances < 3 {
+            glances += 1;
+            person.nudge(Point::new(500 + glances * 10, 400));
+        }
+    });
+    let person = input.clone();
+
+    agent
+        .run(&mut session(&screen(), &input, Mode::Drive), "open the settings", |event| {
+            if matches!(event, Event::Step(step) if step.line == "click 10 10") {
+                person.nudge(Point::new(500, 400));
+            }
+        })
+        .unwrap();
+
+    let waits = waits.lock().unwrap();
+    assert_eq!(waits.iter().filter(|wait| **wait == GLANCE).count(), 3 + AT_REST);
+}
+
+#[test]
+fn a_stop_ends_the_wait_for_the_mouse() {
+    let input = FakeInput::new();
+    let stop = Stop::default();
+    let model = FakeModel::replying(["click 10 10\nclick 20 20"]);
+    let (person, pressed) = (input.clone(), stop.clone());
+    // The pointer never lies still, and Stop is pressed at the second glance.
+    let mut glances = 0;
+    let (agent, _) = timed(&model, move |_| {
+        glances += 1;
+        person.nudge(Point::new(500 + glances, 400));
+        if glances == 2 {
+            pressed.ask();
+        }
+    });
+    let mut agent = agent.with_stop(stop);
+    let person = input.clone();
+
+    let ending = agent.run(&mut session(&screen(), &input, Mode::Drive), "open the settings", |event| {
+        if matches!(event, Event::Step(_)) {
+            person.nudge(Point::new(500, 400));
+        }
+    });
+
+    assert_eq!(ending, Ok(Ending::Stopped));
+    assert_eq!(model.asked().len(), 1);
+}
+
+#[test]
+fn a_mouse_that_only_shivers_is_not_waited_for() {
+    let input = FakeInput::new();
+    let model = FakeModel::replying(["click 10 10\nclick 20 20", "done \"Clicked both.\""]);
+    let person = input.clone();
+    let mut events = Vec::new();
+
+    agent(&model)
+        .run(&mut session(&screen(), &input, Mode::Drive), "click both", |event| {
+            if matches!(event, Event::Step(step) if step.line == "click 10 10") {
+                person.nudge(Point::new(12, 9));
+            }
+            events.push(told(event));
+        })
+        .unwrap();
+
+    assert!(!events.contains(&"waiting".to_owned()), "{events:?}");
+    assert_eq!(input.sent().len(), 4);
+}
+
+#[test]
+fn the_mouse_moved_during_a_command_without_a_place_is_still_noticed() {
+    let input = FakeInput::new();
+    let model = FakeModel::replying(["click 10 10\nwait 50\nclick 20 20", "done \"Left it to you.\""]);
+    let person = input.clone();
+
+    agent(&model)
+        .run(&mut session(&screen(), &input, Mode::Drive), "click both", |event| {
+            if matches!(event, Event::Step(step) if step.line == "wait 50") {
+                person.nudge(Point::new(500, 400));
+            }
+        })
+        .unwrap();
+
+    assert_eq!(input.sent(), [Sent::Move(Point::new(10, 10)), Sent::Click(Button::Left)]);
+}
+
+#[test]
+fn the_mouse_moved_between_turns_is_waited_for_before_the_screen_is_looked_at() {
+    let (screen, input) = (screen(), FakeInput::new());
+    let model = FakeModel::replying(["click 10 10", "click 20 20", "done \"Clicked both.\""]);
+    let person = input.clone();
+    // The person moves the mouse while the screen is left to settle after the first turn.
+    let (mut agent, _) = timed(&model, move |wait| {
+        if wait == SETTLE {
+            person.nudge(Point::new(500, 400));
+        }
+    });
+    let mut events = Vec::new();
+
+    agent
+        .run(&mut session(&screen, &input, Mode::Drive), "click both", |event| {
+            events.push(told(event))
+        })
+        .unwrap();
+
+    assert_eq!(events[2..5], ["step click 10 10", "waiting", "asking 2"]);
+    // The second turn was asked about a screen the person had finished with, so it is carried out.
+    assert_eq!(input.sent().len(), 4);
+}
+
+#[test]
+fn in_dry_run_the_mouse_is_the_persons_and_is_never_waited_for() {
+    let input = FakeInput::new();
+    let model = FakeModel::replying(["click 10 10\nclick 20 20"]);
+    let person = input.clone();
+    let mut events = Vec::new();
+
+    let ending = agent(&model).run(&mut session(&screen(), &input, Mode::DryRun), "click both", |event| {
+        person.nudge(Point::new(500, 400));
+        events.push(told(event));
+    });
+
+    assert_eq!(ending, Ok(Ending::Shown));
+    assert!(!events.contains(&"waiting".to_owned()), "{events:?}");
 }
 
 #[test]

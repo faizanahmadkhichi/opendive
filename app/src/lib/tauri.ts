@@ -14,6 +14,7 @@ export const tauriDesktop: Desktop = {
   forgetSettings: () => invoke("forget_settings"),
   look: () => invoke<Shot>("look"),
   send: (line) => invoke<Ending | null>("send", { line }),
+  steer: (line) => invoke<boolean>("steer", { line }),
   stop: () => invoke("stop"),
   listen: () => invoke("listen"),
   heard: () => invoke<string>("heard"),
