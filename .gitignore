@@ -9,5 +9,6 @@ node_modules/
 
 # Local files
 .env
+/web/data/
 *.log
 .DS_Store

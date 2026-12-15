@@ -13,10 +13,10 @@ if (token && host) {
       posthog.init(token, {
         api_host: host,
         defaults: "2026-05-30",
-        // No cookie, and nobody who asked not to be tracked.
+        // No cookie of its own, and nobody who asked not to be tracked.
         persistence: "localStorage",
         respect_dnt: true,
-        // The site has no accounts: every visitor stays anonymous.
+        // A signed-in visitor is never named to PostHog: every visitor stays anonymous.
         person_profiles: "identified_only",
         // Pages and replays, nothing else.
         capture_pageview: "history_change",
