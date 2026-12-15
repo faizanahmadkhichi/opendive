@@ -4,17 +4,11 @@ import { forwardRef } from "react";
 import { MODE_ABOUT, ModeSwitch } from "@/components/mode-switch";
 import type { Mode, Voice } from "@/lib/desktop";
 
-/** What the microphone is doing, in one line. */
-const VOICE_ABOUT: Record<Exclude<Voice, "off">, string> = {
-  listening: "Listening. Press the microphone again when you are done.",
-  writing: "Writing down what you said.",
-};
-
 /**
  * The one place to ask for something: a line for a goal or a command, with the mode and the model
  * beside the button that sends it. While a goal is worked on, the line is for saying more to it,
- * and a button beside it stops it. The microphone is pressed to say the line instead of writing it,
- * and pressed again when it has been said.
+ * and a button beside it stops it. The microphone is pressed once to say things instead of writing
+ * them: it then listens until it is pressed again, and what is said is sent with nothing pressed.
  */
 export const CommandBox = forwardRef<
   HTMLInputElement,
@@ -44,10 +38,11 @@ export const CommandBox = forwardRef<
     onModel: () => void;
   }
 >(function CommandBox({ value, mode, model, busy, stoppable, stopping, escStops, spent, voice, error, onChange, onMode, onRun, onStop, onTalk, onModel }, ref) {
-  // One quiet line under the box: what went wrong, or how to stop what is going on, or what the
-  // microphone is doing, or else what the mode does.
+  // One quiet line under the box: what went wrong, or how to stop what is going on, or else what
+  // the mode does. An open microphone says so first.
   const working = stopping ? "Stopping. Nothing more will be clicked or typed." : escStops ? "Press Esc to stop." : "Press Stop to end it.";
-  const note = error || (voice !== "off" ? VOICE_ABOUT[voice] : stoppable ? `${working}${spent && ` Spent ${spent} so far.`}` : MODE_ABOUT[mode]);
+  const doing = stoppable ? `${working}${spent && ` Spent ${spent} so far.`}` : MODE_ABOUT[mode];
+  const note = error || (voice === "writing" ? "Writing down what you said." : voice === "listening" ? `Listening. ${doing}` : doing);
   // A single command, or a goal the model has not been asked about yet, holds the box until it ends.
   const heldUp = busy && !stoppable;
   return (
@@ -92,12 +87,11 @@ export const CommandBox = forwardRef<
           <button
             type="button"
             aria-label="Talk"
-            aria-pressed={voice === "listening"}
+            aria-pressed={voice !== "off"}
             aria-keyshortcuts="Control+Space"
-            title={voice === "listening" ? "Stop listening (Ctrl+Space)" : "Talk (Ctrl+Space)"}
-            disabled={heldUp || voice === "writing"}
+            title={voice === "off" ? "Talk (Ctrl+Space)" : "Stop listening (Ctrl+Space)"}
             onClick={onTalk}
-            className={clsx("btn btn-plain btn-icon", voice === "listening" && "hearing")}
+            className={clsx("btn btn-plain btn-icon", voice !== "off" && "hearing")}
           >
             {voice === "writing" ? <span aria-hidden="true" className="thinking size-4" /> : <Mic size={18} strokeWidth={2} />}
           </button>

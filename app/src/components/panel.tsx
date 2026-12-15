@@ -47,8 +47,10 @@ export function Panel({ desktop }: { desktop: Desktop }) {
   const [voice, setVoice] = useState<Voice>("off");
   // The settings of the model are shown in place of everything under the title bar.
   const [settingsOpen, setSettingsOpen] = useState(false);
-  // The microphone being opened or open, from one press of its button or key until the next.
-  const talking = useRef<Promise<void> | null>(null);
+  // The microphone being opened, so that it is not closed before it is open.
+  const opening = useRef<Promise<void>>(Promise.resolve());
+  // What to do with words the microphone heard, as things are now.
+  const hear = useRef<(words: string) => void>(() => {});
   const box = useRef<HTMLInputElement>(null);
   const nextId = useRef(1);
   // Whether anything was really done to the screen since the picture was taken.
@@ -86,7 +88,8 @@ export function Panel({ desktop }: { desktop: Desktop }) {
             if (progress.turn === 1) {
               // The goal is with the model now. The box is free for what the person says next.
               add({ kind: "said", text: goal.current });
-              setLine("");
+              // A goal that was said left the box alone, and what is being written there stays.
+              setLine((now) => (now.trim() === goal.current ? "" : now));
             }
             setWorking(true);
             setAsking(true);
@@ -123,6 +126,17 @@ export function Panel({ desktop }: { desktop: Desktop }) {
           case "stopping":
             setStopping(true);
             break;
+          case "writing":
+            setVoice((voice) => (voice === "off" ? voice : "writing"));
+            break;
+          case "heard":
+            setVoice((voice) => (voice === "off" ? voice : "listening"));
+            hear.current(progress.words);
+            break;
+          case "unheard":
+            setVoice((voice) => (voice === "off" ? voice : "listening"));
+            setError(progress.message);
+            break;
         }
       }),
     [desktop, add],
@@ -153,8 +167,7 @@ export function Panel({ desktop }: { desktop: Desktop }) {
     }
   }
 
-  async function run() {
-    const sent = line.trim();
+  async function run(sent: string) {
     if (!sent) return;
     setBusy(true);
     goal.current = sent;
@@ -191,61 +204,61 @@ export function Panel({ desktop }: { desktop: Desktop }) {
     }
   }
 
-  /** Says more to the goal being worked on: what is written in the box, or an answer to what it asked. */
-  async function steer(words: string) {
-    if (!words) return;
+  /**
+   * Says more to the goal being worked on: what is written in the box, or an answer to what it asked.
+   * False when the goal did not get the words.
+   */
+  async function steer(words: string): Promise<boolean> {
+    if (!words) return false;
     try {
       // When the goal ended in that moment nobody heard it: the words stay, to be sent as the next goal.
-      if (!(await desktop.steer(words))) return;
+      if (!(await desktop.steer(words))) return false;
       add({ kind: "said", text: words });
       setAsked(false);
       setLine((now) => (now.trim() === words ? "" : now));
       setError("");
+      return true;
     } catch (failure) {
       setError(messageOf(failure));
+      return false;
     }
   }
 
-  const talk = useCallback(() => {
-    // While a goal is worked on the microphone is for saying more to it.
-    if (talking.current || (busy && !working) || settingsOpen || voice !== "off") return;
+  /** Puts words where typing would put them: after what is already written. */
+  const write = (words: string) => setLine((line) => (line.trim() ? `${line.trimEnd()} ${words}` : words));
+
+  // What was said goes where the same words would go from the box, with nothing pressed: to the
+  // goal being worked on, or else as a new goal. Where neither can take them, they are written down.
+  useEffect(() => {
+    hear.current = (words) => {
+      if (voice === "off" || !words) return;
+      if (working) void steer(words).then((taken) => taken || write(words));
+      else if (busy || settingsOpen) write(words);
+      else void run(words);
+    };
+  });
+
+  /** One press opens the microphone, which then listens until the next press closes it. */
+  const pressTalk = useCallback(() => {
+    if (settingsOpen) return;
+    if (voice !== "off") {
+      setVoice("off");
+      void opening.current.then(
+        () => desktop.stopListening(),
+        () => {},
+      );
+      return;
+    }
     const opened = desktop.listen();
-    talking.current = opened;
+    opening.current = opened;
     setVoice("listening");
     setError("");
-    // A microphone that cannot be opened is said at once, not when the person has finished talking to it.
     opened.catch((failure: unknown) => {
-      if (talking.current !== opened) return;
-      talking.current = null;
+      if (opening.current !== opened) return;
       setVoice("off");
       setError(messageOf(failure));
     });
-  }, [desktop, busy, working, settingsOpen, voice]);
-
-  const letGo = useCallback(async () => {
-    const opened = talking.current;
-    if (!opened) return;
-    talking.current = null;
-    setVoice("writing");
-    try {
-      await opened;
-      const words = await desktop.heard();
-      // The words go where typing would put them: after what is already written.
-      if (words) setLine((line) => (line.trim() ? `${line.trimEnd()} ${words}` : words));
-      setError(words ? "" : "Nothing was heard. Press the microphone, speak, and press it again.");
-    } catch (failure) {
-      setError(messageOf(failure));
-    } finally {
-      setVoice("off");
-      box.current?.focus();
-    }
-  }, [desktop]);
-
-  /** One press opens the microphone, the next closes it and has what it heard written down. */
-  const pressTalk = useCallback(() => {
-    if (talking.current) void letGo();
-    else talk();
-  }, [talk, letGo]);
+  }, [desktop, settingsOpen, voice]);
 
   // Ctrl+Space, anywhere in the window, is the microphone button.
   useEffect(() => {
@@ -297,7 +310,7 @@ export function Panel({ desktop }: { desktop: Desktop }) {
           error={error}
           onChange={setLine}
           onMode={changeMode}
-          onRun={() => void (working ? steer(line.trim()) : run())}
+          onRun={() => void (working ? steer(line.trim()) : run(line.trim()))}
           onStop={() => void desktop.stop()}
           onTalk={pressTalk}
           onModel={() => setSettingsOpen(true)}

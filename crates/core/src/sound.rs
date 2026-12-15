@@ -20,6 +20,14 @@ pub struct Sound {
 }
 
 impl Sound {
+    /// Sound that is already one channel: `rate` samples a second.
+    pub fn new(rate: u32, samples: Vec<i16>) -> Self {
+        Self {
+            rate: rate.max(1),
+            samples,
+        }
+    }
+
     /// Takes sound as a microphone gives it: `rate` moments a second, and for each moment one
     /// sample per channel, from -1 to 1.
     ///

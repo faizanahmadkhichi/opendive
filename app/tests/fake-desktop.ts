@@ -17,7 +17,7 @@ export const SHOT: Shot = {
  * else it is sent is a goal, which stays open until the test ends it with `finish` or `fail`.
  */
 export class FakeDesktop implements Desktop {
-  /** Every request, in order: "look", "send click 1 2", "steer use the menu", "setMode drive", "stop", "listen", "heard", "close". */
+  /** Every request, in order: "look", "send click 1 2", "steer use the menu", "setMode drive", "stop", "listen", "stopListening", "close". */
   requests: string[] = [];
   current: Mode = "dry-run";
   shot: Shot = SHOT;
@@ -36,7 +36,6 @@ export class FakeDesktop implements Desktop {
   noMicrophone = "";
   private handlers = new Set<(progress: Progress) => void>();
   private goal: { resolve: (ending: Ending) => void; reject: (reason: string) => void } | null = null;
-  private speech: { resolve: (words: string) => void; reject: (reason: string) => void } | null = null;
 
   sent(prefix: string): string[] {
     return this.requests.filter((request) => request.startsWith(prefix));
@@ -123,24 +122,15 @@ export class FakeDesktop implements Desktop {
     return this.noMicrophone ? Promise.reject(this.noMicrophone) : Promise.resolve();
   }
 
-  /** Stays open, as while the words are written down, until the test ends it with `say` or `mishear`. */
-  heard(): Promise<string> {
-    this.requests.push("heard");
-    return new Promise((resolve, reject) => {
-      this.speech = { resolve, reject };
-    });
+  stopListening(): Promise<void> {
+    this.requests.push("stopListening");
+    return Promise.resolve();
   }
 
-  /** What was said into the microphone comes back as these words. Wrap it in `act`. */
+  /** Something is said into the open microphone, and comes back as these words. Wrap it in `act`. */
   say(words: string): void {
-    this.speech?.resolve(words);
-    this.speech = null;
-  }
-
-  /** What was said could not be written down, for this reason. */
-  mishear(reason: string): void {
-    this.speech?.reject(reason);
-    this.speech = null;
+    this.tell({ kind: "writing" });
+    this.tell({ kind: "heard", words });
   }
 
   onProgress(handler: (progress: Progress) => void): () => void {

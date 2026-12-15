@@ -37,7 +37,7 @@ fn main() {
             commands::steer,
             commands::stop,
             commands::listen,
-            commands::heard
+            commands::stop_listening
         ])
         .setup(|app| {
             overlay::open(app.handle())?;

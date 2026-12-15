@@ -48,6 +48,13 @@ impl Listening {
         })
     }
 
+    /// Gives what it heard since it started, or since it was last asked, and goes on listening.
+    /// Asked often, it never reaches the most that is kept.
+    pub fn take(&self) -> Sound {
+        let heard = std::mem::take(&mut *self.heard.lock().unwrap_or_else(PoisonError::into_inner));
+        Sound::from_microphone(self.rate, self.channels, &heard)
+    }
+
     /// Closes the microphone and gives what it heard.
     pub fn finish(self) -> Sound {
         drop(self.stream);

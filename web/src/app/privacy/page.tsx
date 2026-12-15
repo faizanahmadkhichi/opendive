@@ -18,7 +18,7 @@ export default function PrivacyPage() {
           <strong>Your screen.</strong> When you ask for something in plain words, each turn sends what you asked and a picture of your main display. Anything visible on it is in the picture, so close what you do not want to send.
         </li>
         <li>
-          <strong>Your voice.</strong> What you say between two presses of the microphone button, or of Ctrl+Space, is sent to be written down.
+          <strong>Your voice.</strong> While the microphone is on, what you say is sent to be written down. The quiet between is not sent.
         </li>
       </ul>
       <p>That provider&apos;s own terms and privacy policy say what it does with them. If you point the app at a model on your own computer, they go there instead.</p>
