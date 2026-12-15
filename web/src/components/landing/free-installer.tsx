@@ -1,4 +1,5 @@
 import { Check, Coffee, Download } from "lucide-react";
+import Link from "next/link";
 import { InstallerNotes } from "@/components/landing/pricing-plans";
 import { OpeningSteps } from "@/components/opening-steps";
 import { SYSTEMS, type System } from "@/lib/installers";
@@ -21,10 +22,9 @@ export function FreeInstaller() {
         </ul>
         <div className="mt-7 mb-6 grid grid-cols-2 gap-2.5">
           {(Object.keys(SYSTEMS) as System[]).map((system) => (
-            // Not a Link: this is a file to save, not a page to open.
-            <a key={system} href={`/download/${system}`} className="btn btn-ink">
+            <Link key={system} href={`/download/${system}`} className="btn btn-ink">
               <Download size={14} /> {SYSTEMS[system].name}
-            </a>
+            </Link>
           ))}
         </div>
         <div className="text-sm">
