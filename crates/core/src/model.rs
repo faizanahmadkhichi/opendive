@@ -1,0 +1,44 @@
+//! The model: it is shown the screen and writes the next commands.
+//!
+//! This is only the question and the answer. `opendive-model` asks a real model over the
+//! network; tests use [`crate::fakes::FakeModel`].
+
+use thiserror::Error;
+
+use crate::frame::Frame;
+
+/// What a model is asked each turn.
+#[derive(Debug, Clone, Copy)]
+pub struct Ask<'a> {
+    /// What the person wants done, in their words.
+    pub goal: &'a str,
+    /// The screen as it is now. Commands point at its pixels.
+    pub picture: &'a Frame,
+    /// The turns before this one, oldest first.
+    pub past: &'a [Turn],
+}
+
+/// One earlier turn: what the model wrote, and what came of each line.
+#[derive(Debug, Clone, PartialEq, Eq)]
+pub struct Turn {
+    pub reply: String,
+    /// One sentence a line, in the order the lines were written.
+    pub results: Vec<String>,
+}
+
+#[derive(Debug, Clone, PartialEq, Eq, Error)]
+pub enum ModelError {
+    #[error("No model is set up. {0}")]
+    NotSetUp(String),
+    #[error("The model could not be reached: {0}")]
+    Unreachable(String),
+    #[error("The model turned the request down ({status}): {message}")]
+    Refused { status: u16, message: String },
+    #[error("The model's answer could not be read: {0}")]
+    Unreadable(String),
+}
+
+pub trait Model {
+    /// The model's reply: commands, one per line.
+    fn next(&mut self, ask: &Ask<'_>) -> Result<String, ModelError>;
+}

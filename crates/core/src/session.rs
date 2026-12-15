@@ -7,6 +7,9 @@ use crate::executor::{Executor, Mode, Step};
 use crate::frame::Frame;
 use crate::geometry::FrameMap;
 
+/// The widest picture of the screen that is looked at. Commands point at its pixels.
+pub const FRAME_WIDTH: u32 = 1280;
+
 pub struct Session<S, I> {
     screen: S,
     executor: Executor<I>,

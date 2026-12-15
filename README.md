@@ -4,6 +4,8 @@ An open-source alternative to OpenAI's Skydive: tell your computer what to do an
 For Windows and macOS, with any provider and any model.
 
 Currently supported:
+- ask for something in plain words: a model looks at your screen, carries out the next commands,
+  looks again, and goes on until it says it is done,
 - take a picture of your screen,
 - carry out a command you write (`click 640 360`, `type "hello"`) with the real mouse and keyboard,
   or in dry-run only show where it would act,
@@ -21,8 +23,25 @@ pnpm --dir app install
 pnpm --dir app tauri dev
 ```
 
-Click **Look at the screen**, click a place on the picture, and press Enter. The app starts in dry-run,
-where nothing is clicked or typed. **Drive** uses your real mouse and keyboard.
+Write what you want in the box, such as `turn on Dark mode`, and press Enter. The app starts in dry-run,
+where the first commands are only shown and nothing is clicked or typed. **Drive** uses your real mouse and
+keyboard, and the button that sends becomes **Stop** while it works.
+
+You can also write a command yourself: click **Look at the screen**, click a place on the picture, and press
+Enter.
+
+## Give it a model
+
+Copy `.env.example` to `.env` and fill in one key: `OPENROUTER_API_KEY` or `OPENAI_API_KEY`. The model must
+be able to read a picture. `OPENDIVE_MODEL` names another one, and `OPENDIVE_BASE_URL` points at any other
+server that speaks the same chat API, such as a local one.
+
+Each turn sends a picture of your main display to that provider. Nothing is sent until you ask for something
+in plain words. A command you write yourself is carried out on your computer and sent nowhere, and so is
+one with a part missing, such as `click 640`: it is answered with how to write it.
+
+A goal ends when the model answers `done`, after 25 turns, or when you stop it: press **Stop**, or press Esc,
+which works from any program while a goal is worked on.
 
 ## Commands
 
@@ -34,10 +53,19 @@ scroll X Y DX DY    type "text"                             wait MS
 done "summary"
 ```
 
+## Where things are
+
+| Folder | What is in it |
+| --- | --- |
+| `crates/core` | What a command does, and the loop that works on a goal. No operating system and no network. |
+| `crates/platform` | The real screen, mouse and keyboard. |
+| `crates/model` | The real model, asked over the network. |
+| `app/src-tauri` | The windows, joined to the three crates. |
+| `app/src` | The interface. Its tests are in `app/tests`. |
 
 ## Tests
 
-No test captures your screen or moves your mouse: they use stand-ins.
+No test captures your screen, moves your mouse or calls a model: they use stand-ins.
 
 ```sh
 cargo test --workspace
@@ -49,4 +77,10 @@ To try the real screen and mouse by hand, without the app:
 ```sh
 cargo run -p opendive-platform --example probe -- shot screen.png
 cargo run -p opendive-platform --example probe -- act "click 640 360"
+```
+
+To ask the real model about a picture by hand (this costs a little each time):
+
+```sh
+cargo run -p opendive-model --example ask -- picture.png "click the Save button"
 ```

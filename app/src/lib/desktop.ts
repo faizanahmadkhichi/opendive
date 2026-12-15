@@ -29,13 +29,37 @@ export type Mode = "dry-run" | "drive";
 /** A picture of the screen: `preview` is an image URL, and commands point at pixels of `frame`. */
 export type Shot = { frame: Size; display: Display; preview: string; tookMs: number };
 
+/** How a goal ended: the model said so, dry-run showed its first turn, someone stopped it, or its turns ran out. */
+export type Ending = { reason: "done"; summary: string } | { reason: "shown" } | { reason: "stopped" } | { reason: "out-of-turns" };
+
+/** What happens while something that was sent is worked on. */
+export type Progress =
+  /** The screen is being looked at and the model asked. Turns count from 1. `esc`: the Esc key will stop the run. */
+  | { kind: "asking"; turn: number; esc: boolean }
+  /** A command, carried out or in dry-run only shown. */
+  | { kind: "step"; step: Step }
+  /** A line the model wrote that could not be carried out. */
+  | { kind: "problem"; line: string; message: string }
+  /** Someone asked the run to stop, with the button or the Esc key. It ends before its next command. */
+  | { kind: "stopping" };
+
 /** The panel's side of the app. The real one is in tauri.ts; tests use tests/fake-desktop.ts. */
 export interface Desktop {
   mode(): Promise<Mode>;
   setMode(mode: Mode): Promise<void>;
+  /** The name of the model that goals are sent to. Rejects with why none is set up. */
+  model(): Promise<string>;
   look(): Promise<Shot>;
-  /** Rejects with a sentence to show the person. */
-  act(line: string): Promise<Step>;
+  /**
+   * Sends what was written: a command, or a goal in plain words for the model. Steps arrive through
+   * onProgress. Resolves with how a goal ended, or null for a single command. Rejects with a sentence
+   * to show the person.
+   */
+  send(line: string): Promise<Ending | null>;
+  /** Ends the goal being worked on, before its next command. */
+  stop(): Promise<void>;
+  /** Calls `handler` as things happen. Returns how to stop listening. */
+  onProgress(handler: (progress: Progress) => void): () => void;
   minimize(): void;
   close(): void;
 }

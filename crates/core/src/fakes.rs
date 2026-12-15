@@ -1,9 +1,10 @@
-//! Stand-ins for the screen and the pointer. Tests use these: no test moves the real mouse or
-//! captures the real screen.
+//! Stand-ins for the screen, the pointer and the model. Tests use these: no test moves the real mouse,
+//! captures the real screen or calls a real model.
 //!
 //! Each one keeps what it was asked to do. A clone shares that record, so a test keeps one
 //! clone and gives the other away.
 
+use std::collections::VecDeque;
 use std::sync::atomic::{AtomicBool, AtomicUsize, Ordering};
 use std::sync::{Arc, Mutex};
 
@@ -11,6 +12,7 @@ use crate::command::Button;
 use crate::desktop::{DesktopError, Input, Screen};
 use crate::frame::Frame;
 use crate::geometry::{Display, Point, Size};
+use crate::model::{Ask, Model, ModelError, Turn};
 
 /// One thing a [`FakeInput`] was asked to do.
 #[derive(Debug, Clone, PartialEq, Eq)]
@@ -130,5 +132,57 @@ impl Screen for FakeScreen {
         let size = Size::new(display.size.width * self.density, display.size.height * self.density);
         let grey = vec![128; 4 * size.width as usize * size.height as usize];
         Frame::new(*display, size, grey)
+    }
+}
+
+/// What a [`FakeModel`] was asked on one turn.
+#[derive(Debug, Clone, PartialEq, Eq)]
+pub struct Asked {
+    pub goal: String,
+    /// The size of the picture it was shown.
+    pub picture: Size,
+    pub past: Vec<Turn>,
+}
+
+/// A model that answers with the replies it was given, in order, and keeps what it was asked.
+#[derive(Debug, Clone, Default)]
+pub struct FakeModel {
+    replies: Arc<Mutex<VecDeque<Result<String, ModelError>>>>,
+    asked: Arc<Mutex<Vec<Asked>>>,
+}
+
+impl FakeModel {
+    /// Answers with these replies, one a turn. Asked for more, it fails.
+    pub fn replying<const N: usize>(replies: [&str; N]) -> Self {
+        let model = Self::default();
+        for reply in replies {
+            model.then(Ok(reply.to_owned()));
+        }
+        model
+    }
+
+    /// Adds one more answer: a reply, or a failure such as the network being down.
+    pub fn then(&self, answer: Result<String, ModelError>) {
+        self.replies.lock().expect("the replies").push_back(answer);
+    }
+
+    /// Every turn it was asked, in order.
+    pub fn asked(&self) -> Vec<Asked> {
+        self.asked.lock().expect("the record of asks").clone()
+    }
+}
+
+impl Model for FakeModel {
+    fn next(&mut self, ask: &Ask<'_>) -> Result<String, ModelError> {
+        self.asked.lock().expect("the record of asks").push(Asked {
+            goal: ask.goal.to_owned(),
+            picture: ask.picture.size(),
+            past: ask.past.to_vec(),
+        });
+        self.replies
+            .lock()
+            .expect("the replies")
+            .pop_front()
+            .unwrap_or_else(|| Err(ModelError::Unreachable("the fake has no more replies".into())))
     }
 }

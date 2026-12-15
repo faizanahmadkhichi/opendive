@@ -5,6 +5,7 @@ use thiserror::Error;
 use crate::command::ParseError;
 use crate::desktop::DesktopError;
 use crate::geometry::OutsideFrame;
+use crate::model::ModelError;
 
 #[derive(Debug, Clone, PartialEq, Eq, Error)]
 pub enum Error {
@@ -16,4 +17,6 @@ pub enum Error {
     NoFrame,
     #[error(transparent)]
     Desktop(#[from] DesktopError),
+    #[error(transparent)]
+    Model(#[from] ModelError),
 }

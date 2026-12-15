@@ -75,3 +75,12 @@
   .arrive, .aim { animation: none; }
   .looking::after { animation: none; opacity: 0; }
 }
+
+/* The model is being asked: a small ring that turns. */
+.thinking {
+  border-radius: 9999px; border: 1.5px solid color-mix(in oklch, var(--ink-quiet) 30%, transparent); border-top-color: var(--ink-quiet);
+  animation: turn 800ms linear infinite;
+}
+@keyframes turn {
+  to { transform: rotate(360deg); }
+}

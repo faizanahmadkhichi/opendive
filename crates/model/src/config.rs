@@ -1,0 +1,122 @@
+//! Which server to ask, which model, and with which key. Read from the environment, which the
+//! app fills from a `.env` file.
+
+use std::fmt;
+
+use opendive_core::ModelError;
+
+/// The model to use. Any model the server offers that can read a picture.
+pub const MODEL: &str = "OPENDIVE_MODEL";
+/// `openrouter` or `openai`, to choose between two keys that are both set.
+pub const PROVIDER: &str = "OPENDIVE_PROVIDER";
+/// The address of any other server that speaks the same chat API, such as a local one.
+pub const BASE_URL: &str = "OPENDIVE_BASE_URL";
+/// The key for the server at [`BASE_URL`], if it wants one.
+pub const API_KEY: &str = "OPENDIVE_API_KEY";
+
+#[derive(Debug, Clone, Copy, PartialEq, Eq)]
+pub enum Provider {
+    OpenRouter,
+    OpenAi,
+    /// Another server that speaks the same API, at an address of the person's choosing.
+    Other,
+}
+
+impl Provider {
+    /// The variable its key is read from.
+    pub fn key_name(self) -> &'static str {
+        match self {
+            Self::OpenRouter => "OPENROUTER_API_KEY",
+            Self::OpenAi => "OPENAI_API_KEY",
+            Self::Other => API_KEY,
+        }
+    }
+
+    fn base_url(self) -> &'static str {
+        match self {
+            Self::OpenRouter => "https://openrouter.ai/api/v1",
+            Self::OpenAi => "https://api.openai.com/v1",
+            Self::Other => "",
+        }
+    }
+
+    /// The model used when none is named. A picture-reading model that points accurately.
+    fn default_model(self) -> Option<&'static str> {
+        match self {
+            Self::OpenRouter => Some("openai/gpt-6.2-sol"),
+            Self::OpenAi => Some("gpt-6.2-sol"),
+            Self::Other => None,
+        }
+    }
+
+    fn named(name: &str) -> Option<Self> {
+        match name.to_ascii_lowercase().as_str() {
+            "openrouter" => Some(Self::OpenRouter),
+            "openai" => Some(Self::OpenAi),
+            _ => None,
+        }
+    }
+}
+
+#[derive(Clone, PartialEq, Eq)]
+pub struct Config {
+    pub provider: Provider,
+    /// Where the chat request is sent.
+    pub url: String,
+    pub model: String,
+    key: Option<String>,
+}
+
+impl Config {
+    /// Reads the setup through `var`, which answers with a variable's value. Empty values count
+    /// as not set.
+    pub fn from_env(var: impl Fn(&str) -> Option<String>) -> Result<Self, ModelError> {
+        let var = |name: &str| var(name).map(|value| value.trim().to_owned()).filter(|value| !value.is_empty());
+        let provider = match (var(BASE_URL), var(PROVIDER)) {
+            (Some(_), _) => Provider::Other,
+            (None, Some(name)) => Provider::named(&name)
+                .ok_or_else(|| ModelError::NotSetUp(format!("{PROVIDER} is \"{name}\". Use openrouter or openai.")))?,
+            (None, None) => [Provider::OpenRouter, Provider::OpenAi]
+                .into_iter()
+                .find(|provider| var(provider.key_name()).is_some())
+                .ok_or_else(|| ModelError::NotSetUp("Add OPENROUTER_API_KEY or OPENAI_API_KEY to the .env file.".into()))?,
+        };
+
+        let key = var(provider.key_name());
+        if key.is_none() && provider != Provider::Other {
+            return Err(ModelError::NotSetUp(format!("Add {} to the .env file.", provider.key_name())));
+        }
+        let model = var(MODEL)
+            .or_else(|| provider.default_model().map(str::to_owned))
+            .ok_or_else(|| ModelError::NotSetUp(format!("Name the model to use in {MODEL}.")))?;
+        let base = var(BASE_URL).unwrap_or_else(|| provider.base_url().to_owned());
+
+        Ok(Self {
+            provider,
+            url: format!("{}/chat/completions", base.trim_end_matches('/')),
+            model,
+            key,
+        })
+    }
+
+    /// The setup in this program's own environment.
+    pub fn from_process() -> Result<Self, ModelError> {
+        Self::from_env(|name| std::env::var(name).ok())
+    }
+
+    pub fn key(&self) -> Option<&str> {
+        self.key.as_deref()
+    }
+}
+
+/// The key is never printed, in a log or an error.
+impl fmt::Debug for Config {
+    fn fmt(&self, f: &mut fmt::Formatter<'_>) -> fmt::Result {
+        f.debug_struct("Config")
+            .field("provider", &self.provider)
+            .field("url", &self.url)
+            .field("model", &self.model)
+            .field("key", &self.key.as_ref().map(|_| "<hidden>"))
+            .finish()
+    }
+}

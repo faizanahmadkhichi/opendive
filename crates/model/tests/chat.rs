@@ -1,0 +1,154 @@
+use opendive_core::{Ask, Display, Frame, Model, ModelError, Point, Size, Turn};
+use opendive_model::fakes::FakeTransport;
+use opendive_model::{ChatModel, Config};
+
+fn config() -> Config {
+    let vars = [("OPENAI_API_KEY", "sk-test"), ("OPENDIVE_MODEL", "test-model")];
+    Config::from_env(|name| vars.iter().find(|(key, _)| *key == name).map(|(_, value)| (*value).to_owned())).unwrap()
+}
+
+/// A small grey picture of a small screen.
+fn picture() -> Frame {
+    let size = Size::new(64, 36);
+    let display = Display {
+        id: 1,
+        origin: Point::new(0, 0),
+        size,
+        primary: true,
+    };
+    Frame::new(display, size, vec![128; 4 * 64 * 36]).unwrap()
+}
+
+/// Asks once, with one earlier turn behind it.
+fn ask(transport: &FakeTransport) -> Result<String, ModelError> {
+    let past = [Turn {
+        reply: "click 3 4".into(),
+        results: vec!["click 3 4 (carried out)".into()],
+    }];
+    ChatModel::new(config(), transport.clone()).next(&Ask {
+        goal: "open the settings",
+        picture: &picture(),
+        past: &past,
+    })
+}
+
+const REPLY: &str = r#"{"choices":[{"message":{"role":"assistant","content":"click 10 20"}}]}"#;
+
+#[test]
+fn the_question_goes_to_the_chat_address_with_the_key() {
+    let transport = FakeTransport::answering(200, REPLY);
+
+    ask(&transport).unwrap();
+
+    let posted = transport.posted();
+    assert_eq!(posted.len(), 1);
+    assert_eq!(posted[0].url, "https://api.openai.com/v1/chat/completions");
+    assert_eq!(posted[0].key.as_deref(), Some("sk-test"));
+    assert_eq!(posted[0].body["model"], "test-model");
+}
+
+#[test]
+fn the_instructions_are_sent_for_the_size_of_the_picture() {
+    let transport = FakeTransport::answering(200, REPLY);
+
+    ask(&transport).unwrap();
+
+    let system = &transport.posted()[0].body["messages"][0];
+    assert_eq!(system["role"], "system");
+    assert!(system["content"].as_str().unwrap().contains("64×36 pixels"));
+}
+
+#[test]
+fn the_goal_and_the_earlier_turns_are_sent_with_the_picture() {
+    let transport = FakeTransport::answering(200, REPLY);
+
+    ask(&transport).unwrap();
+
+    let user = &transport.posted()[0].body["messages"][1];
+    assert_eq!(user["role"], "user");
+    let text = user["content"][0]["text"].as_str().unwrap();
+    assert!(text.contains("Goal: open the settings"));
+    assert!(text.contains("click 3 4 (carried out)"));
+    let picture = user["content"][1]["image_url"]["url"].as_str().unwrap();
+    // "/9j/" is how every JPEG starts once it is written in base64.
+    assert!(picture.starts_with("data:image/jpeg;base64,/9j/"), "{}", &picture[..40]);
+}
+
+#[test]
+fn the_reply_is_the_text_of_the_first_choice() {
+    assert_eq!(ask(&FakeTransport::answering(200, REPLY)).unwrap(), "click 10 20");
+}
+
+#[test]
+fn a_reply_written_in_parts_is_joined() {
+    let parts = r#"{"choices":[{"message":{"content":[{"type":"text","text":"click 1 2"},{"type":"text","text":"wait 100"}]}}]}"#;
+
+    assert_eq!(ask(&FakeTransport::answering(200, parts)).unwrap(), "click 1 2\nwait 100");
+}
+
+#[test]
+fn a_refusal_carries_the_servers_own_message() {
+    let refused = r#"{"error":{"message":"Incorrect API key provided.","type":"invalid_request_error"}}"#;
+
+    let error = ask(&FakeTransport::answering(401, refused)).unwrap_err();
+
+    assert_eq!(
+        error.to_string(),
+        "The model turned the request down (401): Incorrect API key provided."
+    );
+}
+
+#[test]
+fn a_refusal_that_is_not_json_is_quoted() {
+    let error = ask(&FakeTransport::answering(502, "<html>Bad Gateway</html>")).unwrap_err();
+
+    assert_eq!(
+        error.to_string(),
+        "The model turned the request down (502): <html>Bad Gateway</html>"
+    );
+}
+
+#[test]
+fn an_error_inside_a_successful_answer_is_still_a_refusal() {
+    let error = ask(&FakeTransport::answering(
+        200,
+        r#"{"error":{"message":"The model is overloaded."}}"#,
+    ))
+    .unwrap_err();
+
+    assert_eq!(
+        error.to_string(),
+        "The model turned the request down (200): The model is overloaded."
+    );
+}
+
+#[test]
+fn no_connection_is_reported_as_unreachable() {
+    let error = ask(&FakeTransport::failing("the connection was refused")).unwrap_err();
+
+    assert_eq!(error, ModelError::Unreachable("the connection was refused".into()));
+}
+
+#[test]
+fn an_answer_with_no_reply_in_it_cannot_be_read() {
+    let error = ask(&FakeTransport::answering(200, r#"{"choices":[]}"#)).unwrap_err();
+
+    assert_eq!(error.to_string(), "The model's answer could not be read: {\"choices\":[]}");
+}
+
+#[test]
+fn an_empty_answer_is_named_as_empty() {
+    let error = ask(&FakeTransport::answering(200, "  ")).unwrap_err();
+
+    assert_eq!(error.to_string(), "The model's answer could not be read: the answer was empty");
+}
+
+#[test]
+fn a_long_answer_is_cut_short_in_the_error() {
+    let long = "x".repeat(1000);
+
+    let error = ask(&FakeTransport::answering(500, &long)).unwrap_err().to_string();
+
+    assert!(error.ends_with('…'));
+    assert!(error.chars().count() < 400, "{}", error.chars().count());
+}

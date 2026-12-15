@@ -1,0 +1,73 @@
+//! The words a model is given: how to write commands, and what has happened so far.
+//!
+//! They are here, beside the parser, so the two cannot drift apart: a test checks that every
+//! command the parser reads is in the instructions.
+
+use std::fmt::Write;
+
+use crate::command::USAGES;
+use crate::executor::MAX_WAIT;
+use crate::geometry::Size;
+use crate::model::Turn;
+
+/// The most command lines carried out from one reply. The screen is looked at again after them.
+pub const MAX_LINES: usize = 5;
+
+/// How to answer, for a picture of this size. The same for every turn of a run.
+pub fn instructions(picture: Size) -> String {
+    let Size { width, height } = picture;
+    let commands = USAGES.join("\n");
+    let longest_wait = MAX_WAIT.as_millis();
+    format!(
+        "You use a computer for a person. Each turn you are shown a picture of their screen, {width}×{height} pixels, \
+and you answer with the next commands: one per line, and nothing else.
+
+Commands:
+{commands}
+
+X and Y are pixels of the picture, counted from its top-left corner: X is 0 to {max_x} and Y is 0 to {max_y}. \
+Point at the middle of the thing you mean.
+double is a double-click. click takes a button and a count after the place, such as: click 640 360 right
+scroll turns the wheel over a place by DX and DY notches. A positive DY scrolls down.
+type writes text where the keyboard is: click the field first. Inside the quotes write \\\" for a quote, \
+\\\\ for a backslash and \\n for a new line.
+wait pauses for something to load, {longest_wait} ms at most.
+
+Write at most {MAX_LINES} lines a turn. After them you are shown the screen again, so stop where you need to see \
+what happened.
+When the picture shows that the goal is reached, or it cannot be reached, answer with one line and no other command: \
+done \"what happened, in a sentence for the person\"
+Never write done in the same turn as another command: you have not yet seen what that command did.
+A small window named opendive may be on the screen. It is this tool: leave it alone.
+No explanations, no code fences and no numbering.",
+        max_x = width.saturating_sub(1),
+        max_y = height.saturating_sub(1),
+    )
+}
+
+/// The goal, and what came of each earlier turn. Sent with the picture of the screen as it is now.
+pub fn question(goal: &str, past: &[Turn]) -> String {
+    let mut text = format!("Goal: {goal}\n");
+    if past.is_empty() {
+        text.push_str("\nThis is the first turn. The picture is the screen as it is now.");
+        return text;
+    }
+    text.push_str("\nWhat you have done so far:\n");
+    for (index, turn) in past.iter().enumerate() {
+        // Writing to a String cannot fail.
+        let _ = writeln!(text, "Turn {}:", index + 1);
+        for result in &turn.results {
+            let _ = writeln!(text, "  {result}");
+        }
+    }
+    text.push_str("\nThe picture is the screen as it is now, after those turns.");
+    text
+}
+
+/// The lines of a reply that may be commands: blank lines and code fences are left out.
+pub fn command_lines(reply: &str) -> impl Iterator<Item = &str> {
+    reply
+        .lines()
+        .map(str::trim)
+        .filter(|line| !line.is_empty() && !line.starts_with("```"))
+}

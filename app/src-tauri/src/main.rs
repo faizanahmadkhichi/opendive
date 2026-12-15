@@ -8,6 +8,7 @@
 
 mod commands;
 mod overlay;
+mod stop_key;
 
 use tauri::{Manager, WindowEvent};
 
@@ -15,13 +16,20 @@ use tauri::{Manager, WindowEvent};
 const PANEL: &str = "panel";
 
 fn main() {
+    // The keys of the model are kept in a `.env` file, here or in a folder above. None is fine:
+    // they may already be in the environment, and a goal says so when they are missing.
+    let _ = dotenvy::dotenv();
+
     tauri::Builder::default()
+        .plugin(stop_key::plugin())
         .manage(commands::Desk::default())
         .invoke_handler(tauri::generate_handler![
             commands::mode,
             commands::set_mode,
+            commands::model,
             commands::look,
-            commands::act
+            commands::send,
+            commands::stop
         ])
         .setup(|app| {
             overlay::open(app.handle())?;

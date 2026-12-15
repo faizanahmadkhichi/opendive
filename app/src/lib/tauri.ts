@@ -3,13 +3,19 @@
 import { invoke } from "@tauri-apps/api/core";
 import { listen } from "@tauri-apps/api/event";
 import { getCurrentWindow } from "@tauri-apps/api/window";
-import type { Desktop, Mode, Shot, Step, Subscribe } from "@/lib/desktop";
+import type { Desktop, Ending, Mode, Progress, Shot, Step, Subscribe } from "@/lib/desktop";
 
 export const tauriDesktop: Desktop = {
   mode: () => invoke<Mode>("mode"),
   setMode: (mode) => invoke("set_mode", { mode }),
+  model: () => invoke<string>("model"),
   look: () => invoke<Shot>("look"),
-  act: (line) => invoke<Step>("act", { line }),
+  send: (line) => invoke<Ending | null>("send", { line }),
+  stop: () => invoke("stop"),
+  onProgress: (handler) => {
+    const listening = listen<Progress>("progress", (event) => handler(event.payload));
+    return () => void listening.then((stop) => stop());
+  },
   minimize: () => void getCurrentWindow().minimize(),
   close: () => void getCurrentWindow().close(),
 };
