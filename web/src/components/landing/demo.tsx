@@ -292,7 +292,7 @@ export function Demo() {
         ref={stage}
         data-dark={desk.dark}
         data-accent={desk.accent}
-        className={clsx("desk relative h-[300px] overflow-hidden rounded-[16px] sm:h-[400px] lg:h-[520px]", asking && "looking")}
+        className="desk relative h-[300px] overflow-hidden rounded-[16px] sm:h-[400px] lg:h-[520px]"
       >
         <div className="desk-window absolute inset-3 flex flex-col overflow-hidden rounded-xl bg-[var(--d-window)] shadow-float sm:inset-6 lg:top-12 lg:right-[364px] lg:bottom-12 lg:left-12">
           <div className="flex h-9 shrink-0 items-center gap-2 border-b border-[var(--d-line)] px-3 text-[12px] font-medium">
