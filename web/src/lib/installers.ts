@@ -1,8 +1,9 @@
 import { readdirSync } from "node:fs";
 
 /**
- * The installers are files in a folder on the server, never under an address anyone can guess. A new
- * version is one more file beside the old ones: the newest for each system is the one handed out.
+ * The installers are files in a private bucket (bucket.ts), or in a folder on the server, never under
+ * an address anyone can guess. A new version is one more file beside the old ones: the newest for
+ * each system is the one handed out.
  */
 
 export const SYSTEMS = { windows: { name: "Windows", ending: ".msi" }, macos: { name: "macOS", ending: ".dmg" } } as const;

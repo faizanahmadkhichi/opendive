@@ -1,10 +1,7 @@
-import { createReadStream, statSync } from "node:fs";
-import { join } from "node:path";
-import { Readable } from "node:stream";
 import { notFound, redirect } from "next/navigation";
 import { currentUser } from "@/lib/auth";
-import { installersIn, isSystem } from "@/lib/installers";
-import { installersDir, standing } from "@/lib/plan";
+import { isSystem } from "@/lib/installers";
+import { installers, openInstaller, standing } from "@/lib/plan";
 
 /**
  * The newest installer for Windows or macOS, for an account that has paid. The file's name is never
@@ -18,14 +15,14 @@ export async function GET(_: Request, { params }: { params: Promise<{ system: st
   if (!user) redirect("/sign-in");
   if (!(await standing(user.id)).paid) redirect("/account");
 
-  const installer = installersIn(installersDir())[system];
+  const installer = (await installers())[system];
   if (!installer) notFound();
-  const path = join(installersDir(), installer.file);
+  const { body, size } = await openInstaller(installer.file);
 
-  return new Response(Readable.toWeb(createReadStream(path)) as ReadableStream, {
+  return new Response(body, {
     headers: {
       "Content-Type": "application/octet-stream",
-      "Content-Length": String(statSync(path).size),
+      ...(size && { "Content-Length": size }),
       "Content-Disposition": `attachment; filename="${installer.file.replace(/[^\w.\- ]/g, "_")}"`,
       // It is for this account only: nothing between here and the browser may keep a copy.
       "Cache-Control": "private, no-store",

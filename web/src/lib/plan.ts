@@ -1,13 +1,37 @@
 import "server-only";
+import { createReadStream, statSync } from "node:fs";
+import { join } from "node:path";
+import { Readable } from "node:stream";
+import { bucket, remembered } from "@/lib/bucket";
 import { db } from "@/lib/db";
+import { installersIn, newest } from "@/lib/installers";
 import { apiOf, dodo, productOf, renew, type Dodo, type Products } from "@/lib/payments";
 import { CHECKOUT } from "@/lib/pricing";
 import { lapsed, paid } from "@/lib/purchases";
 
 /** The selling of the installer, joined to this server's settings (web/.env.example) and its database. */
 
-/** The folder the installers are in. */
-export const installersDir = () => process.env.INSTALLERS_DIR?.trim() || "data/installers";
+const setting = (name: string) => process.env[name]?.trim() ?? "";
+
+/** How long the list of installers is remembered: a new version is on the site within this time. */
+const LIST_KEPT_MS = 5 * 60 * 1000;
+
+const r2 = { account: setting("R2_ACCOUNT_ID"), name: setting("R2_BUCKET"), id: setting("R2_ACCESS_KEY_ID"), secret: setting("R2_SECRET_ACCESS_KEY") };
+/** The bucket the installers are in. Null unless all four settings are there: then they are in the folder. */
+const store = Object.values(r2).every(Boolean) ? remembered(bucket(r2.account, r2.name, r2), LIST_KEPT_MS) : null;
+
+/** The folder the installers are in when there is no bucket. */
+const installersDir = () => setting("INSTALLERS_DIR") || "data/installers";
+
+/** The newest installer for each system. */
+export const installers = async () => (store ? newest(await store.list()) : installersIn(installersDir()));
+
+/** An installer's contents, and how many bytes they are when that is known. */
+export async function openInstaller(file: string): Promise<{ body: ReadableStream; size: string | null }> {
+  if (store) return store.open(file);
+  const path = join(installersDir(), file);
+  return { size: String(statSync(path).size), body: Readable.toWeb(createReadStream(path)) as ReadableStream };
+}
 
 /** The product of each plan, from its payment link. Null when the installer is not on sale. */
 export const products = (): Products | null => (CHECKOUT ? { yearly: productOf(CHECKOUT.yearly), lifetime: productOf(CHECKOUT.lifetime) } : null);

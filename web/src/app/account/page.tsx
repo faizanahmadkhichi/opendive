@@ -4,8 +4,8 @@ import { redirect } from "next/navigation";
 import { leave } from "@/app/sign-in/actions";
 import { TextPage } from "@/components/text-page";
 import { currentUser } from "@/lib/auth";
-import { installersIn, SYSTEMS, type System } from "@/lib/installers";
-import { installersDir, standing } from "@/lib/plan";
+import { SYSTEMS, type System } from "@/lib/installers";
+import { installers, standing } from "@/lib/plan";
 import { CHECKOUT, INSTALLER_PRICE } from "@/lib/pricing";
 
 export const metadata: Metadata = { title: "Account", robots: { index: false } };
@@ -34,7 +34,7 @@ export default async function AccountPage({ searchParams }: { searchParams: Prom
   if (!user) redirect("/sign-in");
 
   const { paid, lapsed } = await standing(user.id);
-  const installers = installersIn(installersDir());
+  const found = await installers();
   // A payment Dodo has not said yes to yet (/paid): it can be asked again.
   const { unconfirmed } = await searchParams;
 
@@ -49,7 +49,7 @@ export default async function AccountPage({ searchParams }: { searchParams: Prom
           <h2>Download</h2>
           <div className="flex flex-wrap gap-2.5">
             {(Object.keys(SYSTEMS) as System[]).map((system) => {
-              const installer = installers[system];
+              const installer = found[system];
               return installer ? (
                 // Not a Link: this is a file to save, not a page to open.
                 <a key={system} href={`/download/${system}`} className="btn btn-ink">

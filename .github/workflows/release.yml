@@ -1,7 +1,8 @@
 name: Release
 
-# Pushing a version tag, such as v0.1.0, builds the installers and puts them in a draft release.
-# Do not publish the draft: the installers are sold, and publishing makes them a public download.
+# Pushing a version tag, such as v0.1.0, builds the installers and puts them in the private bucket the
+# website hands them out from. They are sold, so they never go into a GitHub release or a workflow
+# artifact: anyone could download those from a public repository.
 on:
   push:
     tags: ["v*"]
@@ -9,23 +10,26 @@ on:
 permissions:
   contents: read
 
+env:
+  R2_ACCOUNT_ID: ${{ secrets.R2_ACCOUNT_ID }}
+  R2_BUCKET: ${{ secrets.R2_BUCKET }}
+
 jobs:
-  draft:
+  check:
     runs-on: ubuntu-latest
-    permissions:
-      contents: write
     steps:
       - uses: actions/checkout@v4
       # The installers take their version from Cargo.toml, so a tag that says another one stops here.
       - run: grep -Fxq "version = \"${GITHUB_REF_NAME#v}\"" Cargo.toml || { echo "::error::$GITHUB_REF_NAME is not the version in Cargo.toml"; exit 1; }
-      - run: gh release create "$GITHUB_REF_NAME" --draft --verify-tag --title "opendive $GITHUB_REF_NAME"
+      # Building takes long, so a missing bucket is found first.
+      - run: aws s3 ls "s3://$R2_BUCKET" --endpoint-url "https://$R2_ACCOUNT_ID.r2.cloudflarestorage.com"
         env:
-          GH_TOKEN: ${{ github.token }}
+          AWS_ACCESS_KEY_ID: ${{ secrets.R2_ACCESS_KEY_ID }}
+          AWS_SECRET_ACCESS_KEY: ${{ secrets.R2_SECRET_ACCESS_KEY }}
+          AWS_DEFAULT_REGION: auto
 
   build:
-    needs: draft
-    permissions:
-      contents: write
+    needs: check
     strategy:
       fail-fast: false
       matrix:
@@ -54,8 +58,11 @@ jobs:
       - run: pnpm --dir app install --frozen-lockfile
       # This builds the frontend too.
       - run: pnpm --dir app tauri build ${{ matrix.args }}
-      # Only to the draft. Any GitHub user could download a workflow artifact of a public repository.
-      - run: gh release upload "$GITHUB_REF_NAME" ${{ matrix.installer }}
+      - run: aws s3 cp ${{ matrix.installer }} "s3://$R2_BUCKET/" --endpoint-url "https://$R2_ACCOUNT_ID.r2.cloudflarestorage.com"
         shell: bash
         env:
-          GH_TOKEN: ${{ github.token }}
+          AWS_ACCESS_KEY_ID: ${{ secrets.R2_ACCESS_KEY_ID }}
+          AWS_SECRET_ACCESS_KEY: ${{ secrets.R2_SECRET_ACCESS_KEY }}
+          AWS_DEFAULT_REGION: auto
+          # R2 does not take every checksum the tool adds by itself.
+          AWS_REQUEST_CHECKSUM_CALCULATION: when_required

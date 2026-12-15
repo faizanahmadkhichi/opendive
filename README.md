@@ -166,10 +166,15 @@ cargo run -p opendive-model --example hear -- speech.wav
 
 ## Make a release
 
-Set the new `version` in `Cargo.toml`, commit it, then push a tag of the same number, such as `v0.1.0`. GitHub
-builds an installer for Windows and one for macOS, not signed yet, and puts them in a draft release, which
-only people who can push to this repository see. Download them from there, and do not publish the draft: the
-installers are sold, and publishing would make them a public download.
+Set the new `version` in `Cargo.toml`, commit it, then push a tag of the same number, such as `v0.1.1`. GitHub
+builds an installer for Windows and one for macOS, not signed yet, and puts them in a private Cloudflare R2
+bucket. The website hands out the newest from there to accounts that have paid, within five minutes and with
+nothing to copy, so try a build of your own before you push the tag. The installers are sold: none is put in a
+GitHub release.
+
+This needs four repository secrets: `R2_ACCOUNT_ID`, `R2_BUCKET`, and `R2_ACCESS_KEY_ID` with
+`R2_SECRET_ACCESS_KEY`, a key that may write to that bucket. The website has settings of the same names, with a
+key that may only read: see `web/.env.example`.
 
 To build the one for your own system, run `pnpm --dir app tauri build`. It is put in `target/release/bundle`.
 

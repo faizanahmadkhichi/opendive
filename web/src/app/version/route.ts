@@ -1,7 +1,7 @@
-import { installersIn, type System } from "@/lib/installers";
-import { installersDir } from "@/lib/plan";
+import type { System } from "@/lib/installers";
+import { installers } from "@/lib/plan";
 
-// The folder is read on each request: a new installer is copied in while the site runs.
+// Answered on each request: a new installer arrives while the site runs.
 export const dynamic = "force-dynamic";
 
 /**
@@ -9,8 +9,8 @@ export const dynamic = "force-dynamic";
  * asks when it starts, to say when a newer one is out (crates/model/src/update.rs). Anyone may ask:
  * it is a number, not the installer.
  */
-export function GET() {
-  const installers = installersIn(installersDir());
-  const versions = Object.fromEntries((Object.keys(installers) as System[]).map((system) => [system, installers[system]!.version]));
+export async function GET() {
+  const found = await installers();
+  const versions = Object.fromEntries((Object.keys(found) as System[]).map((system) => [system, found[system]!.version]));
   return Response.json(versions, { headers: { "Cache-Control": "public, max-age=300" } });
 }
