@@ -30,7 +30,7 @@ export const HOME_QUESTIONS: Question[] = [
   },
   {
     q: "Can it do something I did not ask for?",
-    a: "It starts in dry-run, where it only shows where it would act. In Drive it uses your real mouse and keyboard, and Esc stops it from any program. The model is told to ask you before it sends, buys or deletes something, but it can be wrong, so watch it. A goal also ends by itself after 25 turns.",
+    a: "It starts in Drive, where it uses your real mouse and keyboard, and Esc stops it from any program. Pick Dry-run and it only shows where it would act. The model is told to ask you before it sends, buys or deletes something, but it can be wrong, so watch it. A goal also ends by itself after 25 turns.",
   },
   {
     q: "What does it cost?",

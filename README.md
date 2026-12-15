@@ -46,9 +46,9 @@ pnpm --dir app install
 pnpm --dir app tauri dev
 ```
 
-Write what you want in the box, such as `turn on Dark mode`, and press Enter. The app starts in dry-run,
-where the first commands are only shown and nothing is clicked or typed. **Drive** uses your real mouse and
-keyboard, and a **Stop** button is beside the box while it works.
+Write what you want in the box, such as `turn on Dark mode`, and press Enter. The app starts in
+**Drive**, which uses your real mouse and keyboard, and a **Stop** button is beside the box while it works.
+Pick **Dry-run** to try a goal safely: the first commands are only shown and nothing is clicked or typed.
 
 While it works, the box is for saying more: write `use the search box instead` and press Enter. What it was
 about to do is left, and the model is shown your words with the screen on its next turn.

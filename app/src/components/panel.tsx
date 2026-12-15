@@ -23,7 +23,7 @@ function endingNote(ending: Ending): string {
 
 /** The whole window: a picture of the screen, what was done on it, and one box to ask for the next thing. */
 export function Panel({ desktop }: { desktop: Desktop }) {
-  const [mode, setMode] = useState<Mode>("dry-run");
+  const [mode, setMode] = useState<Mode>("drive");
   const [model, setModel] = useState("");
   const [shot, setShot] = useState<Shot | null>(null);
   const [looking, setLooking] = useState(false);

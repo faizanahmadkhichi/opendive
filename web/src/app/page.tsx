@@ -57,7 +57,7 @@ export default function HomePage() {
             </div>
             <Systems />
             <p className="mt-4 text-[13px] text-muted-foreground">
-              <span className="aurora">Any model</span>. <span className="aurora [animation-delay:-3s]">Dry-run first</span>. <span className="aurora [animation-delay:-6s]">Open source</span>.
+              <span className="aurora">Any model</span>. <span className="aurora [animation-delay:-3s]">Dry-run built in</span>. <span className="aurora [animation-delay:-6s]">Open source</span>.
             </p>
           </div>
 

@@ -56,9 +56,12 @@ pub struct Desk {
 }
 
 impl Default for Desk {
+    /// The app starts in drive. Dry-run is there to be picked.
     fn default() -> Self {
+        let mut session = Session::new(SystemScreen, Executor::new(SystemInput));
+        session.set_mode(Mode::Drive);
         Self {
-            session: Mutex::new(Session::new(SystemScreen, Executor::new(SystemInput))),
+            session: Mutex::new(session),
             stop: Stop::default(),
             said: Said::default(),
             listening: Mutex::default(),
