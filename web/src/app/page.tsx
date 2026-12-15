@@ -1,5 +1,6 @@
 import type { Metadata } from "next";
 import { ArrowDown, ArrowRight } from "lucide-react";
+import { Abilities } from "@/components/landing/abilities";
 import { Demo } from "@/components/landing/demo";
 import { Dive } from "@/components/landing/dive";
 import { Faq } from "@/components/landing/faq";
@@ -13,7 +14,7 @@ import { REPO_URL } from "@/lib/site";
 export const metadata: Metadata = { alternates: { canonical: "/" } };
 
 /**
- * The home page: the app at work, what it costs, and the questions people ask.
+ * The home page: the app at work, what else it does, what it costs, and the questions people ask.
  * Each part is a sheet on a grey ground, with few words.
  */
 export default function HomePage() {
@@ -44,7 +45,7 @@ export default function HomePage() {
                 Watch it <span className="halftone">happen</span>.
               </span>
             </h1>
-            <p className="mx-auto mt-6 max-w-md text-[17px] leading-relaxed text-muted-foreground">Ask in plain words. It looks at your screen, clicks and types, and looks again until it is done.</p>
+            <p className="mx-auto mt-6 max-w-md text-[17px] leading-relaxed text-muted-foreground">Say it or write it. It looks at your screen, clicks and types, and looks again until it is done.</p>
             <div className="mt-8 flex justify-center gap-2.5">
               <a href="#pricing" className="btn btn-ink">
                 Get it
@@ -62,7 +63,12 @@ export default function HomePage() {
           <div id="demo" className="mt-12 scroll-mt-6 rounded-[22px] bg-ground p-2 ring-1 ring-black/[0.04] sm:mt-16 sm:p-3 dark:ring-white/[0.05]">
             <Demo />
           </div>
-          <p className="mt-4 text-center text-[13px] text-muted-foreground">This one drives a pretend screen. The app drives yours.</p>
+          <p className="mt-4 text-center text-[13px] text-muted-foreground">A pretend screen, voice and price. The app drives the real ones.</p>
+        </Sheet>
+
+        <Sheet id="abilities">
+          <Title first="It does the clicking." second="You keep the say." />
+          <Abilities />
         </Sheet>
 
         <Sheet id="pricing">

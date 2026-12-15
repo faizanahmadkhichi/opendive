@@ -249,6 +249,13 @@
   to { transform: rotate(360deg); }
 }
 
+/* The microphone is open: its button is lit, and a ring leaves it again and again. As in the app. */
+.btn.hearing { background: var(--danger); color: #fff; animation: hear 1400ms var(--ease-out) infinite; }
+@keyframes hear {
+  from { box-shadow: 0 0 0 0 color-mix(in oklch, var(--danger) 50%, transparent); }
+  to { box-shadow: 0 0 0 8px transparent; }
+}
+
 /*
   The desk of the demo: a small pretend screen with a Settings window on it. It has colours of
   its own, because turning its Dark mode on is one of the things the demo does.
@@ -354,6 +361,7 @@
   html { scroll-behavior: auto; }
   .dive-spray, .dive-ring { animation: none; opacity: 0; }
   .btn:active { transform: none; }
+  .btn.hearing { animation: none; }
   .aurora, .word-in, .arrive, .companion-caption { animation: none; }
   .looking::after, .companion-ring { animation: none; opacity: 0; }
   .pill:hover::before { animation: none; }

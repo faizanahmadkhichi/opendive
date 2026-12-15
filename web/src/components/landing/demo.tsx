@@ -1,7 +1,7 @@
 "use client";
 
 import clsx from "clsx";
-import { ArrowUp, Check, CircleSlash, type LucideIcon, Minus, MousePointerClick, Palette, Settings, Square, Volume2, VolumeX, X } from "lucide-react";
+import { ArrowUp, Check, CircleHelp, CircleSlash, Coins, CornerDownRight, type LucideIcon, Mic, Minus, MousePointerClick, Palette, Settings, Square, Volume2, VolumeX, X } from "lucide-react";
 import { useCallback, useEffect, useRef, useState } from "react";
 import { MODE_ABOUT, type Mode, ModeSwitch } from "@/components/landing/mode-switch";
 import { Logo } from "@/components/logo";
@@ -9,30 +9,32 @@ import { Logo } from "@/components/logo";
 /**
  * The app at work, in the page: a pretend screen with a Settings window on it, and the opendive
  * window beside it. Pick something to ask for and the pointer goes and does it, one look and one
- * click at a time, the way the app does. Dry-run only shows the first place it would click.
+ * click at a time, the way the app does. Dry-run only shows the first place it would click. The
+ * microphone button plays what someone might say: it opens no microphone.
  */
 
 type Pane = "general" | "appearance" | "sound";
 type Accent = "blue" | "green";
-type Desk = { pane: Pane; dark: boolean; muted: boolean; accent: Accent };
+type Desk = { pane: Pane; dark: boolean; muted: boolean; accent: Accent; files: number };
 
-/** One click: the control it presses, and what pressing it does to the desk. */
-type Act = { spot: string; apply: (desk: Desk) => Desk };
+/** One click: the control it presses, what pressing it does to the desk, and what it asks first, if anything. */
+type Act = { spot: string; apply: (desk: Desk) => Desk; question?: string };
 
 /** Something to ask for. What it says and what it takes depend on how the desk is now. */
-type Goal = { id: string; ask: (desk: Desk) => string; plan: (desk: Desk) => Act[]; summary: (desk: Desk) => string };
+type Goal = { id: string; ask: (desk: Desk) => string; plan: (desk: Desk) => Act[]; summary: (desk: Desk) => string; /** Whether there is anything to do. */ ready?: (desk: Desk) => boolean };
 
-type EntryBody = { kind: "click"; at: string; performed: boolean } | { kind: "done"; text: string } | { kind: "note"; text: string };
+type EntryBody = { kind: "click"; at: string; performed: boolean } | { kind: "ask" | "said" | "spent" | "done"; text: string } | { kind: "note"; text: string };
 type Entry = { id: number } & EntryBody;
 
 /** Where the pointer is, as a distance from where it rests, and what its caption says. */
 type Pointer = { x: number; y: number; side: "left" | "right"; performed: boolean; step: number };
 
-const START: Desk = { pane: "general", dark: false, muted: false, accent: "blue" };
+const START: Desk = { pane: "general", dark: false, muted: false, accent: "blue", files: 214 };
 
 const open = (pane: Pane): Act => ({ spot: `nav-${pane}`, apply: (desk) => ({ ...desk, pane }) });
 const flipDark: Act = { spot: "dark", apply: (desk) => ({ ...desk, dark: !desk.dark }) };
 const flipMute: Act = { spot: "mute", apply: (desk) => ({ ...desk, muted: !desk.muted }) };
+const clear: Act = { spot: "clear", apply: (desk) => ({ ...desk, files: 0 }) };
 const paint = (accent: Accent): Act => ({ spot: `accent-${accent}`, apply: (desk) => ({ ...desk, accent }) });
 
 /** The clicks to get to a pane's control: the pane first, unless it is open already. */
@@ -57,6 +59,13 @@ const GOALS: Goal[] = [
     plan: (desk) => through("appearance", desk, paint(desk.accent === "blue" ? "green" : "blue")),
     summary: (desk) => `The accent is ${desk.accent}`,
   },
+  {
+    id: "clear",
+    ask: () => "Clear my downloads",
+    plan: (desk) => through("general", desk, { ...clear, question: `Delete ${desk.files} files for good?` }),
+    summary: (desk) => (desk.files ? "Nothing was deleted" : "The downloads are cleared"),
+    ready: (desk) => desk.files > 0,
+  },
 ];
 
 const PANES: { pane: Pane; label: string; icon: LucideIcon }[] = [
@@ -69,6 +78,10 @@ const PANES: { pane: Pane; label: string; icon: LucideIcon }[] = [
 const LOOK_MS = 900;
 const FLY_MS = 700;
 const REST_MS = 450;
+/** How long the pretend microphone listens before the words are sent. */
+const LISTEN_MS = 1300;
+/** What one look costs here. It is as pretend as the screen. */
+const LOOK_COST = 0.0021;
 /** How long the pointer stays after the last step. */
 const SLEEP_MS = 4000;
 
@@ -78,6 +91,8 @@ const REST = { x: 0.42, y: 0.62 };
 const FLIP_ACROSS = 0.6;
 /** The picture of the screen the app sends is at most this wide: places are pixels of it. */
 const PICTURE_WIDTH = 1280;
+
+const money = (looks: number) => `$${(looks * LOOK_COST).toFixed(4)}`;
 
 const pause = (ms: number) => new Promise((resolve) => setTimeout(resolve, ms));
 
@@ -101,7 +116,9 @@ function locate(desk: HTMLElement, spot: string) {
 export function Demo() {
   const [desk, setDesk] = useState(START);
   const [mode, setMode] = useState<Mode>("drive");
-  const [line, setLine] = useState("");
+  const [listening, setListening] = useState(false);
+  const [question, setQuestion] = useState(false);
+  const [looks, setLooks] = useState(0);
   const [entries, setEntries] = useState<Entry[]>([]);
   const [asking, setAsking] = useState(false);
   const [working, setWorking] = useState(false);
@@ -115,8 +132,12 @@ export function Demo() {
   // Each run has a number. A run that finds a newer number has been stopped or replaced.
   const run = useRef(0);
   const nextId = useRef(1);
+  // Gives the waiting run its answer. Stopping answers with nothing.
+  const answer = useRef<(words: string) => void>(() => {});
   // Whether anything was ever asked for. Until then, it plays once by itself.
   const asked = useRef(false);
+  // Which thing the microphone says next. The first is said by itself.
+  const turn = useRef(1);
   const sleep = useRef<ReturnType<typeof setTimeout>>(undefined);
 
   const change = useCallback((to: (desk: Desk) => Desk) => {
@@ -133,13 +154,14 @@ export function Demo() {
   const end = useCallback(() => {
     setAsking(false);
     setWorking(false);
-    setLine("");
+    setListening(false);
+    setQuestion(false);
     clearTimeout(sleep.current);
     sleep.current = setTimeout(() => setAwake(false), SLEEP_MS);
   }, []);
 
   const start = useCallback(
-    async (goal: Goal, mode: Mode) => {
+    async (goal: Goal, mode: Mode, spoken = false) => {
       const frame = stage.current;
       if (!frame) return;
       asked.current = true;
@@ -147,15 +169,42 @@ export function Demo() {
       const stopped = () => run.current !== id;
       const drive = mode === "drive";
       clearTimeout(sleep.current);
-      setLine(goal.ask(latest.current));
+      let looked = 0;
+      const look = () => {
+        setAsking(true);
+        setLooks(++looked);
+      };
+      const finish = () => {
+        add({ kind: "spent", text: `Spent ${money(looked)}` });
+        end();
+      };
       setEntries([]);
+      setLooks(0);
       setWorking(true);
+      if (spoken) {
+        setListening(true);
+        await pause(LISTEN_MS);
+        if (stopped()) return;
+        setListening(false);
+      }
+      add({ kind: "said", text: goal.ask(latest.current) });
 
       for (const act of goal.plan(latest.current)) {
-        setAsking(true);
+        look();
         await pause(LOOK_MS);
         if (stopped()) return;
         setAsking(false);
+        if (act.question) {
+          add({ kind: "ask", text: act.question });
+          // Dry-run only shows the question: nothing waits for an answer.
+          if (!drive) return finish();
+          setQuestion(true);
+          const words = await new Promise<string>((resolve) => (answer.current = resolve));
+          if (stopped()) return;
+          setQuestion(false);
+          add({ kind: "said", text: words });
+          if (words !== "Yes") break;
+        }
         const spot = locate(frame, act.spot);
         if (!spot) break;
         setPointer((before) => ({ x: spot.x, y: spot.y, side: spot.side, performed: drive, step: (before?.step ?? 0) + 1 }));
@@ -168,22 +217,23 @@ export function Demo() {
         }
         add({ kind: "click", at: spot.place, performed: drive });
         // Dry-run shows the first click and ends: the screen did not change, so there is nothing new to look at.
-        if (!drive) return end();
+        if (!drive) return finish();
         await pause(REST_MS);
         if (stopped()) return;
       }
 
-      setAsking(true);
+      look();
       await pause(LOOK_MS);
       if (stopped()) return;
       add({ kind: "done", text: goal.summary(latest.current) });
-      end();
+      finish();
     },
     [add, change, end],
   );
 
   const stop = useCallback(() => {
     run.current++;
+    answer.current("");
     add({ kind: "note", text: "Stopped" });
     end();
   }, [add, end]);
@@ -196,7 +246,7 @@ export function Demo() {
       ([entry]) => {
         if (!entry.isIntersecting) return;
         watch.disconnect();
-        if (!asked.current) void start(GOALS[0], "drive");
+        if (!asked.current) void start(GOALS[0], "drive", true);
       },
       { threshold: 0.6 },
     );
@@ -227,6 +277,14 @@ export function Demo() {
   const press = (act: Act) => {
     if (!working) change(act.apply);
   };
+
+  const ready = GOALS.filter((goal) => goal.ready?.(desk) ?? true);
+  /** One of the things to ask for, said: another one each time, as each changes the desk. */
+  const talk = () => {
+    const goal = ready[turn.current++ % ready.length];
+    void start(goal, mode, true);
+  };
+  const doing = `Press Esc to stop.${looks ? ` Spent ${money(looks)} so far.` : ""}`;
 
   return (
     <div role="group" aria-label="A demo of opendive" className="relative text-left">
@@ -275,6 +333,16 @@ export function Demo() {
                   <Row label="Updates">
                     <span className="flex items-center gap-1.5 whitespace-nowrap text-[var(--d-quiet)]">
                       <Check size={13} /> Up to date
+                    </span>
+                  </Row>
+                  <Row label="Downloads">
+                    <span className="flex items-center gap-2.5 whitespace-nowrap text-[var(--d-quiet)]">
+                      {desk.files ? `${desk.files} files` : "Empty"}
+                      {desk.files > 0 && (
+                        <button type="button" data-spot="clear" onClick={() => press(clear)} className="rounded-md bg-[var(--d-track)] px-2 py-0.5 text-[12px] font-medium text-[var(--d-ink)]">
+                          Clear
+                        </button>
+                      )}
                     </span>
                   </Row>
                 </>
@@ -350,7 +418,8 @@ export function Demo() {
           </span>
         </div>
         <div className="flex min-h-0 flex-1 flex-col px-3 pb-3">
-          <ol aria-label="Steps" className="h-[104px] space-y-0.5 overflow-hidden py-1">
+          {/* The newest stays in view, and the oldest goes out at the top. */}
+          <ol aria-label="Steps" className="flex h-[152px] flex-col justify-end space-y-0.5 overflow-hidden py-1">
             {entries.map((entry) => (
               <li key={entry.id} className="arrive flex items-center gap-2.5 px-2 py-1 text-[12.5px]">
                 <Line entry={entry} />
@@ -364,27 +433,46 @@ export function Demo() {
             )}
           </ol>
 
-          <p className="px-2 pb-1.5 text-[11px] text-ink-quiet">Ask for one of these</p>
-          <div className="flex flex-wrap gap-1.5 pb-3">
-            {GOALS.map((goal) => (
-              <button
-                key={goal.id}
-                type="button"
-                disabled={working}
-                onClick={() => void start(goal, mode)}
-                className="rounded-full bg-surface px-2.5 py-1 text-[12px] font-medium shadow-raised transition-[opacity,background-color] hover:bg-muted disabled:opacity-50"
-              >
-                {goal.ask(desk)}
-              </button>
-            ))}
+          {/* One height for both, so the page under it stays still. */}
+          <div className="flex min-h-[104px] flex-col justify-end">
+            {question ? (
+              <div role="group" aria-label="Answer" className="arrive flex items-center gap-2 px-2 pb-2.5">
+                <span className="min-w-0 flex-1 text-[12px] text-muted-foreground">It waits for you.</span>
+                {["No", "Yes"].map((words) => (
+                  <button key={words} type="button" onClick={() => answer.current(words)} className={clsx("btn h-8 px-3 text-[13px]", words === "Yes" ? "btn-ink" : "btn-plain")}>
+                    {words}
+                  </button>
+                ))}
+              </div>
+            ) : (
+              <>
+              <p className="px-2 pb-1.5 text-[11px] text-ink-quiet">Ask for one of these</p>
+              <div className="flex flex-wrap gap-1.5 pb-3">
+                {ready.map((goal) => (
+                  <button
+                    key={goal.id}
+                    type="button"
+                    disabled={working}
+                    onClick={() => void start(goal, mode)}
+                    className="rounded-full bg-surface px-2.5 py-1 text-[12px] font-medium shadow-raised transition-[opacity,background-color] hover:bg-muted disabled:opacity-50"
+                  >
+                    {goal.ask(desk)}
+                  </button>
+                ))}
+              </div>
+              </>
+            )}
           </div>
 
           <div className="rounded-2xl bg-surface p-2 shadow-float">
-            <p className={clsx("flex h-9 items-center truncate px-2 text-[13px]", !line && "text-ink-quiet")}>{line || "Ask for something, or write a command"}</p>
+            <p className="flex h-9 items-center truncate px-2 text-[13px] text-ink-quiet">{working && !listening ? "Say what to change" : "Ask for something, or write a command"}</p>
             <div className="mt-1 flex items-center gap-2">
               {/* The mode cannot change under a goal that is being worked on. */}
               <ModeSwitch mode={mode} disabled={working} onChange={setMode} />
-              <span className="min-w-0 flex-1 truncate text-right font-mono text-[11px] text-ink-quiet">your model</span>
+              <span className="min-w-0 flex-1 truncate text-right font-mono text-[11px] text-ink-quiet">model</span>
+              <button type="button" aria-label="Say one of these" title="Say one of these" aria-pressed={listening} disabled={working && !listening} onClick={listening ? stop : talk} className={clsx("btn btn-plain size-8 shrink-0 rounded-[10px] p-0", listening && "hearing")}>
+                <Mic size={15} />
+              </button>
               {working ? (
                 <button type="button" aria-label="Stop" onClick={stop} className="btn btn-plain size-8 shrink-0 rounded-[10px] p-0">
                   <Square size={12} strokeWidth={0} fill="currentColor" />
@@ -396,7 +484,7 @@ export function Demo() {
               )}
             </div>
           </div>
-          <p className={clsx("mt-2.5 px-2 text-[12px] leading-snug", mode === "drive" ? "text-warning" : "text-muted-foreground")}>{working ? "Press Esc to stop." : MODE_ABOUT[mode]}</p>
+          <p className={clsx("mt-2.5 px-2 text-[12px] leading-snug", mode === "drive" ? "text-warning" : "text-muted-foreground")}>{listening ? "Listening." : working ? doing : MODE_ABOUT[mode]}</p>
         </div>
       </div>
     </div>
@@ -430,6 +518,27 @@ function Line({ entry }: { entry: Entry }) {
           <span className="min-w-0 flex-1 truncate font-medium">Click</span>
           <span className="font-mono text-[11px] text-muted-foreground">{entry.at}</span>
           <span className={entry.performed ? "w-11 text-right text-[11px] font-medium text-success" : "w-11 text-right text-[11px] text-muted-foreground"}>{entry.performed ? "Done" : "Shown"}</span>
+        </>
+      );
+    case "said":
+      return (
+        <>
+          <CornerDownRight size={14} className="shrink-0 text-primary-text" />
+          <span className="min-w-0 flex-1 font-medium">{entry.text}</span>
+        </>
+      );
+    case "ask":
+      return (
+        <>
+          <CircleHelp size={14} className="shrink-0 text-warning" />
+          <span className="min-w-0 flex-1 font-medium">{entry.text}</span>
+        </>
+      );
+    case "spent":
+      return (
+        <>
+          <Coins size={14} className="shrink-0 text-ink-quiet" />
+          <span className="min-w-0 flex-1 text-muted-foreground tabular-nums">{entry.text}</span>
         </>
       );
     case "done":

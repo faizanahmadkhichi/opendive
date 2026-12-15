@@ -38,7 +38,7 @@ export default function Image() {
             <div style={{ display: "flex", padding: "6px 16px", borderRadius: 999, background: PRIMARY, color: "#fff", fontSize: 24 }}>Open source</div>
             <div>{"An alternative to OpenAI's Skydive"}</div>
           </div>
-          <div>Any model.</div>
+          <div>By voice or text.</div>
         </div>
       </div>
     </div>,

@@ -3,22 +3,25 @@
 An open-source alternative to OpenAI's Skydive: tell your computer what to do and watch it happen.
 For Windows and macOS, with any provider and any model.
 
-![Asked to turn on Dark mode, opendive's pointer clicks Appearance, then the switch, and the screen goes dark](docs/goal.gif)
+![Told out loud to turn on Dark mode, opendive's pointer clicks Appearance, then the switch, and the screen goes dark](docs/goal.gif)
 
-<sub>The app's own window and pointer, over a made-up Settings window. A real model takes longer to answer.</sub>
+<sub>The app's own window and pointer, over a made-up Settings window. The voice and the prices are made up too, and a real model takes longer to answer.</sub>
 
-Currently supported:
-- ask for something in plain words: a model looks at your screen, carries out the next commands,
-  looks again, and goes on until it says it is done,
-- ask you first, before a step that is hard to undo, such as sending, buying or deleting,
-- say more while it works, to change what it does without starting again,
-- take the mouse back at any time: it waits until you let go, then looks at the screen again,
-- say it instead of writing it: press the microphone button once, then just talk. What you say is sent
-  when you pause, with nothing pressed, also while it works and when it asks you something,
-- take a picture of your screen,
-- carry out a command you write (`click 640 360`, `type "hello"`) with the real mouse and keyboard,
-  or in dry-run only show where it would act,
-- draw its own pointer over your screen, with a caption saying what it is doing.
+## What it does
+
+- **Say it or write it.** Press the microphone once and talk: what you say is sent when you pause. Or write it
+  in the box. A model looks at your screen, carries out the next commands, looks again, and goes on until it
+  says it is done.
+- **It asks first.** The model is told to ask you before a step that is hard to undo, such as sending, buying
+  or deleting.
+- **Change your mind.** Say more while it works, without starting again.
+- **Take the mouse back.** Move it, and opendive waits until you let go, then looks at the screen again.
+- **Stop it from any program** with Esc.
+- **See what it costs**: each goal, and everything spent so far.
+- **Try it safely.** Dry-run only shows where it would act. **Drive** uses the real mouse and keyboard.
+- **Use your own model**: OpenRouter, OpenAI, or any server that speaks the same chat API.
+
+![Told to clear the downloads, opendive asks whether to delete 214 files for good, and clicks Clear only after Yes is pressed](docs/ask.gif)
 
 It has been run on Windows only. The macOS code compiles from the same source but has not been tried.
 
@@ -63,8 +66,8 @@ and paused for about a second, your words are sent as they are: as a goal, or to
 or as the answer to what it asked. Nothing is pressed, so in **Drive** anything it hears can start real
 clicks: close the microphone when you talk to someone else.
 
-You can also write a command yourself: click **Look at the screen**, click a place on the picture, and press
-Enter.
+You can also write a [command](#commands) yourself, such as `click 640 360`: click **Look at the screen**,
+click a place on the picture, and press Enter.
 
 <p>
   <img src="docs/aim.gif" width="48%" alt="A click on the picture of the screen writes a click command, and dry-run shows where it would act">
@@ -72,10 +75,14 @@ Enter.
 
 ## Give it a model
 
-Press **Add a model** in the window, choose OpenRouter or OpenAI, and paste your key. The model must be able
-to read a picture: leave it empty for the usual one, or name another. Press the model's name to change any of
+Press **Add a model** in the window, choose OpenRouter or OpenAI, and paste your key. Pick a model
+from the list, or **Custom** to name any other that can read a picture. Press the model's name to change any of
 it. The key is saved in a file in the app's own folder on your computer and is not shown again. **Forget**
 deletes it.
+
+<p>
+  <img src="docs/model.png" width="48%" alt="The model's settings: the provider, the key, the model, and what was spent so far">
+</p>
 
 Or use a file: copy `.env.example` to `.env` and fill in one key, `OPENROUTER_API_KEY` or `OPENAI_API_KEY`.
 `OPENDIVE_MODEL` names another model, and `OPENDIVE_BASE_URL` points at any other server that speaks the same
