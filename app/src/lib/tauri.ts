@@ -18,7 +18,7 @@ export const tauriDesktop: Desktop = {
   steer: (line) => invoke<boolean>("steer", { line }),
   stop: () => invoke("stop"),
   listen: () => invoke("listen"),
-  heard: () => invoke<string>("heard"),
+  stopListening: () => invoke("stop_listening"),
   onProgress: (handler) => {
     const listening = listen<Progress>("progress", (event) => handler(event.payload));
     return () => void listening.then((stop) => stop());

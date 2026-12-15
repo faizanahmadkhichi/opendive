@@ -47,7 +47,7 @@ export type Settings = { provider: ProviderName; model: string; keyEnd: string }
 /** Money the provider says it charged, in US dollars, and the tokens of answers that came without a price. */
 export type Spent = { dollars: number; tokens: number };
 
-/** The microphone: closed, open while the person talks, or closed again while their words are written down. */
+/** The microphone: closed, open and waiting for something to be said, or open while what was said is written down. */
 export type Voice = "off" | "listening" | "writing";
 
 /** What happens while something that was sent is worked on. */
@@ -63,7 +63,13 @@ export type Progress =
   /** An answer was paid for: what it cost, and everything spent so far. */
   | { kind: "spent"; spent: Spent; total: Spent }
   /** Someone asked the run to stop, with the button or the Esc key. It ends before its next command. */
-  | { kind: "stopping" };
+  | { kind: "stopping" }
+  /** The open microphone heard something said, which is being written down. */
+  | { kind: "writing" }
+  /** What was said, written down. "" when no words were in it. */
+  | { kind: "heard"; words: string }
+  /** What was said could not be written down, with why. */
+  | { kind: "unheard"; message: string };
 
 /** The panel's side of the app. The real one is in tauri.ts; tests use tests/fake-desktop.ts. */
 export interface Desktop {
@@ -93,10 +99,13 @@ export interface Desktop {
   steer(line: string): Promise<boolean>;
   /** Ends the goal being worked on, before its next command. */
   stop(): Promise<void>;
-  /** Opens the microphone, which listens until `heard`. Rejects with why it could not. */
+  /**
+   * Opens the microphone, which listens until `stopListening`. Each thing said arrives through
+   * onProgress once the person pauses. Rejects with why it could not be opened.
+   */
   listen(): Promise<void>;
-  /** Closes the microphone. Resolves with the words that were said, or "" when none were. */
-  heard(): Promise<string>;
+  /** Closes the microphone. */
+  stopListening(): Promise<void>;
   /** Calls `handler` as things happen. Returns how to stop listening. */
   onProgress(handler: (progress: Progress) => void): () => void;
   minimize(): void;

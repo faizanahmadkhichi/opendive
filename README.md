@@ -13,7 +13,8 @@ Currently supported:
 - ask you first, before a step that is hard to undo, such as sending, buying or deleting,
 - say more while it works, to change what it does without starting again,
 - take the mouse back at any time: it waits until you let go, then looks at the screen again,
-- say it instead of writing it: press the microphone button, speak, and press it again,
+- say it instead of writing it: press the microphone button once, then just talk. What you say is sent
+  when you pause, with nothing pressed, also while it works and when it asks you something,
 - take a picture of your screen,
 - carry out a command you write (`click 640 360`, `type "hello"`) with the real mouse and keyboard,
   or in dry-run only show where it would act,
@@ -56,15 +57,16 @@ screen. A model can still get both wrong, so watch what it does.
 Move the mouse and it waits. Once the pointer has lain still for a second it looks at the screen again and
 goes on from what it sees. Typing on the keyboard is not noticed yet.
 
-To say it instead, press the microphone button, or Ctrl+Space while the window is in front, and press it
-again when you are done. Your words are written into the box, after anything already there. Nothing is sent
-until you press Enter.
+To say it instead, press the microphone button, or Ctrl+Space while the window is in front. It listens
+until you press it again, and the window can be behind others or minimized. When you have said something
+and paused for about a second, your words are sent as they are: as a goal, or to the goal being worked on,
+or as the answer to what it asked. Nothing is pressed, so in **Drive** anything it hears can start real
+clicks: close the microphone when you talk to someone else.
 
 You can also write a command yourself: click **Look at the screen**, click a place on the picture, and press
 Enter.
 
 <p>
-  <img src="docs/talk.gif" width="48%" alt="After a press of the microphone button the window listens, then it writes “turn on Dark mode” into the box">
   <img src="docs/aim.gif" width="48%" alt="A click on the picture of the screen writes a click command, and dry-run shows where it would act">
 </p>
 
@@ -89,8 +91,9 @@ opendive on this computer. Press the model's name to see the total at any time. 
 for each answer, and that is added up. OpenAI names no price, so its tokens are counted instead. The total is in
 `spent.json`, beside the saved key, and is sent nowhere.
 
-The microphone is open from one press of its button to the next. What it heard, two minutes of it at most,
-goes to the same provider to be written down, and is not kept on your computer. In the `.env` file,
+The microphone is open from one press of its button to the next. Only what was said, with the second
+of quiet around it, goes to the same provider to be written down: your computer tells speech from quiet
+by how loud it is, so quiet is sent nowhere, but a loud noise may be. None of it is kept on your computer. In the `.env` file,
 `OPENDIVE_SPEECH_MODEL` names another model for that. A server of your own must offer
 `audio/transcriptions` beside its chat API, and needs that model named.
 

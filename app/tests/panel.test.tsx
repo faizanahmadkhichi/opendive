@@ -533,7 +533,9 @@ describe("Panel", () => {
     const key = (kind: string, init: KeyboardEventInit) => act(async () => void window.dispatchEvent(new KeyboardEvent(kind, { bubbles: true, cancelable: true, ...init })));
     const ctrlSpace = (init: KeyboardEventInit = {}) => key("keydown", { code: "Space", key: " ", ctrlKey: true, ...init });
     const say = (words: string) => act(async () => desktop.say(words));
-    const heard = () => desktop.requests.filter((request) => request === "listen" || request === "heard");
+    const tell = (progress: Progress) => act(async () => desktop.tell(progress));
+    const heard = () => desktop.requests.filter((request) => request === "listen" || request === "stopListening");
+    const DRY_RUN = "Dry-run shows where it would act. Nothing is clicked or typed.";
 
     it("listens from one press of its button, with nothing held", async () => {
       await start();
@@ -542,56 +544,113 @@ describe("Panel", () => {
 
       expect(heard()).toEqual(["listen"]);
       expect(microphone().getAttribute("aria-pressed")).toBe("true");
-      expect(note().textContent).toBe("Listening. Press the microphone again when you are done.");
+      expect(note().textContent).toBe(`Listening. ${DRY_RUN}`);
     });
 
-    it("has what was said written down once the button is pressed again", async () => {
+    it("sends what was said as a goal, with nothing pressed, and goes on listening", async () => {
       await start();
       await click(microphone());
 
+      await say("turn on dark mode");
+
+      expect(desktop.sent("send")).toEqual(["send turn on dark mode"]);
+      expect(field().value).toBe("");
+      expect(heard()).toEqual(["listen"]);
+      expect(microphone().getAttribute("aria-pressed")).toBe("true");
+
+      await tell({ kind: "asking", turn: 1, esc: true });
+      expect(steps()[0]).toBe("turn on dark mode");
+      expect(note().textContent).toBe("Listening. Press Esc to stop.");
+    });
+
+    it("leaves alone what is being written when a goal is said", async () => {
+      await start();
+      await type(field(), "click 1 2");
       await click(microphone());
 
-      expect(heard()).toEqual(["listen", "heard"]);
-      expect(microphone().getAttribute("aria-pressed")).toBe("false");
-      expect(microphone().disabled).toBe(true);
+      await say("turn on dark mode");
+      await tell({ kind: "asking", turn: 1, esc: true });
+
+      expect(desktop.sent("send")).toEqual(["send turn on dark mode"]);
+      expect(field().value).toBe("click 1 2");
+    });
+
+    it("says while the words are being written down", async () => {
+      await start();
+      await click(microphone());
+
+      await tell({ kind: "writing" });
+
       expect(note().textContent).toBe("Writing down what you said.");
-    });
-
-    it("puts the words in the box and sends nothing", async () => {
-      await start();
-      await click(microphone());
-      await click(microphone());
-
-      await say("turn on dark mode");
-
-      expect(field().value).toBe("turn on dark mode");
-      expect(desktop.sent("send")).toEqual([]);
+      expect(microphone().getAttribute("aria-pressed")).toBe("true");
       expect(microphone().disabled).toBe(false);
-      expect(note().textContent).toBe("Dry-run shows where it would act. Nothing is clicked or typed.");
-      expect(document.activeElement).toBe(field());
     });
 
-    it("puts the words after what is already written", async () => {
+    it("says what is said to the goal being worked on, as an answer too", async () => {
+      desktop.current = "drive";
       await start();
-      await type(field(), "open the settings and ");
       await click(microphone());
-      await click(microphone());
+      await say("delete the old file");
+      await tell({ kind: "asking", turn: 1, esc: true });
+      await tell({ kind: "step", step: step('ask "Delete it for good?"', true) });
+      expect(button("Yes")).toBeDefined();
 
-      await say("turn on dark mode");
+      await say("yes");
 
-      expect(field().value).toBe("open the settings and turn on dark mode");
+      expect(desktop.sent("steer")).toEqual(["steer yes"]);
+      expect(desktop.sent("send")).toEqual(["send delete the old file"]);
+      expect(steps().at(-1)).toBe("yes");
+      expect(button("Yes")).toBeUndefined();
     });
 
-    it("says so when nothing was heard, and keeps what was written", async () => {
+    it("writes the words in the box when the goal ended in that moment", async () => {
       await start();
-      await type(field(), "open the settings");
+      await run("open the settings");
+      await tell({ kind: "asking", turn: 1, esc: true });
       await click(microphone());
+      // The goal has ended on the other side, and the panel has not been told yet.
+      desktop.finish({ reason: "done", summary: "Done" });
+
+      await say("use the menu instead");
+
+      expect(desktop.sent("steer")).toEqual(["steer use the menu instead"]);
+      expect(field().value).toBe("use the menu instead");
+    });
+
+    it("writes the words in the box while the model has not been asked about a goal yet", async () => {
+      await start();
+      await run("open the settings");
+      await click(microphone());
+
+      await say("and the display page");
+
+      expect(desktop.sent("send")).toEqual(["send open the settings"]);
+      expect(desktop.sent("steer")).toEqual([]);
+      expect(field().value).toBe("open the settings and the display page");
+    });
+
+    it("does nothing with a sound that had no words in it", async () => {
+      await start();
       await click(microphone());
 
       await say("");
 
-      expect(note().textContent).toBe("Nothing was heard. Press the microphone, speak, and press it again.");
-      expect(field().value).toBe("open the settings");
+      expect(desktop.sent("send")).toEqual([]);
+      expect(note().textContent).toBe(`Listening. ${DRY_RUN}`);
+    });
+
+    it("stops listening from the next press, and does nothing with what comes after", async () => {
+      await start();
+      await click(microphone());
+
+      await click(microphone());
+      // What was being written down when it was closed.
+      await say("turn on dark mode");
+
+      expect(heard()).toEqual(["listen", "stopListening"]);
+      expect(microphone().getAttribute("aria-pressed")).toBe("false");
+      expect(desktop.sent("send")).toEqual([]);
+      expect(note().textContent).toBe(DRY_RUN);
     });
 
     it("says at once why the microphone could not be opened", async () => {
@@ -609,16 +668,16 @@ describe("Panel", () => {
       expect(heard()).toEqual(["listen", "listen"]);
     });
 
-    it("shows why the words could not be written down", async () => {
+    it("shows why the words could not be written down, and goes on listening", async () => {
       await start();
       await click(microphone());
-      await click(microphone());
+      await tell({ kind: "writing" });
 
-      await act(async () => desktop.mishear("The model could not be reached: timeout"));
+      await tell({ kind: "unheard", message: "The model could not be reached: timeout" });
 
       expect(note().textContent).toBe("The model could not be reached: timeout");
-      expect(field().value).toBe("");
-      expect(microphone().disabled).toBe(false);
+      expect(microphone().getAttribute("aria-pressed")).toBe("true");
+      expect(desktop.sent("send")).toEqual([]);
     });
 
     it("listens from one press of Ctrl+Space, anywhere in the window, until the next", async () => {
@@ -628,25 +687,14 @@ describe("Panel", () => {
       // A key that is held says so again and again.
       await ctrlSpace({ repeat: true });
       await key("keyup", { code: "Space", key: " ", ctrlKey: true });
-      expect(heard()).toEqual(["listen"]);
-      expect(note().textContent).toBe("Listening. Press the microphone again when you are done.");
-
-      await ctrlSpace();
-      await say("look again");
-
-      expect(heard()).toEqual(["listen", "heard"]);
-      expect(field().value).toBe("look again");
-    });
-
-    it("goes on listening when the keys are let go or another window comes in front", async () => {
-      await start();
-      await ctrlSpace();
-
       await key("keyup", { code: "ControlLeft", key: "Control" });
       await act(async () => void window.dispatchEvent(new Event("blur")));
-
       expect(heard()).toEqual(["listen"]);
       expect(microphone().getAttribute("aria-pressed")).toBe("true");
+
+      await ctrlSpace();
+
+      expect(heard()).toEqual(["listen", "stopListening"]);
     });
 
     it("leaves Space alone when Ctrl is not held", async () => {
@@ -655,30 +703,6 @@ describe("Panel", () => {
       await key("keydown", { code: "Space", key: " " });
 
       expect(heard()).toEqual([]);
-    });
-
-    it("does not listen before the model is first asked about a goal", async () => {
-      await start();
-      await run("open the settings");
-
-      expect(microphone().disabled).toBe(true);
-      await ctrlSpace();
-
-      expect(heard()).toEqual([]);
-    });
-
-    it("listens while a goal is worked on, to say more to it", async () => {
-      await start();
-      await run("open the settings");
-      await act(async () => desktop.tell({ kind: "asking", turn: 1, esc: true }));
-
-      await ctrlSpace();
-      expect(note().textContent).toBe("Listening. Press the microphone again when you are done.");
-      await ctrlSpace();
-      await say("use the menu instead");
-
-      expect(field().value).toBe("use the menu instead");
-      expect(desktop.sent("steer")).toEqual([]);
     });
   });
 
