@@ -29,8 +29,9 @@ export const installers = async () => (store ? newest(await store.list()) : inst
 /** An installer's contents, and how many bytes they are when that is known. */
 export async function openInstaller(file: string): Promise<{ body: ReadableStream; size: string | null }> {
   if (store) return store.open(file);
-  const path = join(installersDir(), file);
-  return { size: String(statSync(path).size), body: Readable.toWeb(createReadStream(path)) as ReadableStream };
+  // The folder is a setting, known only while running: the build is told not to look for the files.
+  const path = join(/*turbopackIgnore: true*/ installersDir(), file);
+  return { size: String(statSync(/*turbopackIgnore: true*/ path).size), body: Readable.toWeb(createReadStream(/*turbopackIgnore: true*/ path)) as ReadableStream };
 }
 
 /** The product of each plan, from its payment link. Null when the installer is not on sale. */
