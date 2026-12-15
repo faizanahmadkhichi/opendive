@@ -1,15 +1,20 @@
 import type { Metadata } from "next";
 import { Geist_Mono, Inter } from "next/font/google";
 import { ThemeProvider } from "next-themes";
-import { DESCRIPTION } from "@/lib/site";
+import { DESCRIPTION, SITE_NAME, SITE_URL, TITLE } from "@/lib/site";
 import "./globals.css";
 
 const sans = Inter({ variable: "--font-inter", subsets: ["latin"] });
 const mono = Geist_Mono({ variable: "--font-geist-mono", subsets: ["latin"] });
 
 export const metadata: Metadata = {
-  title: { default: "opendive: tell your computer what to do", template: "%s | opendive" },
+  // Addresses below, and the picture in opengraph-image.tsx, are completed with this one.
+  metadataBase: new URL(SITE_URL),
+  title: { default: TITLE, template: `%s | ${SITE_NAME}` },
   description: DESCRIPTION,
+  // What a link to the site shows where it is shared.
+  openGraph: { type: "website", siteName: SITE_NAME, locale: "en_US", title: TITLE, description: DESCRIPTION },
+  twitter: { card: "summary_large_image", title: TITLE, description: DESCRIPTION },
 };
 
 export default function RootLayout({ children }: { children: React.ReactNode }) {

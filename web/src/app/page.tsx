@@ -1,3 +1,4 @@
+import type { Metadata } from "next";
 import { ArrowDown, ArrowRight } from "lucide-react";
 import { GithubMark } from "@/components/github-mark";
 import { Demo } from "@/components/landing/demo";
@@ -10,7 +11,10 @@ import { SiteFooter } from "@/components/site-footer";
 import { ThemeToggle } from "@/components/theme-toggle";
 import { REPO_URL } from "@/lib/site";
 
-const navLink = "rounded-md px-2.5 py-1.5 text-sm text-muted-foreground transition-colors hover:text-foreground";
+/** The one address search engines should list this page under. */
+export const metadata: Metadata = { alternates: { canonical: "/" } };
+
+const navLink ="rounded-md px-2.5 py-1.5 text-sm text-muted-foreground transition-colors hover:text-foreground";
 
 /**
  * The whole site, for now: the app at work, what it costs, and the questions people ask.
