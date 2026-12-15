@@ -7,7 +7,7 @@ import { REPO_URL } from "@/lib/site";
 
 const navLink = "rounded-md px-2.5 py-1.5 text-sm text-muted-foreground transition-colors hover:text-foreground";
 
-/** Over every page. Its links go to parts of the home page. */
+/** Over every page. Its links go to parts of the home page, and to the account. */
 export function SiteHeader() {
   return (
     <header className="mx-auto flex w-full max-w-[88rem] items-center gap-6 px-5 py-3.5 sm:px-7">
@@ -23,6 +23,10 @@ export function SiteHeader() {
         </Link>
         <Link href="/#faq" className={navLink}>
           FAQ
+        </Link>
+        {/* Signed out, it leads to signing in. */}
+        <Link href="/account" prefetch={false} className={navLink}>
+          Account
         </Link>
       </nav>
       <div className="ml-auto flex items-center gap-1.5">

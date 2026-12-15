@@ -55,7 +55,8 @@ export function PricingPlans() {
               ))}
             </ul>
             {CHECKOUT ? (
-              <a href={CHECKOUT[id]} className={`btn ${tag ? "btn-ink" : "btn-plain"} mt-8 w-full`}>
+              // Not a Link: it leads out of the site, to the checkout.
+              <a href={`/buy/${id}`} className={`btn ${tag ? "btn-ink" : "btn-plain"} mt-8 w-full`}>
                 Buy
               </a>
             ) : (

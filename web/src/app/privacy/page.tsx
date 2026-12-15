@@ -11,7 +11,7 @@ export default function PrivacyPage() {
   return (
     <TextPage title={COMPANY_PAGES.privacy.title} intro="The app sends us nothing. This website records visits." updated="December 15, 2026">
       <h2>The app</h2>
-      <p>opendive has no accounts and no server of its own. What you ask for, your screen and your voice never come to us.</p>
+      <p>The app has no accounts and no server of its own. What you ask for, your screen and your voice never come to us.</p>
       <p>They go to the model provider you chose, with your own key:</p>
       <ul>
         <li>
@@ -30,14 +30,18 @@ export default function PrivacyPage() {
         <li>a replay of the visit: what the page showed, and how you scrolled, moved and clicked;</li>
         <li>your browser, your device and your IP address.</li>
       </ul>
-      <p>Anything typed into a field is masked. We do not log clicks apart from the replay, and the site has no accounts, so we do not know who you are.</p>
-      <p>No cookie is set. PostHog keeps a random number in your browser&apos;s storage to tell one visitor from another, and the site keeps your choice of light or dark there. Clear the site&apos;s data in your browser to remove both.</p>
+      <p>Anything typed into a field is masked. We do not log clicks apart from the replay. Unless you make an account, we do not know who you are.</p>
+      <p>No cookie is set unless you sign in. PostHog keeps a random number in your browser&apos;s storage to tell one visitor from another, and the site keeps your choice of light or dark there. Clear the site&apos;s data in your browser to remove both.</p>
       <p>Turn on &quot;Do Not Track&quot; in your browser and PostHog records nothing.</p>
       <p>As with any website, the company that hosts this one also receives your IP address when you open a page.</p>
 
+      <h2>If you make an account</h2>
+      <p>You need one to buy the installer and to download it. We keep your email address, a scrambled form of your password that cannot be turned back into it, and what the account has paid for. They are kept on our own server.</p>
+      <p>Signing in sets one cookie, which keeps you signed in for 30 days or until you sign out. It is used for nothing else.</p>
+
       <h2>If you buy the installer</h2>
       <p>Payments are taken by Dodo Payments, not by us. It asks for your name, email address, billing address and payment details, and its own privacy policy covers them.</p>
-      <p>We are told your name, email address, country and what you bought, so we can help you and give money back. We never see your card number.</p>
+      <p>When you come back from paying, we ask it whether the payment was made, and are told your name, email address, country and what you bought, so your account gets its download and we can give money back. We never see your card number.</p>
 
       <h2>If you write to us</h2>
       <p>We keep your message and email address to answer you. We do not sell them, or anything else about you.</p>
