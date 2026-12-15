@@ -6,7 +6,7 @@ import { TextPage } from "@/components/text-page";
 import { currentUser } from "@/lib/auth";
 import { SYSTEMS, type System } from "@/lib/installers";
 import { installers, standing } from "@/lib/plan";
-import { CHECKOUT, INSTALLER_PRICE } from "@/lib/pricing";
+import { CHECKOUT, FREE_FOR_NOW, INSTALLER_PRICE } from "@/lib/pricing";
 
 export const metadata: Metadata = { title: "Account", robots: { index: false } };
 
@@ -40,13 +40,16 @@ export default async function AccountPage({ searchParams }: { searchParams: Prom
 
   return (
     <TextPage title="Account" intro={user.email}>
-      <h2>Plan</h2>
-      {paid ? (
+      {(paid || !FREE_FOR_NOW) && <h2>Plan</h2>}
+      {paid && (
+        <p>
+          <strong>{paid.plan === "lifetime" ? "Lifetime" : "Yearly"}.</strong> {paid.until ? `Every new version until ${day(paid.until)}.` : "Every new version, for good."}
+        </p>
+      )}
+      {paid || FREE_FOR_NOW ? (
         <>
-          <p>
-            <strong>{paid.plan === "lifetime" ? "Lifetime" : "Yearly"}.</strong> {paid.until ? `Every new version until ${day(paid.until)}.` : "Every new version, for good."}
-          </p>
           <h2>Download</h2>
+          {!paid && <p>Free for now.</p>}
           <div className="flex flex-wrap gap-2.5">
             {(Object.keys(SYSTEMS) as System[]).map((system) => {
               const installer = found[system];

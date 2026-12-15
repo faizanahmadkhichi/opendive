@@ -27,7 +27,8 @@ It has been run on Windows only. The macOS code compiles from the same source bu
 
 ## Install it
 
-The installer is sold on [opendive.chat](https://opendive.chat). Building opendive from source, as below, is free.
+The installer is free for now on [opendive.chat](https://opendive.chat): sign in and download it. Building
+opendive from source, as below, is always free.
 
 The installers are not signed yet, so your computer warns you before it opens one.
 
@@ -175,9 +176,9 @@ cargo run -p opendive-model --example hear -- speech.wav
 
 Set the new `version` in `Cargo.toml`, commit it, then push a tag of the same number, such as `v0.1.1`. GitHub
 builds an installer for Windows and one for macOS, not signed yet, and puts them in a private Cloudflare R2
-bucket. The website hands out the newest from there to accounts that have paid, within five minutes and with
-nothing to copy, so try a build of your own before you push the tag. The installers are sold: none is put in a
-GitHub release.
+bucket. The website hands out the newest from there to anyone signed in, within five minutes and with
+nothing to copy, so try a build of your own before you push the tag. None is put in a GitHub
+release, so they can be sold again: `FREE_FOR_NOW` in `web/src/lib/pricing.ts` says whether they are.
 
 This needs four repository secrets: `S3_ENDPOINT_URL`, `STORAGE_BUCKET`, and `S3_ACCESS_KEY_ID` with
 `S3_SECRET_ACCESS_KEY`, a key that may write to that bucket. The website has settings of the same names, with a

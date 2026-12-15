@@ -4,6 +4,7 @@ import { AccountLink } from "@/components/account-link";
 import { GithubMark } from "@/components/github-mark";
 import { Wordmark } from "@/components/logo";
 import { ThemeToggle } from "@/components/theme-toggle";
+import { FREE_FOR_NOW } from "@/lib/pricing";
 import { REPO_URL } from "@/lib/site";
 
 const navLink = "rounded-md px-2.5 py-1.5 text-sm text-muted-foreground transition-colors hover:text-foreground";
@@ -20,7 +21,7 @@ export function SiteHeader() {
           Demo
         </Link>
         <Link href="/#pricing" className={navLink}>
-          Pricing
+          {FREE_FOR_NOW ? "Download" : "Pricing"}
         </Link>
         <Link href="/#faq" className={navLink}>
           FAQ

@@ -3,7 +3,7 @@ import { notFound } from "next/navigation";
 import { CompanyDetails, TextPage } from "@/components/text-page";
 import { COMPANY } from "@/lib/company";
 import { COMPANY_PAGES, companyPageMetadata } from "@/lib/company-pages";
-import { INSTALLER_PRICE } from "@/lib/pricing";
+import { FREE_FOR_NOW, INSTALLER_PRICE } from "@/lib/pricing";
 import { REPO_URL } from "@/lib/site";
 
 export const metadata = companyPageMetadata(COMPANY_PAGES.terms);
@@ -12,7 +12,7 @@ export default function TermsPage() {
   if (!COMPANY) notFound();
   return (
     <TextPage title={COMPANY_PAGES.terms.title} intro="The agreement between you and us." updated="December 15, 2026">
-      <p>These terms are between you and {COMPANY.name}. They cover this website and the opendive installer we sell.</p>
+      <p>These terms are between you and {COMPANY.name}. They cover this website and the opendive installer{FREE_FOR_NOW ? "" : " we sell"}.</p>
 
       <h2>The source code</h2>
       <p>
@@ -24,7 +24,8 @@ export default function TermsPage() {
       </p>
 
       <h2>The installer</h2>
-      <p>You pay for the installer and for each new version of it. It is not signed yet, so Windows and macOS warn before they open it.</p>
+      {FREE_FOR_NOW && <p>The installer is free for now: sign in and download it from your account. We may charge for it again later. The plans below are for those who paid for one.</p>}
+      <p>{FREE_FOR_NOW ? "The installer" : "You pay for the installer and for each new version of it. It"} is not signed yet, so Windows and macOS warn before they open it.</p>
       <ul>
         <li>
           <strong>Yearly:</strong> ${INSTALLER_PRICE.yearly} a year. It renews each year until you cancel. After that you get no new versions, and the app you installed keeps working.

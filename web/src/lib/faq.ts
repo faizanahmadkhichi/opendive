@@ -1,4 +1,4 @@
-import { CHECKOUT, INSTALLER_PRICE } from "@/lib/pricing";
+import { CHECKOUT, FREE_FOR_NOW, INSTALLER_PRICE } from "@/lib/pricing";
 
 /** Questions on the homepage. Each answer describes what the app does today. */
 
@@ -34,12 +34,12 @@ export const HOME_QUESTIONS: Question[] = [
   },
   {
     q: "What does it cost?",
-    a: `The installer costs $${INSTALLER_PRICE.yearly} a year or $${INSTALLER_PRICE.lifetime} once. Building the app from the source is free. The model is not included: you pay your provider for what you use, at their price. The app shows what each goal cost: in dollars with OpenRouter, in tokens with OpenAI.`,
+    a: `${FREE_FOR_NOW ? "The installer is free for now." : `The installer costs $${INSTALLER_PRICE.yearly} a year or $${INSTALLER_PRICE.lifetime} once.`} Building the app from the source is free. The model is not included: you pay your provider for what you use, at their price. The app shows what each goal cost: in dollars with OpenRouter, in tokens with OpenAI.`,
   },
   {
     q: "Is there an installer?",
-    a: CHECKOUT
-      ? "Yes. Sign in, pay, and download it from your account. It is not signed yet, so Windows and macOS warn before they open it. You can also build the app from the source for free, which needs Rust, Node.js 22 and pnpm."
+    a: FREE_FOR_NOW || CHECKOUT
+      ? `Yes. Sign in${FREE_FOR_NOW ? "" : ", pay,"} and download it from your account. It is not signed yet, so Windows and macOS warn before they open it. You can also build the app from the source for free, which needs Rust, Node.js 22 and pnpm.`
       : "Not yet. It is on the way, as the paid way to get the app. Today you run it from the source, which needs Rust, Node.js 22 and pnpm.",
   },
 ];

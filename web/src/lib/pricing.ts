@@ -1,3 +1,9 @@
+/**
+ * While true, the installer is free: anyone signed in may download it, and the site shows no price and
+ * sells nothing. Set it to false to sell it again, with the prices and plans below.
+ */
+export const FREE_FOR_NOW: boolean = true;
+
 /** What the installer costs, in US dollars. Change the prices here. */
 export const INSTALLER_PRICE = { yearly: 19, lifetime: 49 };
 

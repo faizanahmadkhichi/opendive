@@ -4,11 +4,13 @@ import { Abilities } from "@/components/landing/abilities";
 import { Demo } from "@/components/landing/demo";
 import { Dive } from "@/components/landing/dive";
 import { Faq } from "@/components/landing/faq";
+import { FreeInstaller } from "@/components/landing/free-installer";
 import { PricingPlans } from "@/components/landing/pricing-plans";
 import { Sheet, Title } from "@/components/landing/sheet";
 import { Systems } from "@/components/landing/systems";
 import { SiteFooter } from "@/components/site-footer";
 import { SiteHeader } from "@/components/site-header";
+import { FREE_FOR_NOW } from "@/lib/pricing";
 import { REPO_URL } from "@/lib/site";
 
 /** The one address search engines should list this page under. */
@@ -75,10 +77,10 @@ export default function HomePage() {
 
         <Sheet id="pricing">
           <div className="text-center">
-            <Title first="Skip the build." second="Pay yearly, or once." />
+            <Title first="Skip the build." second={FREE_FOR_NOW ? "Free for now." : "Pay yearly, or once."} />
           </div>
           <div className="mt-10">
-            <PricingPlans />
+            {FREE_FOR_NOW ? <FreeInstaller /> : <PricingPlans />}
           </div>
         </Sheet>
 

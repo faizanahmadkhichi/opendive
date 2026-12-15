@@ -68,8 +68,17 @@ export function PricingPlans() {
         ))}
       </div>
 
+      <InstallerNotes />
+    </div>
+  );
+}
+
+/** What to know before getting the installer, paid for or not. */
+export function InstallerNotes() {
+  return (
+    <>
       <p className="mt-6 text-center text-[13px] text-muted-foreground">The model is not included. You pay your provider for what you use, at their price.</p>
       <p className="mt-1.5 text-center text-[13px] text-muted-foreground">The installer is not signed yet: Windows and macOS warn before they open it.</p>
-    </div>
+    </>
   );
 }

@@ -2,9 +2,11 @@ import { notFound, redirect } from "next/navigation";
 import { currentUser } from "@/lib/auth";
 import { isSystem } from "@/lib/installers";
 import { installers, openInstaller, standing } from "@/lib/plan";
+import { FREE_FOR_NOW } from "@/lib/pricing";
 
 /**
- * The newest installer for Windows or macOS, for an account that has paid. The file's name is never
+ * The newest installer for Windows or macOS, for an account that has paid, or any account
+ * while it is free. The file's name is never
  * taken from the address, so nothing else on the server can be asked for.
  */
 export async function GET(_: Request, { params }: { params: Promise<{ system: string }> }) {
@@ -13,7 +15,7 @@ export async function GET(_: Request, { params }: { params: Promise<{ system: st
 
   const user = await currentUser();
   if (!user) redirect("/sign-in");
-  if (!(await standing(user.id)).paid) redirect("/account");
+  if (!FREE_FOR_NOW && !(await standing(user.id)).paid) redirect("/account");
 
   const installer = (await installers())[system];
   if (!installer) notFound();

@@ -1,7 +1,7 @@
 import { redirect } from "next/navigation";
 import { currentUser } from "@/lib/auth";
 import { standing } from "@/lib/plan";
-import { CHECKOUT } from "@/lib/pricing";
+import { CHECKOUT, FREE_FOR_NOW } from "@/lib/pricing";
 import { SITE_URL } from "@/lib/site";
 
 /**
@@ -9,6 +9,9 @@ import { SITE_URL } from "@/lib/site";
  * buyer comes back (/paid), Dodo Payments tells us that name, and that is how the account gets its plan.
  */
 export async function GET(request: Request, { params }: { params: Promise<{ plan: string }> }) {
+  // Nothing is sold while it is free: the account page has the download.
+  if (FREE_FOR_NOW) redirect("/account");
+
   const { plan } = await params;
   if (!CHECKOUT || (plan !== "yearly" && plan !== "lifetime")) redirect("/#pricing");
 
