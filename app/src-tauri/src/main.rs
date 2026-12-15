@@ -16,8 +16,9 @@ use tauri::{Manager, WindowEvent};
 const PANEL: &str = "panel";
 
 fn main() {
-    // The keys of the model are kept in a `.env` file, here or in a folder above. None is fine:
-    // they may already be in the environment, and a goal says so when they are missing.
+    // With no setup saved in the app, the keys of the model come from a `.env` file, here or in
+    // a folder above. None is fine: they may already be in the environment, and a goal says so
+    // when they are missing.
     let _ = dotenvy::dotenv();
 
     tauri::Builder::default()
@@ -27,9 +28,14 @@ fn main() {
             commands::mode,
             commands::set_mode,
             commands::model,
+            commands::settings,
+            commands::save_settings,
+            commands::forget_settings,
             commands::look,
             commands::send,
-            commands::stop
+            commands::stop,
+            commands::listen,
+            commands::heard
         ])
         .setup(|app| {
             overlay::open(app.handle())?;

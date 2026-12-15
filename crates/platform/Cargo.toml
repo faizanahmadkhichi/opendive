@@ -1,6 +1,6 @@
 [package]
 name = "opendive-platform"
-description = "The real screen, mouse and keyboard of the computer opendive runs on."
+description = "The real screen, mouse, keyboard and microphone of the computer opendive runs on."
 version.workspace = true
 edition.workspace = true
 rust-version.workspace = true
@@ -8,6 +8,7 @@ license.workspace = true
 publish.workspace = true
 
 [dependencies]
+cpal = "0.18"
 enigo = "0.6"
 opendive-core.workspace = true
 xcap = "0.10"

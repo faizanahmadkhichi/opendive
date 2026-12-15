@@ -1,4 +1,4 @@
-import type { Command, Desktop, Ending, Mode, Progress, Shot, Step } from "@/lib/desktop";
+import type { Command, Desktop, Ending, Mode, Progress, ProviderName, Settings, Shot, Step } from "@/lib/desktop";
 
 /** A 1×1 picture, so tests never hold a real screenshot. */
 const PIXEL = "data:image/gif;base64,R0lGODlhAQABAAAAACH5BAEKAAEALAAAAAABAAEAAAICTAEAOw==";
@@ -17,7 +17,7 @@ export const SHOT: Shot = {
  * else it is sent is a goal, which stays open until the test ends it with `finish` or `fail`.
  */
 export class FakeDesktop implements Desktop {
-  /** Every request, in order: "look", "send click 1 2", "setMode drive", "stop", "close". */
+  /** Every request, in order: "look", "send click 1 2", "setMode drive", "stop", "listen", "heard", "close". */
   requests: string[] = [];
   current: Mode = "dry-run";
   shot: Shot = SHOT;
@@ -25,8 +25,16 @@ export class FakeDesktop implements Desktop {
   modelName = "test-model";
   /** When set, look and send are refused with this sentence. */
   refusal = "";
+  /** The setup saved in the app, and the key that goes with it. */
+  saved: Settings | null = null;
+  savedKey = "";
+  /** When set, settings cannot be saved or forgotten, with this sentence. */
+  noSaving = "";
+  /** When set, the microphone cannot be opened, with this sentence. */
+  noMicrophone = "";
   private handlers = new Set<(progress: Progress) => void>();
   private goal: { resolve: (ending: Ending) => void; reject: (reason: string) => void } | null = null;
+  private speech: { resolve: (words: string) => void; reject: (reason: string) => void } | null = null;
 
   sent(prefix: string): string[] {
     return this.requests.filter((request) => request.startsWith(prefix));
@@ -53,6 +61,32 @@ export class FakeDesktop implements Desktop {
     return this.modelName ? Promise.resolve(this.modelName) : Promise.reject("No model is set up. Add OPENROUTER_API_KEY or OPENAI_API_KEY to the .env file.");
   }
 
+  settings(): Promise<Settings | null> {
+    this.requests.push("settings");
+    return Promise.resolve(this.saved);
+  }
+
+  /** Saves as the real side does: an empty key keeps the one saved for that provider. The model in use becomes the one named, or the provider's usual one. */
+  saveSettings({ provider, key, model }: { provider: ProviderName; key: string; model: string }): Promise<void> {
+    this.requests.push(`saveSettings ${provider}`);
+    if (this.noSaving) return Promise.reject(this.noSaving);
+    const kept = this.saved?.provider === provider ? this.savedKey : "";
+    this.savedKey = key.trim() || kept;
+    if (!this.savedKey) return Promise.reject("Paste your key first.");
+    this.saved = { provider, model: model.trim(), keyEnd: this.savedKey.slice(-4) };
+    this.modelName = model.trim() || `usual-${provider}-model`;
+    return Promise.resolve();
+  }
+
+  forgetSettings(): Promise<void> {
+    this.requests.push("forgetSettings");
+    if (this.noSaving) return Promise.reject(this.noSaving);
+    this.saved = null;
+    this.savedKey = "";
+    this.modelName = "";
+    return Promise.resolve();
+  }
+
   send(line: string): Promise<Ending | null> {
     this.requests.push(`send ${line}`);
     if (this.refusal) return Promise.reject(this.refusal);
@@ -69,6 +103,31 @@ export class FakeDesktop implements Desktop {
     this.requests.push("stop");
     this.tell({ kind: "stopping" });
     return Promise.resolve();
+  }
+
+  listen(): Promise<void> {
+    this.requests.push("listen");
+    return this.noMicrophone ? Promise.reject(this.noMicrophone) : Promise.resolve();
+  }
+
+  /** Stays open, as while the words are written down, until the test ends it with `say` or `mishear`. */
+  heard(): Promise<string> {
+    this.requests.push("heard");
+    return new Promise((resolve, reject) => {
+      this.speech = { resolve, reject };
+    });
+  }
+
+  /** What was said into the microphone comes back as these words. Wrap it in `act`. */
+  say(words: string): void {
+    this.speech?.resolve(words);
+    this.speech = null;
+  }
+
+  /** What was said could not be written down, for this reason. */
+  mishear(reason: string): void {
+    this.speech?.reject(reason);
+    this.speech = null;
   }
 
   onProgress(handler: (progress: Progress) => void): () => void {

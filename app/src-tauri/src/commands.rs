@@ -1,14 +1,15 @@
 //! What the panel can ask for. Each command is a few lines around a [`Session`] or an [`Agent`]:
 //! the work, and its tests, are in `opendive-core`. `app/src/lib/tauri.ts` is the other end.
 
+use std::path::PathBuf;
 use std::sync::{Mutex, MutexGuard, PoisonError};
 use std::time::Instant;
 
 use base64::Engine;
 use base64::engine::general_purpose::STANDARD;
 use opendive_core::{Agent, Display, Ending, Event, Executor, FRAME_WIDTH, Mode, Session, Size, Step, Stop, Written};
-use opendive_model::{ChatModel, Config};
-use opendive_platform::{SystemInput, SystemScreen};
+use opendive_model::{ChatModel, Config, Provider, Settings, SpeechModel};
+use opendive_platform::{Listening, SystemInput, SystemScreen};
 use serde::Serialize;
 use tauri::{AppHandle, Emitter, Manager, State};
 
@@ -23,6 +24,9 @@ const STEP: &str = "step";
 /// The event the panel listens for: one [`Progress`].
 const PROGRESS: &str = "progress";
 
+/// The file the setup chosen in the app is kept in, in the app's own folder.
+const SETTINGS: &str = "settings.json";
+
 type Desktop = Session<SystemScreen, SystemInput>;
 
 /// The one session of the app: this computer's screen, mouse and keyboard.
@@ -30,6 +34,8 @@ pub struct Desk {
     session: Mutex<Desktop>,
     /// Stops the goal being worked on. It is apart from the session, which a run keeps locked.
     stop: Stop,
+    /// The open microphone, from `listen` until `heard`. The rest of the time there is none.
+    listening: Mutex<Option<Listening>>,
 }
 
 impl Default for Desk {
@@ -37,6 +43,7 @@ impl Default for Desk {
         Self {
             session: Mutex::new(Session::new(SystemScreen, Executor::new(SystemInput))),
             stop: Stop::default(),
+            listening: Mutex::default(),
         }
     }
 }
@@ -45,6 +52,10 @@ impl Desk {
     fn session(&self) -> MutexGuard<'_, Desktop> {
         // A command that panicked left nothing half-done in the session, so it is still good.
         self.session.lock().unwrap_or_else(PoisonError::into_inner)
+    }
+
+    fn listening(&self) -> MutexGuard<'_, Option<Listening>> {
+        self.listening.lock().unwrap_or_else(PoisonError::into_inner)
     }
 }
 
@@ -91,10 +102,66 @@ pub fn set_mode(desk: State<'_, Desk>, mode: Mode) {
     desk.session().set_mode(mode);
 }
 
+/// The setup chosen in the app, as the panel may see it: the key stays here, and only its end
+/// is shown.
+#[derive(Serialize)]
+#[serde(rename_all = "camelCase")]
+pub struct Saved {
+    provider: Provider,
+    /// Empty for the provider's usual model.
+    model: String,
+    key_end: String,
+}
+
 /// The model that goals are sent to, or why none is set up.
 #[tauri::command]
-pub fn model() -> Result<String, String> {
-    Config::from_process().map(|config| config.model).map_err(|error| error.to_string())
+pub fn model(app: AppHandle) -> Result<String, String> {
+    config(&app).map(|config| config.model)
+}
+
+/// The setup saved in the app, or nothing when none was.
+#[tauri::command]
+pub fn settings(app: AppHandle) -> Option<Saved> {
+    let settings = Settings::read(&settings_file(&app).ok()?)?;
+    Some(Saved {
+        provider: settings.provider,
+        model: settings.model.clone().unwrap_or_default(),
+        key_end: settings.key_end().to_owned(),
+    })
+}
+
+/// Saves the setup chosen in the app. An empty key keeps the one already saved.
+#[tauri::command]
+pub fn save_settings(app: AppHandle, provider: Provider, key: String, model: String) -> Result<(), String> {
+    let file = settings_file(&app)?;
+    Settings::changed(Settings::read(&file).as_ref(), provider, &key, &model)
+        .ok_or("Paste your key first.")?
+        .save(&file)
+        .map_err(|error| format!("The settings could not be saved: {error}"))
+}
+
+/// Deletes the setup saved in the app, key and all. The `.env` file is used again, if there is one.
+#[tauri::command]
+pub fn forget_settings(app: AppHandle) -> Result<(), String> {
+    Settings::forget(&settings_file(&app)?).map_err(|error| format!("The settings could not be deleted: {error}"))
+}
+
+fn settings_file(app: &AppHandle) -> Result<PathBuf, String> {
+    app.path()
+        .app_config_dir()
+        .map(|folder| folder.join(SETTINGS))
+        .map_err(|error| format!("The folder for settings was not found: {error}"))
+}
+
+/// The setup goals are sent with: what was saved in the app or, with nothing saved, the
+/// environment, which a `.env` file fills.
+fn config(app: &AppHandle) -> Result<Config, String> {
+    let saved = settings_file(app).ok().and_then(|file| Settings::read(&file));
+    match saved {
+        Some(settings) => Config::from_settings(&settings),
+        None => Config::from_process(),
+    }
+    .map_err(|error| error.to_string())
 }
 
 // `async` keeps capturing and encoding off the thread that draws the windows.
@@ -133,7 +200,7 @@ pub fn send(app: AppHandle, desk: State<'_, Desk>, line: String) -> Result<Optio
         Written::Goal => {}
     }
 
-    let config = Config::from_process().map_err(|error| error.to_string())?;
+    let config = config(&app)?;
     // Esc stops the run from anywhere, for as long as the run lasts.
     let stop_key = stop_key::Held::take(&app);
     let esc = stop_key.works();
@@ -147,6 +214,35 @@ pub fn send(app: AppHandle, desk: State<'_, Desk>, line: String) -> Result<Optio
         })
         .map(Some)
         .map_err(|error| error.to_string())
+}
+
+/// Opens the microphone, which stays open until `heard`. It is refused when what it hears
+/// could not be written down afterwards, so nobody speaks for nothing.
+#[tauri::command(async)]
+pub fn listen(app: AppHandle, desk: State<'_, Desk>) -> Result<(), String> {
+    speech_model(&app)?;
+    let listening = Listening::start().map_err(|error| error.to_string())?;
+    // One that was left open is closed by being replaced.
+    *desk.listening() = Some(listening);
+    Ok(())
+}
+
+/// Closes the microphone and has what it heard written down. The answer is the words, or
+/// nothing when none were said. The sound goes to the model's provider and is not kept.
+#[tauri::command(async)]
+pub fn heard(app: AppHandle, desk: State<'_, Desk>) -> Result<String, String> {
+    let Some(listening) = desk.listening().take() else {
+        return Ok(String::new());
+    };
+    let sound = listening.finish();
+    if sound.too_short() {
+        return Ok(String::new());
+    }
+    speech_model(&app)?.words(&sound).map_err(|error| error.to_string())
+}
+
+fn speech_model(app: &AppHandle) -> Result<SpeechModel, String> {
+    SpeechModel::over_http(config(app)?).map_err(|error| error.to_string())
 }
 
 /// Ends the goal being worked on, before its next command.

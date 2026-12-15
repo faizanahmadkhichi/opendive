@@ -1,19 +1,21 @@
-//! Tries the real screen and mouse by hand.
+//! Tries the real screen, mouse and microphone by hand.
 //!
 //! ```sh
 //! cargo run -p opendive-platform --example probe -- displays
 //! cargo run -p opendive-platform --example probe -- shot screen.png [max width]
 //! cargo run -p opendive-platform --example probe -- act "move 640 360"      # dry-run
 //! cargo run -p opendive-platform --example probe -- drive "click 640 360"   # really clicks
+//! cargo run -p opendive-platform --example probe -- hear speech.wav [seconds]
 //! ```
 //!
 //! `act` and `drive` point at places on a 1280-wide picture of the main display.
 
 use std::process::ExitCode;
-use std::time::Instant;
+use std::thread;
+use std::time::{Duration, Instant};
 
 use opendive_core::{Executor, Mode, Screen, Session};
-use opendive_platform::{SystemInput, SystemScreen};
+use opendive_platform::{Listening, SystemInput, SystemScreen};
 
 /// The width of the picture `act` and `drive` point at.
 const FRAME_WIDTH: u32 = 1280;
@@ -56,7 +58,24 @@ fn run(args: &[&str]) -> Result<(), String> {
             let step = session.act(line).map_err(|error| error.to_string())?;
             println!("{step:?}");
         }
-        _ => return Err("Use: probe displays | shot FILE [MAX WIDTH] | act \"COMMAND\" | drive \"COMMAND\"".into()),
+        ["hear", path, rest @ ..] => {
+            let seconds: u64 = rest
+                .first()
+                .map_or(Ok(3), |seconds| seconds.parse())
+                .map_err(|_| "The seconds must be a number.")?;
+            let listening = Listening::start().map_err(|error| error.to_string())?;
+            println!("Listening for {seconds} s. Say something.");
+            thread::sleep(Duration::from_secs(seconds));
+            let sound = listening.finish();
+            std::fs::write(path, sound.wav()).map_err(|error| error.to_string())?;
+            let loudest = sound.samples().iter().map(|sample| sample.unsigned_abs()).max().unwrap_or(0);
+            println!(
+                "{} ms at {} a second, loudest {loudest} of 32767, saved to {path}",
+                sound.duration().as_millis(),
+                sound.rate()
+            );
+        }
+        _ => return Err("Use: probe displays | shot FILE [MAX WIDTH] | act \"COMMAND\" | drive \"COMMAND\" | hear FILE [SECONDS]".into()),
     }
     Ok(())
 }

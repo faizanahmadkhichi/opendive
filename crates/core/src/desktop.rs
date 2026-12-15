@@ -16,6 +16,10 @@ pub enum DesktopError {
     Capture(String),
     #[error("The mouse or keyboard could not be used: {0}")]
     Input(String),
+    #[error("No microphone was found.")]
+    NoMicrophone,
+    #[error("The microphone could not be used: {0}")]
+    Microphone(String),
 }
 
 pub trait Screen {

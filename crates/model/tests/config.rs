@@ -122,6 +122,39 @@ fn another_server_needs_its_model_named() {
 }
 
 #[test]
+fn speech_goes_to_the_same_server_as_the_chat_request() {
+    let openai = setup(&[("OPENAI_API_KEY", "sk-test")]).unwrap();
+    let openrouter = setup(&[("OPENROUTER_API_KEY", "or-test")]).unwrap();
+
+    assert_eq!(openai.speech_url, "https://api.openai.com/v1/audio/transcriptions");
+    assert_eq!(openrouter.speech_url, "https://openrouter.ai/api/v1/audio/transcriptions");
+    assert!(openai.speech_model.is_some());
+    assert!(openrouter.speech_model.is_some());
+}
+
+#[test]
+fn a_named_speech_model_replaces_the_usual_one() {
+    let config = setup(&[("OPENAI_API_KEY", "sk-test"), ("OPENDIVE_SPEECH_MODEL", "some-speech-model")]).unwrap();
+
+    assert_eq!(config.speech_model.as_deref(), Some("some-speech-model"));
+}
+
+#[test]
+fn another_server_is_set_up_without_a_speech_model_and_takes_the_one_named() {
+    let local = [
+        ("OPENDIVE_BASE_URL", "http://localhost:8000/v1/"),
+        ("OPENDIVE_MODEL", "local-model"),
+    ];
+
+    let without = setup(&local).unwrap();
+    let with = setup(&[local[0], local[1], ("OPENDIVE_SPEECH_MODEL", "local-speech")]).unwrap();
+
+    assert_eq!(without.speech_model, None);
+    assert_eq!(without.speech_url, "http://localhost:8000/v1/audio/transcriptions");
+    assert_eq!(with.speech_model.as_deref(), Some("local-speech"));
+}
+
+#[test]
 fn the_key_is_never_printed() {
     let config = setup(&[("OPENAI_API_KEY", "sk-very-secret")]).unwrap();
 

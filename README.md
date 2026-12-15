@@ -3,9 +3,14 @@
 An open-source alternative to OpenAI's Skydive: tell your computer what to do and watch it happen.
 For Windows and macOS, with any provider and any model.
 
+![Asked to turn on Dark mode, opendive's pointer clicks Appearance, then the switch, and the screen goes dark](docs/goal.gif)
+
+<sub>The app's own window and pointer, over a made-up Settings window. A real model takes longer to answer.</sub>
+
 Currently supported:
 - ask for something in plain words: a model looks at your screen, carries out the next commands,
   looks again, and goes on until it says it is done,
+- say it instead of writing it: hold the microphone button and your words are written into the box,
 - take a picture of your screen,
 - carry out a command you write (`click 640 360`, `type "hello"`) with the real mouse and keyboard,
   or in dry-run only show where it would act,
@@ -27,18 +32,37 @@ Write what you want in the box, such as `turn on Dark mode`, and press Enter. Th
 where the first commands are only shown and nothing is clicked or typed. **Drive** uses your real mouse and
 keyboard, and the button that sends becomes **Stop** while it works.
 
+To say it instead, hold the microphone button, or Ctrl+Space while the window is in front, and let go when
+you are done. Your words are written into the box, after anything already there. Nothing is sent until you
+press Enter.
+
 You can also write a command yourself: click **Look at the screen**, click a place on the picture, and press
 Enter.
 
+<p>
+  <img src="docs/talk.gif" width="48%" alt="While the microphone button is held the window listens, then it writes “turn on Dark mode” into the box">
+  <img src="docs/aim.gif" width="48%" alt="A click on the picture of the screen writes a click command, and dry-run shows where it would act">
+</p>
+
 ## Give it a model
 
-Copy `.env.example` to `.env` and fill in one key: `OPENROUTER_API_KEY` or `OPENAI_API_KEY`. The model must
-be able to read a picture. `OPENDIVE_MODEL` names another one, and `OPENDIVE_BASE_URL` points at any other
-server that speaks the same chat API, such as a local one.
+Press **Add a model** in the window, choose OpenRouter or OpenAI, and paste your key. The model must be able
+to read a picture: leave it empty for the usual one, or name another. Press the model's name to change any of
+it. The key is saved in a file in the app's own folder on your computer and is not shown again. **Forget**
+deletes it.
+
+Or use a file: copy `.env.example` to `.env` and fill in one key, `OPENROUTER_API_KEY` or `OPENAI_API_KEY`.
+`OPENDIVE_MODEL` names another model, and `OPENDIVE_BASE_URL` points at any other server that speaks the same
+chat API, such as a local one, which the window cannot set up yet. The file is read only while nothing is
+saved in the window: a setup saved there is used alone.
 
 Each turn sends a picture of your main display to that provider. Nothing is sent until you ask for something
 in plain words. A command you write yourself is carried out on your computer and sent nowhere, and so is
 one with a part missing, such as `click 640`: it is answered with how to write it.
+
+The microphone is open only while you hold its button. What it heard goes to the same provider to be written
+down, and is not kept on your computer. In the `.env` file, `OPENDIVE_SPEECH_MODEL` names another model for
+that. A server of your own must offer `audio/transcriptions` beside its chat API, and needs that model named.
 
 A goal ends when the model answers `done`, after 25 turns, or when you stop it: press **Stop**, or press Esc,
 which works from any program while a goal is worked on.
@@ -65,32 +89,40 @@ There is no `key escape`: Esc is the key that stops a goal.
 | Folder | What is in it |
 | --- | --- |
 | `crates/core` | What a command does, and the loop that works on a goal. No operating system and no network. |
-| `crates/platform` | The real screen, mouse and keyboard. |
-| `crates/model` | The real model, asked over the network. |
+| `crates/platform` | The real screen, mouse, keyboard and microphone. |
+| `crates/model` | The real models, asked over the network: one works on a goal, one writes speech down. |
 | `app/src-tauri` | The windows, joined to the three crates. |
 | `app/src` | The interface. Its tests are in `app/tests`. |
 | `web` | The website. It is a project of its own: `pnpm --dir web install`, then `pnpm --dir web dev`. |
+| `docs` | The pictures in this file. |
 
 ## Tests
 
-No test captures your screen, moves your mouse or calls a model: they use stand-ins.
+No test captures your screen, moves your mouse, opens your microphone or calls a model: they use stand-ins.
 
 ```sh
 cargo test --workspace
 pnpm --dir app test
 ```
 
-To try the real screen and mouse by hand, without the app:
+To try the real screen, mouse and microphone by hand, without the app:
 
 ```sh
 cargo run -p opendive-platform --example probe -- shot screen.png
 cargo run -p opendive-platform --example probe -- act "click 640 360"
+cargo run -p opendive-platform --example probe -- hear speech.wav
 ```
 
 To ask the real model about a picture by hand (this costs a little each time):
 
 ```sh
 cargo run -p opendive-model --example ask -- picture.png "click the Save button"
+```
+
+And to have it write down a sound file that `probe hear` saved (this costs a little too):
+
+```sh
+cargo run -p opendive-model --example hear -- speech.wav
 ```
 
 ## License

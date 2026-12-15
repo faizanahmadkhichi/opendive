@@ -170,7 +170,7 @@ describe("Panel", () => {
     desktop.modelName = "";
     await start();
 
-    expect(drawn.box.querySelector("[data-model]")!.textContent).toBe("");
+    expect(drawn.box.querySelector("[data-model]")!.textContent).toBe("Add a model");
   });
 
   describe("with a goal in plain words", () => {
@@ -326,6 +326,349 @@ describe("Panel", () => {
 
       expect(desktop.sent("look")).toEqual([]);
       expect(steps()).toEqual(["Click15, 15Shown"]);
+    });
+  });
+
+  describe("with the microphone", () => {
+    const microphone = () => button("Hold to talk");
+    const pointer = (kind: string) => act(async () => void microphone().dispatchEvent(new MouseEvent(kind, { bubbles: true, cancelable: true, button: 0 })));
+    const key = (kind: string, init: KeyboardEventInit) => act(async () => void window.dispatchEvent(new KeyboardEvent(kind, { bubbles: true, cancelable: true, ...init })));
+    const say = (words: string) => act(async () => desktop.say(words));
+    const heard = () => desktop.requests.filter((request) => request === "listen" || request === "heard");
+
+    it("listens for as long as its button is held", async () => {
+      await start();
+
+      await pointer("pointerdown");
+
+      expect(heard()).toEqual(["listen"]);
+      expect(microphone().getAttribute("aria-pressed")).toBe("true");
+      expect(note().textContent).toBe("Listening. Let go when you are done.");
+    });
+
+    it("has what was said written down once the button is let go", async () => {
+      await start();
+      await pointer("pointerdown");
+
+      await pointer("pointerup");
+
+      expect(heard()).toEqual(["listen", "heard"]);
+      expect(microphone().getAttribute("aria-pressed")).toBe("false");
+      expect(microphone().disabled).toBe(true);
+      expect(note().textContent).toBe("Writing down what you said.");
+    });
+
+    it("puts the words in the box and sends nothing", async () => {
+      await start();
+      await pointer("pointerdown");
+      await pointer("pointerup");
+
+      await say("turn on dark mode");
+
+      expect(field().value).toBe("turn on dark mode");
+      expect(desktop.sent("send")).toEqual([]);
+      expect(microphone().disabled).toBe(false);
+      expect(note().textContent).toBe("Dry-run shows where it would act. Nothing is clicked or typed.");
+      expect(document.activeElement).toBe(field());
+    });
+
+    it("puts the words after what is already written", async () => {
+      await start();
+      await type(field(), "open the settings and ");
+      await pointer("pointerdown");
+      await pointer("pointerup");
+
+      await say("turn on dark mode");
+
+      expect(field().value).toBe("open the settings and turn on dark mode");
+    });
+
+    it("says so when nothing was heard, and keeps what was written", async () => {
+      await start();
+      await type(field(), "open the settings");
+      await pointer("pointerdown");
+      await pointer("pointerup");
+
+      await say("");
+
+      expect(note().textContent).toBe("Nothing was heard. Hold it down while you speak.");
+      expect(field().value).toBe("open the settings");
+    });
+
+    it("says at once why the microphone could not be opened", async () => {
+      desktop.noMicrophone = "No microphone was found.";
+      await start();
+
+      await pointer("pointerdown");
+
+      expect(note().textContent).toBe("No microphone was found.");
+      expect(note().getAttribute("role")).toBe("alert");
+      expect(microphone().getAttribute("aria-pressed")).toBe("false");
+
+      await pointer("pointerup");
+      expect(heard()).toEqual(["listen"]);
+    });
+
+    it("shows why the words could not be written down", async () => {
+      await start();
+      await pointer("pointerdown");
+      await pointer("pointerup");
+
+      await act(async () => desktop.mishear("The model could not be reached: timeout"));
+
+      expect(note().textContent).toBe("The model could not be reached: timeout");
+      expect(field().value).toBe("");
+      expect(microphone().disabled).toBe(false);
+    });
+
+    it("opens with one press and closes with the next, for a screen reader that cannot hold a button", async () => {
+      await start();
+
+      await click(microphone());
+      expect(heard()).toEqual(["listen"]);
+      expect(microphone().getAttribute("aria-pressed")).toBe("true");
+
+      await click(microphone());
+      await say("look again");
+
+      expect(heard()).toEqual(["listen", "heard"]);
+      expect(field().value).toBe("look again");
+    });
+
+    it("does not take the click that ends a hold with the mouse for a press", async () => {
+      await start();
+      await pointer("pointerdown");
+      await pointer("pointerup");
+
+      await act(async () => void microphone().dispatchEvent(new MouseEvent("click", { bubbles: true, cancelable: true, detail: 1 })));
+
+      expect(heard()).toEqual(["listen", "heard"]);
+    });
+
+    it("listens while Ctrl+Space is held, anywhere in the window", async () => {
+      await start();
+
+      await key("keydown", { code: "Space", key: " ", ctrlKey: true });
+      // A key that is held says so again and again.
+      await key("keydown", { code: "Space", key: " ", ctrlKey: true, repeat: true });
+      expect(heard()).toEqual(["listen"]);
+      expect(note().textContent).toBe("Listening. Let go when you are done.");
+
+      await key("keyup", { code: "Space", key: " ", ctrlKey: true });
+      await say("look again");
+
+      expect(heard()).toEqual(["listen", "heard"]);
+      expect(field().value).toBe("look again");
+    });
+
+    it("stops listening when Ctrl is let go first", async () => {
+      await start();
+      await key("keydown", { code: "Space", key: " ", ctrlKey: true });
+
+      await key("keyup", { code: "ControlLeft", key: "Control" });
+
+      expect(heard()).toEqual(["listen", "heard"]);
+    });
+
+    it("stops listening when another window comes in front", async () => {
+      await start();
+      await key("keydown", { code: "Space", key: " ", ctrlKey: true });
+
+      await act(async () => void window.dispatchEvent(new Event("blur")));
+
+      expect(heard()).toEqual(["listen", "heard"]);
+    });
+
+    it("leaves Space alone when Ctrl is not held", async () => {
+      await start();
+
+      await key("keydown", { code: "Space", key: " " });
+
+      expect(heard()).toEqual([]);
+    });
+
+    it("does not listen while a goal is worked on", async () => {
+      await start();
+      await run("open the settings");
+
+      expect(microphone().disabled).toBe(true);
+      await key("keydown", { code: "Space", key: " ", ctrlKey: true });
+
+      expect(heard()).toEqual([]);
+    });
+  });
+
+  describe("with the settings of the model", () => {
+    const open = () => click(drawn.box.querySelector("[data-model]")!);
+    const settings = () => drawn.box.querySelector('section[aria-label="Model settings"]');
+    const labelled = (name: string) => {
+      const label = [...drawn.box.querySelectorAll("label")].find((each) => each.textContent?.trim() === name)!;
+      return drawn.box.querySelector<HTMLInputElement>(`[id="${label.htmlFor}"]`)!;
+    };
+    const provider = (name: string) => [...drawn.box.querySelectorAll('[aria-label="Provider"] [role="radio"]')].find((each) => each.textContent === name) as HTMLButtonElement;
+    const save = () => submit(settings()!.querySelector("form")!);
+    const settingsNote = () => drawn.box.querySelector("#settings-note")!;
+
+    it("opens from the model's name, in place of the rest of the window", async () => {
+      await start();
+
+      await open();
+
+      expect(settings()).not.toBeNull();
+      expect(field().closest(".hidden")).not.toBeNull();
+      expect(settingsNote().textContent).toBe("The key is kept on this computer and sent only to the provider.");
+    });
+
+    it("starts empty when nothing is saved, and cannot be saved without a key", async () => {
+      desktop.modelName = "";
+      await start();
+
+      await open();
+
+      expect(provider("OpenRouter").getAttribute("aria-checked")).toBe("true");
+      expect(labelled("Key").value).toBe("");
+      expect(labelled("Key").placeholder).toBe("Paste your key");
+      expect(labelled("Model").value).toBe("");
+      expect(button("Save").disabled).toBe(true);
+      expect(button("Forget")).toBeUndefined();
+    });
+
+    it("shows what is saved, and of the key only how it ends", async () => {
+      desktop.saved = { provider: "openai", model: "some-model", keyEnd: "6789" };
+      await start();
+
+      await open();
+
+      expect(provider("OpenAI").getAttribute("aria-checked")).toBe("true");
+      expect(labelled("Model").value).toBe("some-model");
+      expect(labelled("Key").type).toBe("password");
+      expect(labelled("Key").value).toBe("");
+      expect(labelled("Key").placeholder).toBe("Saved, ends in 6789");
+      expect(drawn.box.textContent).toContain("From platform.openai.com/api-keys");
+    });
+
+    it("saves the provider, the key and the model, and goes back to show the model in use", async () => {
+      desktop.modelName = "";
+      await start();
+      await open();
+
+      await click(provider("OpenAI"));
+      await type(labelled("Key"), "sk-test-0123456789");
+      await type(labelled("Model"), "some-model");
+      await save();
+
+      expect(desktop.sent("saveSettings")).toEqual(["saveSettings openai"]);
+      expect(desktop.savedKey).toBe("sk-test-0123456789");
+      expect(desktop.saved).toEqual({ provider: "openai", model: "some-model", keyEnd: "6789" });
+      expect(settings()).toBeNull();
+      expect(drawn.box.querySelector("[data-model]")!.textContent).toBe("some-model");
+    });
+
+    it("shows the provider's usual model when none is named", async () => {
+      desktop.modelName = "";
+      await start();
+      await open();
+
+      await type(labelled("Key"), "or-test-0123456789");
+      await save();
+
+      expect(drawn.box.querySelector("[data-model]")!.textContent).toBe("usual-openrouter-model");
+    });
+
+    it("changes the model alone, keeping the key that is saved", async () => {
+      desktop.saved = { provider: "openai", model: "", keyEnd: "6789" };
+      desktop.savedKey = "sk-test-0123456789";
+      await start();
+      await open();
+
+      await type(labelled("Model"), "another-model");
+      await save();
+
+      expect(desktop.savedKey).toBe("sk-test-0123456789");
+      expect(desktop.saved!.model).toBe("another-model");
+    });
+
+    it("asks for a key again when the provider is changed", async () => {
+      desktop.saved = { provider: "openai", model: "", keyEnd: "6789" };
+      desktop.savedKey = "sk-test-0123456789";
+      await start();
+      await open();
+
+      await click(provider("OpenRouter"));
+
+      expect(labelled("Key").placeholder).toBe("Paste your key");
+      expect(button("Save").disabled).toBe(true);
+      await save();
+      expect(desktop.sent("saveSettings")).toEqual([]);
+    });
+
+    it("forgets what is saved, and says a model is to be added", async () => {
+      desktop.saved = { provider: "openai", model: "", keyEnd: "6789" };
+      desktop.savedKey = "sk-test-0123456789";
+      await start();
+      await open();
+
+      await click(button("Forget"));
+
+      expect(desktop.sent("forgetSettings")).toEqual(["forgetSettings"]);
+      expect(settings()).toBeNull();
+      expect(drawn.box.querySelector("[data-model]")!.textContent).toBe("Add a model");
+    });
+
+    it("shows why it could not be saved, and stays open with what was written", async () => {
+      desktop.noSaving = "The settings could not be saved: the disk is full";
+      await start();
+      await open();
+      await type(labelled("Key"), "sk-test-0123456789");
+
+      await save();
+
+      expect(settingsNote().textContent).toBe("The settings could not be saved: the disk is full");
+      expect(settingsNote().getAttribute("role")).toBe("alert");
+      expect(labelled("Key").value).toBe("sk-test-0123456789");
+      expect(button("Save").disabled).toBe(false);
+    });
+
+    it("goes back without saving anything", async () => {
+      await start();
+      await open();
+      await type(labelled("Key"), "sk-test-0123456789");
+
+      await click(button("Back"));
+
+      expect(settings()).toBeNull();
+      expect(desktop.sent("saveSettings")).toEqual([]);
+      expect(drawn.box.querySelector("[data-model]")!.textContent).toBe("test-model");
+      expect(field().closest(".hidden")).toBeNull();
+    });
+
+    it("clears what was said about the old setup once a new one is saved", async () => {
+      await start();
+      desktop.refusal = "The model turned the request down (401): Incorrect API key provided.";
+      await run("click 1 1");
+      await open();
+
+      await type(labelled("Key"), "sk-test-0123456789");
+      await save();
+
+      expect(note().getAttribute("role")).toBeNull();
+    });
+
+    it("cannot be opened while a goal is worked on", async () => {
+      await start();
+
+      await run("open the settings");
+
+      expect((drawn.box.querySelector("[data-model]") as HTMLButtonElement).disabled).toBe(true);
+    });
+
+    it("does not listen to the microphone key while it is open", async () => {
+      await start();
+      await open();
+
+      await act(async () => void window.dispatchEvent(new KeyboardEvent("keydown", { bubbles: true, cancelable: true, code: "Space", key: " ", ctrlKey: true })));
+
+      expect(desktop.sent("listen")).toEqual([]);
     });
   });
 
