@@ -88,8 +88,9 @@ jobs:
       - run: pnpm install --frozen-lockfile
       - name: Lint
         run: pnpm lint
+      # Next.js writes the types of pictures and routes itself, into files that are not in the repository.
       - name: Types
-        run: pnpm typecheck
+        run: pnpm next typegen && pnpm typecheck
       - name: Tests
         run: pnpm test
       - name: Build
