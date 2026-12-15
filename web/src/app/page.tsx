@@ -6,6 +6,7 @@ import { Dive } from "@/components/landing/dive";
 import { Faq } from "@/components/landing/faq";
 import { PricingPlans } from "@/components/landing/pricing-plans";
 import { Sheet, Title } from "@/components/landing/sheet";
+import { Systems } from "@/components/landing/systems";
 import { SiteFooter } from "@/components/site-footer";
 import { SiteHeader } from "@/components/site-header";
 import { REPO_URL } from "@/lib/site";
@@ -54,6 +55,7 @@ export default function HomePage() {
                 Try it here <ArrowDown size={14} />
               </a>
             </div>
+            <Systems />
             <p className="mt-4 text-[13px] text-muted-foreground">
               <span className="aurora">Any model</span>. <span className="aurora [animation-delay:-3s]">Dry-run first</span>. <span className="aurora [animation-delay:-6s]">Open source</span>.
             </p>
