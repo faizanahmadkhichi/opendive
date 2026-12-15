@@ -90,9 +90,9 @@ export default function SkydiveAlternativePage() {
         <Sheet>
           <Title first="Your model." second="Your bill, in view." />
           <div className="mx-auto mt-10 grid max-w-4xl items-center gap-8 md:grid-cols-2 md:gap-12">
-            <Shot src={modelPicture} alt="The Model page of the app: OpenRouter or OpenAI, a box for the key, a box for the model, and what was spent so far." />
+            <Shot src={modelPicture} alt="The Model page of the app: OpenRouter or OpenAI, a box for the key, a list of models, and what was spent so far." />
             <dl className="space-y-7">
-              <Point name="Swap the model">Pick OpenRouter or OpenAI, paste a key, name any model that can read a picture.</Point>
+              <Point name="Swap the model">Pick OpenRouter or OpenAI, paste a key, and pick a model from the list or name any other that can read a picture.</Point>
               <Point name="Or run your own">A settings file points it at any server that speaks the same chat API, such as one on your machine.</Point>
               <Point name="See what it costs">Each goal shows its cost: dollars with OpenRouter, tokens with OpenAI.</Point>
               <Point name="Read the code">What it sends, and where, is there to check.</Point>
