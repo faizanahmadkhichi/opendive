@@ -5,10 +5,12 @@ node_modules/
 /app/src-tauri/gen/
 /web/.next/
 /web/next-env.d.ts
+/web/data/
 *.tsbuildinfo
 
 # Local files
 .env
+.env.*.local
 /web/data/
 *.log
 .DS_Store

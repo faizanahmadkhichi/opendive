@@ -2,7 +2,7 @@ import "server-only";
 import { after } from "next/server";
 
 /**
- * Tells the people who run the site, in Slack, that something happened: a new account, and later a
+ * Tells the people who run the site, in Slack, that something happened: a new account or a
  * payment. Without the setting (SLACK_WEBHOOK_URL in web/.env.example) it does nothing. It is sent
  * after the visitor has their answer, so they never wait for Slack, and never see it fail.
  */

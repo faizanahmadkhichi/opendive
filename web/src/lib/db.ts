@@ -2,9 +2,10 @@ import "server-only";
 import { mkdirSync } from "node:fs";
 import { dirname, resolve } from "node:path";
 import { DatabaseSync } from "node:sqlite";
+import { PURCHASES_SCHEMA } from "@/lib/purchases";
 
 /**
- * Accounts are kept in one SQLite file on the server (DATABASE_PATH in web/.env.example).
+ * Accounts, and what each has paid for (src/lib/purchases.ts), are kept in one SQLite file on the server (DATABASE_PATH in web/.env.example).
  * Every time is in milliseconds. A code and a session are stored as a hash, never as themselves.
  */
 const SCHEMA = `
@@ -47,6 +48,7 @@ export function db(): DatabaseSync {
     mkdirSync(dirname(path), { recursive: true });
     const opened = new DatabaseSync(path);
     opened.exec(SCHEMA);
+    opened.exec(PURCHASES_SCHEMA);
     held.opendiveDb = opened;
   }
   return held.opendiveDb;
