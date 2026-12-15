@@ -1,0 +1,61 @@
+name: Release
+
+# Pushing a version tag, such as v0.1.0, builds the installers and puts them in a draft release.
+# Do not publish the draft: the installers are sold, and publishing makes them a public download.
+on:
+  push:
+    tags: ["v*"]
+
+permissions:
+  contents: read
+
+jobs:
+  draft:
+    runs-on: ubuntu-latest
+    permissions:
+      contents: write
+    steps:
+      - uses: actions/checkout@v4
+      # The installers take their version from Cargo.toml, so a tag that says another one stops here.
+      - run: grep -Fxq "version = \"${GITHUB_REF_NAME#v}\"" Cargo.toml || { echo "::error::$GITHUB_REF_NAME is not the version in Cargo.toml"; exit 1; }
+      - run: gh release create "$GITHUB_REF_NAME" --draft --verify-tag --title "opendive $GITHUB_REF_NAME"
+        env:
+          GH_TOKEN: ${{ github.token }}
+
+  build:
+    needs: draft
+    permissions:
+      contents: write
+    strategy:
+      fail-fast: false
+      matrix:
+        include:
+          - os: windows-latest
+            installer: target/release/bundle/msi/*.msi
+          # One disk image that runs on both Apple and Intel chips.
+          - os: macos-latest
+            rust-targets: aarch64-apple-darwin,x86_64-apple-darwin
+            args: --target universal-apple-darwin
+            installer: target/universal-apple-darwin/release/bundle/dmg/*.dmg
+    runs-on: ${{ matrix.os }}
+    steps:
+      - uses: actions/checkout@v4
+        with:
+          persist-credentials: false
+      - uses: dtolnay/rust-toolchain@stable
+        with:
+          targets: ${{ matrix.rust-targets }}
+      - uses: pnpm/action-setup@v4
+        with:
+          package_json_file: app/package.json
+      - uses: actions/setup-node@v4
+        with:
+          node-version: 22
+      - run: pnpm --dir app install --frozen-lockfile
+      # This builds the frontend too.
+      - run: pnpm --dir app tauri build ${{ matrix.args }}
+      # Only to the draft. Any GitHub user could download a workflow artifact of a public repository.
+      - run: gh release upload "$GITHUB_REF_NAME" ${{ matrix.installer }}
+        shell: bash
+        env:
+          GH_TOKEN: ${{ github.token }}

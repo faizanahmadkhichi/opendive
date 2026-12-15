@@ -20,6 +20,17 @@ Currently supported:
 
 It has been run on Windows only. The macOS code compiles from the same source but has not been tried.
 
+## Install it
+
+The installer is sold on [opendive.chat](https://opendive.chat). Building opendive from source, as below, is free.
+
+The installers are not signed yet, so your computer warns you before it opens one.
+
+- **Windows**: run the `.msi`. If Windows says it protected your PC, click **More info**, then **Run anyway**.
+- **macOS, untested**: nobody has run opendive on a Mac yet. Open the `.dmg`, drag opendive to Applications and
+  try to open it. When macOS refuses, go to System Settings > Privacy & Security, scroll down and click
+  **Open Anyway**. The button is there for about an hour after you tried.
+
 ## Run it
 
 You need [Rust](https://rustup.rs), Node.js 22 and pnpm. On Windows you also need the Visual Studio C++
@@ -134,6 +145,15 @@ And to have it write down a sound file that `probe hear` saved (this costs a lit
 ```sh
 cargo run -p opendive-model --example hear -- speech.wav
 ```
+
+## Make a release
+
+Set the new `version` in `Cargo.toml`, commit it, then push a tag of the same number, such as `v0.1.0`. GitHub
+builds an installer for Windows and one for macOS, not signed yet, and puts them in a draft release, which
+only people who can push to this repository see. Download them from there, and do not publish the draft: the
+installers are sold, and publishing would make them a public download.
+
+To build the one for your own system, run `pnpm --dir app tauri build`. It is put in `target/release/bundle`.
 
 ## License
 
