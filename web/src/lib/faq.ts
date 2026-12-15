@@ -1,4 +1,4 @@
-import { INSTALLER_PRICE } from "@/lib/pricing";
+import { CHECKOUT, INSTALLER_PRICE } from "@/lib/pricing";
 
 /** Questions on the homepage. Each answer describes what the app does today. */
 
@@ -26,10 +26,12 @@ export const HOME_QUESTIONS: Question[] = [
   },
   {
     q: "What does it cost?",
-    a: `The signed installer, which updates itself, will cost $${INSTALLER_PRICE.yearly} a year or $${INSTALLER_PRICE.lifetime} once. The model is not included: you pay your provider for what you use, at their price.`,
+    a: `The installer costs $${INSTALLER_PRICE.yearly} a year or $${INSTALLER_PRICE.lifetime} once. Building the app from the source is free. The model is not included: you pay your provider for what you use, at their price.`,
   },
   {
     q: "Is there an installer?",
-    a: "Not yet. It is on the way, as the paid way to get the app. Today you run it from the source, which needs Rust, Node.js 22 and pnpm.",
+    a: CHECKOUT
+      ? "Yes. Pay for it above and the download comes by email. It is not signed yet, so Windows and macOS warn before they open it. You can also build the app from the source for free, which needs Rust, Node.js 22 and pnpm."
+      : "Not yet. It is on the way, as the paid way to get the app. Today you run it from the source, which needs Rust, Node.js 22 and pnpm.",
   },
 ];

@@ -1,10 +1,10 @@
 import { Check, Infinity as Forever, RefreshCw } from "lucide-react";
-import { INSTALLER_PRICE } from "@/lib/pricing";
+import { CHECKOUT, INSTALLER_PRICE } from "@/lib/pricing";
 
-/** The two ways to pay for the installer. It is not on sale yet, and each card says so. */
+/** The two ways to pay for the installer. Without the payment links, each card says it is not on sale yet. */
 const PLANS = [
   {
-    id: "yearly",
+    id: "yearly" as const,
     name: "Yearly",
     about: "Pay by the year.",
     price: INSTALLER_PRICE.yearly,
@@ -12,18 +12,18 @@ const PLANS = [
     billed: "Billed once a year",
     Icon: RefreshCw,
     tag: null,
-    features: ["A signed installer: no build tools", "Updates itself", "Your own key, model and provider"],
+    features: ["The installer: no build tools", "Every new version, for a year", "Your own key, model and provider"],
   },
   {
-    id: "lifetime",
+    id: "lifetime" as const,
     name: "Lifetime",
     about: "Pay once, keep it.",
     price: INSTALLER_PRICE.lifetime,
     per: "once",
-    billed: "One payment, every update",
+    billed: "One payment, every new version",
     Icon: Forever,
     tag: "Pay once",
-    features: ["A signed installer: no build tools", "Updates itself, for good", "Your own key, model and provider"],
+    features: ["The installer: no build tools", "Every new version, for good", "Your own key, model and provider"],
   },
 ];
 
@@ -54,14 +54,21 @@ export function PricingPlans() {
                 </li>
               ))}
             </ul>
-            <button type="button" disabled className={`btn ${tag ? "btn-ink" : "btn-plain"} mt-8 w-full disabled:cursor-not-allowed disabled:opacity-50`}>
-              Not on sale yet
-            </button>
+            {CHECKOUT ? (
+              <a href={CHECKOUT[id]} className={`btn ${tag ? "btn-ink" : "btn-plain"} mt-8 w-full`}>
+                Buy
+              </a>
+            ) : (
+              <button type="button" disabled className={`btn ${tag ? "btn-ink" : "btn-plain"} mt-8 w-full disabled:cursor-not-allowed disabled:opacity-50`}>
+                Not on sale yet
+              </button>
+            )}
           </section>
         ))}
       </div>
 
       <p className="mt-6 text-center text-[13px] text-muted-foreground">The model is not included. You pay your provider for what you use, at their price.</p>
+      <p className="mt-1.5 text-center text-[13px] text-muted-foreground">The installer is not signed yet: Windows and macOS warn before they open it.</p>
     </div>
   );
 }

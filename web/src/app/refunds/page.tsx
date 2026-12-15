@@ -10,8 +10,6 @@ export default function RefundsPage() {
   if (!COMPANY) notFound();
   return (
     <TextPage title={COMPANY_PAGES.refunds.title} intro={`Your money back within ${REFUND_DAYS} days, for any reason.`} updated="December 15, 2026">
-      <p>The installer is not on sale yet. This is what will apply when it is.</p>
-
       <h2>Refunds</h2>
       <p>Ask within {REFUND_DAYS} days of paying and you get all of it back. You do not have to say why. This goes for the yearly plan, each time it renews, and for the lifetime plan.</p>
       <p>
@@ -21,7 +19,7 @@ export default function RefundsPage() {
 
       <h2>Cancelling the yearly plan</h2>
       <p>
-        You can cancel at any time: write to <Mail to={COMPANY} />. The plan does not renew, and updates go on until the end of the year you paid for. After that the app you installed keeps working, without updates.
+        You can cancel at any time: write to <Mail to={COMPANY} />. The plan does not renew, and new versions go on until the end of the year you paid for. After that the app you installed keeps working, without new versions.
       </p>
       <p>The lifetime plan is one payment, so there is nothing to cancel.</p>
 

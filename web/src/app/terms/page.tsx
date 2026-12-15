@@ -12,7 +12,7 @@ export default function TermsPage() {
   if (!COMPANY) notFound();
   return (
     <TextPage title={COMPANY_PAGES.terms.title} intro="The agreement between you and us." updated="December 15, 2026">
-      <p>These terms are between you and {COMPANY.name}. They cover this website and the opendive installer we plan to sell.</p>
+      <p>These terms are between you and {COMPANY.name}. They cover this website and the opendive installer we sell.</p>
 
       <h2>The source code</h2>
       <p>
@@ -24,17 +24,17 @@ export default function TermsPage() {
       </p>
 
       <h2>The installer</h2>
-      <p>It is not on sale yet. When it is, you pay for a signed installer that updates itself:</p>
+      <p>You pay for the installer and for each new version of it. It is not signed yet, so Windows and macOS warn before they open it.</p>
       <ul>
         <li>
-          <strong>Yearly:</strong> ${INSTALLER_PRICE.yearly} a year. It renews each year until you cancel. After that the updates stop, and the app you installed keeps working.
+          <strong>Yearly:</strong> ${INSTALLER_PRICE.yearly} a year. It renews each year until you cancel. After that you get no new versions, and the app you installed keeps working.
         </li>
         <li>
-          <strong>Lifetime:</strong> ${INSTALLER_PRICE.lifetime} once, with every update.
+          <strong>Lifetime:</strong> ${INSTALLER_PRICE.lifetime} once, with every new version.
         </li>
       </ul>
       <p>
-        We plan to take payments through Dodo Payments. A new price never applies to what you have already paid for. For money back and cancelling, see the <Link href={COMPANY_PAGES.refunds.path}>refund policy</Link>.
+        Payments are taken by Dodo Payments, which sells the installer to you on our behalf and sends you the download by email. A new price never applies to what you have already paid for. For money back and cancelling, see the <Link href={COMPANY_PAGES.refunds.path}>refund policy</Link>.
       </p>
 
       <h2>The model is not included</h2>
