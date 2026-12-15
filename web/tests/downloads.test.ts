@@ -28,7 +28,7 @@ test("downloads within ten minutes are one message, and the total keeps growing"
   await vi.advanceTimersByTimeAsync(GATHER_MS - 1);
   expect(tell).not.toHaveBeenCalled();
   await vi.advanceTimersByTimeAsync(1);
-  expect(tell.mock.calls).toEqual([["3 new downloads (2 Windows, 1 macOS). Total: 3"]]);
+  expect(tell.mock.calls).toEqual([["Total downloads: 3"]]);
 
   // Quiet until someone downloads again.
   await vi.advanceTimersByTimeAsync(GATHER_MS * 5);
@@ -37,7 +37,7 @@ test("downloads within ten minutes are one message, and the total keeps growing"
   download("macos");
   soon();
   await vi.advanceTimersByTimeAsync(GATHER_MS);
-  expect(tell).toHaveBeenLastCalledWith("1 new download (1 macOS). Total: 4");
+  expect(tell).toHaveBeenLastCalledWith("Total downloads: 4");
 });
 
 test("downloads Slack did not take go with the next message", async () => {
@@ -49,7 +49,7 @@ test("downloads Slack did not take go with the next message", async () => {
   download("windows");
   soon();
   await vi.advanceTimersByTimeAsync(GATHER_MS);
-  expect(tell).toHaveBeenLastCalledWith("2 new downloads (2 Windows). Total: 2");
+  expect(tell).toHaveBeenLastCalledWith("Total downloads: 2");
   expect(news(store)).toBeNull();
 });
 
@@ -64,5 +64,5 @@ test("a download during the sending is kept for the next message", async () => {
   download("windows");
   soon();
   await vi.advanceTimersByTimeAsync(GATHER_MS);
-  expect(news(store)?.text).toBe("1 new download (1 macOS). Total: 2");
+  expect(news(store)?.text).toBe("Total downloads: 2");
 });

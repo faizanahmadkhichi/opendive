@@ -1,5 +1,5 @@
 import type { DatabaseSync } from "node:sqlite";
-import { SYSTEMS, type System } from "./installers";
+import type { System } from "./installers";
 
 /**
  * How many times the installers were downloaded, in the same SQLite file as the accounts (src/lib/db.ts).
@@ -24,14 +24,10 @@ export function recordDownload(db: DatabaseSync, system: System, version: string
   db.prepare("INSERT INTO downloads (system, version, created_at) VALUES (?, ?, ?)").run(system, version, now);
 }
 
-/** What Slack has not been told yet, in words, and the last download it covers. Null when there is nothing new. */
+/** The total so far, in words, and the last download it covers. Null when Slack has been told of them all. */
 export function news(db: DatabaseSync): { text: string; last: number } | null {
-  const fresh = db.prepare("SELECT system, COUNT(*) AS count, MAX(id) AS last FROM downloads WHERE told = 0 GROUP BY system ORDER BY count DESC, system").all();
-  if (!fresh.length) return null;
-  const count = fresh.reduce((sum, row) => sum + Number(row.count), 0);
-  const each = fresh.map((row) => `${row.count} ${SYSTEMS[row.system as System].name}`).join(", ");
-  const total = Number(db.prepare("SELECT COUNT(*) AS count FROM downloads").get()!.count);
-  return { text: `${count} new ${count === 1 ? "download" : "downloads"} (${each}). Total: ${total}`, last: Math.max(...fresh.map((row) => Number(row.last))) };
+  const { total, fresh, last } = db.prepare("SELECT COUNT(*) AS total, SUM(told = 0) AS fresh, MAX(id) AS last FROM downloads").get()!;
+  return fresh ? { text: `Total downloads: ${total}`, last: Number(last) } : null;
 }
 
 /**
