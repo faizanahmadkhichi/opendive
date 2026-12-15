@@ -4,6 +4,9 @@
 //! beside it, the shape OpenAI and OpenRouter share and most local servers copy. Which server,
 //! which models and which key come from [`Config`]. The network is the [`Transport`] trait, so
 //! tests never use it.
+//!
+//! The one other thing asked over the network is whether a newer version of the app is out:
+//! [`update`].
 
 mod chat;
 mod config;
@@ -12,6 +15,7 @@ mod settings;
 mod speech;
 mod spent;
 mod transport;
+pub mod update;
 
 pub use chat::ChatModel;
 pub use config::{Config, Provider};

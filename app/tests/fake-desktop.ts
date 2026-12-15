@@ -28,6 +28,8 @@ export class FakeDesktop implements Desktop {
   /** The setup saved in the app, and the key that goes with it. */
   saved: Settings | null = null;
   savedKey = "";
+  /** The version that came after this one. Empty when this is the newest. */
+  newer = "";
   /** Everything spent so far. */
   total: Spent = { dollars: 0, tokens: 0 };
   /** When set, settings cannot be saved or forgotten, with this sentence. */
@@ -86,6 +88,16 @@ export class FakeDesktop implements Desktop {
     this.savedKey = "";
     this.modelName = "";
     return Promise.resolve();
+  }
+
+  update(): Promise<string | null> {
+    this.requests.push("update");
+    return Promise.resolve(this.newer || null);
+  }
+
+  getUpdate(): Promise<void> {
+    this.requests.push("getUpdate");
+    return this.refusal ? Promise.reject(this.refusal) : Promise.resolve();
   }
 
   spent(): Promise<Spent> {

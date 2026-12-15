@@ -82,9 +82,12 @@ Or use a file: copy `.env.example` to `.env` and fill in one key, `OPENROUTER_AP
 chat API, such as a local one, which the window cannot set up yet. The file is read only while nothing is
 saved in the window: a setup saved there is used alone.
 
-Each turn sends a picture of your main display to that provider. Nothing is sent until you ask for something
-in plain words. A command you write yourself is carried out on your computer and sent nowhere, and so is
-one with a part missing, such as `click 640`: it is answered with how to write it.
+Each turn sends a picture of your main display to that provider. Nothing of yours is sent until you ask for
+something in plain words. A command you write yourself is carried out on your computer and sent nowhere, and
+so is one with a part missing, such as `click 640`: it is answered with how to write it.
+
+When it starts, opendive asks opendive.chat which version is the newest, and its title bar says so when a newer
+one is out. Pressing that opens your account, where the installer is. Nothing is downloaded by itself.
 
 Under the box is what the goal has cost so far, and once it ends the list has that and everything spent through
 opendive on this computer. Press the model's name to see the total at any time. OpenRouter says what it charged

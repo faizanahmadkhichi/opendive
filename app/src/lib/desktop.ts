@@ -85,6 +85,10 @@ export interface Desktop {
   forgetSettings(): Promise<void>;
   /** Everything spent through the app on this computer. */
   spent(): Promise<Spent>;
+  /** The version that came after this one, such as "0.2.0", or null when this is the newest or nobody could be asked. */
+  update(): Promise<string | null>;
+  /** Opens the account page in the browser, where the newest installer is. Rejects with why it could not. */
+  getUpdate(): Promise<void>;
   look(): Promise<Shot>;
   /**
    * Sends what was written: a command, or a goal in plain words for the model. Steps arrive through

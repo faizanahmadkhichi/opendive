@@ -892,6 +892,32 @@ describe("Panel", () => {
     });
   });
 
+  it("says nothing about versions when this is the newest", async () => {
+    await start();
+
+    expect(desktop.sent("update")).toEqual(["update"]);
+    expect(drawn.box.textContent).not.toContain("is out");
+  });
+
+  it("says when a newer version is out, and opens the account page for it", async () => {
+    desktop.newer = "0.2.0";
+    await start();
+
+    await click(button("Version 0.2.0 is out"));
+
+    expect(desktop.sent("getUpdate")).toEqual(["getUpdate"]);
+  });
+
+  it("says why the account page could not be opened", async () => {
+    desktop.newer = "0.2.0";
+    await start();
+    desktop.refusal = "The browser could not be opened: no browser";
+
+    await click(button("Version 0.2.0 is out"));
+
+    expect(note().textContent).toBe("The browser could not be opened: no browser");
+  });
+
   it("minimizes and closes its window", async () => {
     await start();
 
