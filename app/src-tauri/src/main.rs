@@ -23,6 +23,7 @@ fn main() {
 
     tauri::Builder::default()
         .plugin(stop_key::plugin())
+        .plugin(tauri_plugin_opener::init())
         .manage(commands::Desk::default())
         .invoke_handler(tauri::generate_handler![
             commands::mode,
@@ -32,6 +33,8 @@ fn main() {
             commands::save_settings,
             commands::forget_settings,
             commands::spent,
+            commands::update,
+            commands::get_update,
             commands::look,
             commands::send,
             commands::steer,

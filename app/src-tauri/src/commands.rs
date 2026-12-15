@@ -12,10 +12,11 @@ use base64::engine::general_purpose::STANDARD;
 use opendive_core::{
     Agent, Command, Display, Ending, Event, Executor, FRAME_WIDTH, Mode, Phrases, Said, Session, Size, Step, Stop, Written,
 };
-use opendive_model::{ChatModel, Config, Provider, Settings, SpeechModel, Spent};
+use opendive_model::{ChatModel, Config, Provider, Settings, SpeechModel, Spent, update};
 use opendive_platform::{Listening, SystemInput, SystemScreen};
 use serde::Serialize;
 use tauri::{AppHandle, Emitter, Manager, State, UserAttentionType};
+use tauri_plugin_opener::OpenerExt;
 
 use crate::{PANEL, overlay, stop_key};
 
@@ -185,6 +186,21 @@ pub fn forget_settings(app: AppHandle) -> Result<(), String> {
 #[tauri::command]
 pub fn spent(app: AppHandle) -> Result<Spent, String> {
     Ok(Spent::read(&file_named(&app, SPENT)?))
+}
+
+/// The version that came after this one, when the website says one did. It is only said: nothing
+/// is downloaded.
+#[tauri::command(async)]
+pub fn update() -> Option<String> {
+    update::newer_than(env!("CARGO_PKG_VERSION"))
+}
+
+/// Opens the account page in the browser: the newest installer is downloaded from there.
+#[tauri::command]
+pub fn get_update(app: AppHandle) -> Result<(), String> {
+    app.opener()
+        .open_url(update::ACCOUNT, None::<&str>)
+        .map_err(|error| format!("The browser could not be opened: {error}"))
 }
 
 /// Adds what an answer cost to the total, and tells the panel both.

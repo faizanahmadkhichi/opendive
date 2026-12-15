@@ -9,7 +9,7 @@ export const metadata = companyPageMetadata(COMPANY_PAGES.privacy);
 export default function PrivacyPage() {
   if (!COMPANY) notFound();
   return (
-    <TextPage title={COMPANY_PAGES.privacy.title} intro="The app sends us nothing. This website records visits, and keeps your email address if you make an account." updated="December 15, 2026">
+    <TextPage title={COMPANY_PAGES.privacy.title} intro="The app sends us nothing about you. This website records visits, and keeps your email address if you make an account." updated="December 15, 2026">
       <h2>The app</h2>
       <p>The app has no accounts and no server of its own. What you ask for, your screen and your voice never come to us.</p>
       <p>They go to the model provider you chose, with your own key:</p>
@@ -22,6 +22,7 @@ export default function PrivacyPage() {
         </li>
       </ul>
       <p>That provider&apos;s own terms and privacy policy say what it does with them. If you point the app at a model on your own computer, they go there instead.</p>
+      <p>When the app starts, it asks this website which version is the newest, to tell you when one is out. Nothing is sent with the question: not who you are, and not which version you have. As with any request, the company that hosts this website receives your IP address.</p>
 
       <h2>This website</h2>
       <p>We may record visits with PostHog, a service that stores them for us, to see which pages are read and what is confusing:</p>

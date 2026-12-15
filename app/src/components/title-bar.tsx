@@ -1,8 +1,11 @@
-import { Minus, X } from "lucide-react";
+import { ArrowUpRight, Minus, X } from "lucide-react";
 import { Logo } from "@/components/logo";
 
-/** The window's own top edge: it has no system title bar. Drag it to move the window. */
-export function TitleBar({ onMinimize, onClose }: { onMinimize: () => void; onClose: () => void }) {
+/**
+ * The window's own top edge: it has no system title bar. Drag it to move the window. When a newer
+ * version is out it says so: pressing that opens the account page, where the installer is.
+ */
+export function TitleBar({ newer, onUpdate, onMinimize, onClose }: { newer: string; onUpdate: () => void; onMinimize: () => void; onClose: () => void }) {
   return (
     <header data-tauri-drag-region className="flex h-12 shrink-0 items-center gap-2 pr-2 pl-4">
       <span className="pointer-events-none flex items-center gap-2">
@@ -10,6 +13,16 @@ export function TitleBar({ onMinimize, onClose }: { onMinimize: () => void; onCl
         <span className="text-[14px] font-semibold tracking-tight">opendive</span>
       </span>
       <span className="pointer-events-none flex-1" />
+      {newer && (
+        <button
+          type="button"
+          title="Opens your account, where the new installer is"
+          onClick={onUpdate}
+          className="mr-1 flex h-7 items-center gap-1 rounded-full bg-muted pr-2 pl-2.5 text-[12px] font-medium text-muted-foreground transition-colors hover:text-foreground"
+        >
+          Version {newer} is out <ArrowUpRight size={13} aria-hidden />
+        </button>
+      )}
       <WindowButton label="Minimize" onClick={onMinimize}>
         <Minus size={15} />
       </WindowButton>

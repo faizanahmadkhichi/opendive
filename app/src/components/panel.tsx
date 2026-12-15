@@ -47,6 +47,8 @@ export function Panel({ desktop }: { desktop: Desktop }) {
   const [voice, setVoice] = useState<Voice>("off");
   // The settings of the model are shown in place of everything under the title bar.
   const [settingsOpen, setSettingsOpen] = useState(false);
+  // The version that came after this one, when the website says one did.
+  const [newer, setNewer] = useState("");
   // The microphone being opened, so that it is not closed before it is open.
   const opening = useRef<Promise<void>>(Promise.resolve());
   // What to do with words the microphone heard, as things are now.
@@ -73,6 +75,11 @@ export function Panel({ desktop }: { desktop: Desktop }) {
     desktop.model().then(
       (model) => current && setModel(model),
       // With no model set up, a goal says why when it is sent.
+      () => {},
+    );
+    desktop.update().then(
+      (newer) => current && setNewer(newer ?? ""),
+      // Not knowing of a newer version is no trouble.
       () => {},
     );
     return () => {
@@ -288,7 +295,7 @@ export function Panel({ desktop }: { desktop: Desktop }) {
 
   return (
     <main className="flex h-full flex-col">
-      <TitleBar onMinimize={desktop.minimize} onClose={desktop.close} />
+      <TitleBar newer={newer} onUpdate={() => void desktop.getUpdate().catch((failure: unknown) => setError(messageOf(failure)))} onMinimize={desktop.minimize} onClose={desktop.close} />
       {settingsOpen && <SettingsView desktop={desktop} onDone={closeSettings} />}
       <div className={settingsOpen ? "hidden" : "flex min-h-0 flex-1 flex-col px-3 pb-3"}>
         <ScreenView shot={shot} looking={looking} aim={aim} onLook={look} onPick={pick} />
