@@ -1,7 +1,8 @@
-import { ArrowLeft } from "lucide-react";
+import { ArrowLeft, ChevronDown } from "lucide-react";
 import { useEffect, useId, useState } from "react";
 import { Button, Choice } from "@/components/ui";
 import { type Desktop, messageOf, type ProviderName, type Settings } from "@/lib/desktop";
+import { isListed, MODELS } from "@/lib/models";
 import { spentText } from "@/lib/spent";
 
 const PROVIDERS: { value: ProviderName; label: string }[] = [
@@ -15,6 +16,9 @@ const KEYS_FROM: Record<ProviderName, string> = {
   openai: "platform.openai.com/api-keys",
 };
 
+/** The choice in the list that lets a model be written by hand. No model has this name. */
+const CUSTOM = "custom";
+
 const field =
   "block h-9 w-full rounded-[9px] bg-muted px-3 text-[13px] outline-none select-text shadow-[inset_0_0_0_0.5px_var(--border)] transition-shadow placeholder:text-ink-quiet focus:shadow-[inset_0_0_0_0.5px_var(--border),0_0_0_3px_color-mix(in_oklch,var(--ring)_26%,transparent)]";
 
@@ -27,6 +31,7 @@ export function SettingsView({ desktop, onDone }: { desktop: Desktop; /** Back t
   const [provider, setProvider] = useState<ProviderName>("openrouter");
   const [key, setKey] = useState("");
   const [model, setModel] = useState("");
+  const [custom, setCustom] = useState(false);
   const [spent, setSpent] = useState("");
   const [busy, setBusy] = useState(false);
   const [error, setError] = useState("");
@@ -41,6 +46,7 @@ export function SettingsView({ desktop, onDone }: { desktop: Desktop; /** Back t
         setSaved(settings);
         setProvider(settings.provider);
         setModel(settings.model);
+        setCustom(!isListed(settings.provider, settings.model));
       },
       // With nothing to show, the form starts empty.
       () => {},
@@ -56,6 +62,21 @@ export function SettingsView({ desktop, onDone }: { desktop: Desktop; /** Back t
 
   // A key saved for this provider stays as it is unless another is written.
   const kept = saved?.provider === provider;
+  const ready = !busy && Boolean(key.trim() || kept) && (!custom || Boolean(model.trim()));
+
+  // Providers name their models differently, so a model chosen for one is not carried to the other.
+  function changeProvider(next: ProviderName) {
+    if (next === provider) return;
+    const named = saved?.provider === next ? saved.model : "";
+    setProvider(next);
+    setModel(named);
+    setCustom(!isListed(next, named));
+  }
+
+  function changeModel(next: string) {
+    setCustom(next === CUSTOM);
+    setModel(next === CUSTOM ? "" : next);
+  }
 
   async function finish(work: Promise<void>) {
     setBusy(true);
@@ -86,10 +107,10 @@ export function SettingsView({ desktop, onDone }: { desktop: Desktop; /** Back t
         className="space-y-4 rounded-2xl bg-surface p-4 shadow-float"
         onSubmit={(event) => {
           event.preventDefault();
-          if (!busy && (key.trim() || kept)) void finish(desktop.saveSettings({ provider, key, model }));
+          if (ready) void finish(desktop.saveSettings({ provider, key, model }));
         }}
       >
-        <Choice label="Provider" options={PROVIDERS} value={provider} disabled={busy} onChange={setProvider} />
+        <Choice label="Provider" options={PROVIDERS} value={provider} disabled={busy} onChange={changeProvider} />
         <div>
           <label htmlFor={keyId} className="mb-1.5 block px-0.5 text-[12px] font-medium">
             Key
@@ -110,19 +131,34 @@ export function SettingsView({ desktop, onDone }: { desktop: Desktop; /** Back t
           <label htmlFor={modelId} className="mb-1.5 block px-0.5 text-[12px] font-medium">
             Model
           </label>
-          <input
-            id={modelId}
-            value={model}
-            onChange={(event) => setModel(event.target.value)}
-            placeholder="The usual one"
-            autoComplete="off"
-            spellCheck={false}
-            className={`${field} font-mono text-[12px] placeholder:font-sans placeholder:text-[13px]`}
-          />
-          <p className="mt-1.5 px-0.5 text-[11.5px] text-muted-foreground">Any model that can read a picture.</p>
+          <div className="relative">
+            <select id={modelId} value={custom ? CUSTOM : model} disabled={busy} onChange={(event) => changeModel(event.target.value)} className={`${field} appearance-none pr-8`}>
+              <option value={CUSTOM}>Custom</option>
+              {MODELS[provider].map((each) => (
+                <option key={each.value} value={each.value}>
+                  {each.label}
+                </option>
+              ))}
+            </select>
+            <ChevronDown size={14} aria-hidden="true" className="pointer-events-none absolute top-1/2 right-2.5 -translate-y-1/2 text-muted-foreground" />
+          </div>
+          {custom && (
+            <>
+              <input
+                aria-label="Model name"
+                value={model}
+                onChange={(event) => setModel(event.target.value)}
+                placeholder={provider === "openrouter" ? "maker/model-name" : "model-name"}
+                autoComplete="off"
+                spellCheck={false}
+                className={`${field} mt-2 font-mono text-[12px]`}
+              />
+              <p className="mt-1.5 px-0.5 text-[11.5px] text-muted-foreground">Any model that can read a picture.</p>
+            </>
+          )}
         </div>
         <div className="flex items-center gap-2 pt-1">
-          <Button type="submit" variant="ink" disabled={busy || !(key.trim() || kept)}>
+          <Button type="submit" variant="ink" disabled={!ready}>
             Save
           </Button>
           {saved && (

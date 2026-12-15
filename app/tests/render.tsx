@@ -34,4 +34,11 @@ export async function type(field: HTMLInputElement, text: string) {
   });
 }
 
+/** Picks a choice of a list by its value. */
+export const pick = (list: HTMLSelectElement, value: string) =>
+  act(async () => {
+    list.value = value;
+    list.dispatchEvent(new Event("change", { bubbles: true }));
+  });
+
 export const submit = (form: HTMLFormElement) => act(async () => void form.dispatchEvent(new Event("submit", { bubbles: true, cancelable: true })));

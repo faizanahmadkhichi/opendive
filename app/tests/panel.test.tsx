@@ -3,7 +3,7 @@ import { afterEach, beforeEach, describe, expect, it } from "vitest";
 import { Panel } from "@/components/panel";
 import type { Ending, Progress } from "@/lib/desktop";
 import { FakeDesktop, step } from "./fake-desktop";
-import { click, draw, type Drawn, submit, type } from "./render";
+import { click, draw, type Drawn, pick, submit, type } from "./render";
 
 describe("Panel", () => {
   let desktop: FakeDesktop;
@@ -713,6 +713,8 @@ describe("Panel", () => {
       const label = [...drawn.box.querySelectorAll("label")].find((each) => each.textContent?.trim() === name)!;
       return drawn.box.querySelector<HTMLInputElement>(`[id="${label.htmlFor}"]`)!;
     };
+    const models = () => labelled("Model") as unknown as HTMLSelectElement;
+    const customModel = () => drawn.box.querySelector<HTMLInputElement>('[aria-label="Model name"]');
     const provider = (name: string) => [...drawn.box.querySelectorAll('[aria-label="Provider"] [role="radio"]')].find((each) => each.textContent === name) as HTMLButtonElement;
     const save = () => submit(settings()!.querySelector("form")!);
     const settingsNote = () => drawn.box.querySelector("#settings-note")!;
@@ -748,7 +750,9 @@ describe("Panel", () => {
       expect(provider("OpenRouter").getAttribute("aria-checked")).toBe("true");
       expect(labelled("Key").value).toBe("");
       expect(labelled("Key").placeholder).toBe("Paste your key");
-      expect(labelled("Model").value).toBe("");
+      expect(models().value).toBe("");
+      expect(models().options[0].textContent).toBe("Custom");
+      expect(customModel()).toBeNull();
       expect(button("Save").disabled).toBe(true);
       expect(button("Forget")).toBeUndefined();
     });
@@ -760,7 +764,8 @@ describe("Panel", () => {
       await open();
 
       expect(provider("OpenAI").getAttribute("aria-checked")).toBe("true");
-      expect(labelled("Model").value).toBe("some-model");
+      expect(models().value).toBe("custom");
+      expect(customModel()!.value).toBe("some-model");
       expect(labelled("Key").type).toBe("password");
       expect(labelled("Key").value).toBe("");
       expect(labelled("Key").placeholder).toBe("Saved, ends in 6789");
@@ -774,7 +779,8 @@ describe("Panel", () => {
 
       await click(provider("OpenAI"));
       await type(labelled("Key"), "sk-test-0123456789");
-      await type(labelled("Model"), "some-model");
+      await pick(models(), "custom");
+      await type(customModel()!, "some-model");
       await save();
 
       expect(desktop.sent("saveSettings")).toEqual(["saveSettings openai"]);
@@ -801,11 +807,45 @@ describe("Panel", () => {
       await start();
       await open();
 
-      await type(labelled("Model"), "another-model");
+      await pick(models(), "gpt-6.3-astra");
       await save();
 
       expect(desktop.savedKey).toBe("sk-test-0123456789");
-      expect(desktop.saved!.model).toBe("another-model");
+      expect(desktop.saved!.model).toBe("gpt-6.3-astra");
+    });
+
+    it("shows a saved model that is in the list as picked there", async () => {
+      desktop.saved = { provider: "openrouter", model: "anthropic/claude-opus-5.5", keyEnd: "6789" };
+      await start();
+
+      await open();
+
+      expect(models().value).toBe("anthropic/claude-opus-5.5");
+      expect(customModel()).toBeNull();
+    });
+
+    it("cannot be saved with a custom model that has no name", async () => {
+      desktop.saved = { provider: "openai", model: "", keyEnd: "6789" };
+      await start();
+      await open();
+
+      await pick(models(), "custom");
+
+      expect(button("Save").disabled).toBe(true);
+      await save();
+      expect(desktop.sent("saveSettings")).toEqual([]);
+    });
+
+    it("does not carry a model from one provider to the other", async () => {
+      desktop.saved = { provider: "openai", model: "gpt-6.3-astra", keyEnd: "6789" };
+      await start();
+      await open();
+
+      await click(provider("OpenRouter"));
+      expect(models().value).toBe("");
+
+      await click(provider("OpenAI"));
+      expect(models().value).toBe("gpt-6.3-astra");
     });
 
     it("asks for a key again when the provider is changed", async () => {
