@@ -1,19 +1,17 @@
 import type { Metadata } from "next";
 import { redirect } from "next/navigation";
-import { AccountForm } from "@/components/account/account-form";
-import { CardPage } from "@/components/account/card-page";
-import { currentAccount } from "@/server/session";
+import { TextPage } from "@/components/text-page";
+import { currentUser, signInAvailable } from "@/lib/auth";
+import { SignInForm } from "./sign-in-form";
 
-export const metadata: Metadata = { title: "Sign in", robots: { index: false } };
+export const metadata: Metadata = { title: "Sign in", alternates: { canonical: "/sign-in" } };
 
-export default async function Page({ searchParams }: { searchParams: Promise<{ then?: string }> }) {
-  const { then } = await searchParams;
-  const plan = then === "yearly" || then === "lifetime" ? then : "";
-  // Already signed in: on to the account, or to paying for the plan they chose.
-  if (await currentAccount()) redirect(plan ? `/buy/${plan}` : "/account");
+/** No password: a code by email. The first sign-in makes the account. */
+export default async function SignInPage() {
+  if (await currentUser()) redirect("/account");
   return (
-    <CardPage first="Welcome back." second="Sign in.">
-      <AccountForm mode="sign-in" then={plan} />
-    </CardPage>
+    <TextPage title="Sign in" intro="We email you a code. No password.">
+      {signInAvailable() ? <SignInForm /> : <p>Sign-in is not available right now.</p>}
+    </TextPage>
   );
 }

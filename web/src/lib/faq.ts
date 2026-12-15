@@ -31,7 +31,7 @@ export const HOME_QUESTIONS: Question[] = [
   {
     q: "Is there an installer?",
     a: CHECKOUT
-      ? "Yes. Make an account, pay, and download it from your account. It is not signed yet, so Windows and macOS warn before they open it. You can also build the app from the source for free, which needs Rust, Node.js 22 and pnpm."
+      ? "Yes. Pay for it above and the download comes by email. It is not signed yet, so Windows and macOS warn before they open it. You can also build the app from the source for free, which needs Rust, Node.js 22 and pnpm."
       : "Not yet. It is on the way, as the paid way to get the app. Today you run it from the source, which needs Rust, Node.js 22 and pnpm.",
   },
 ];

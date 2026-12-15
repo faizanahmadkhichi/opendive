@@ -8,12 +8,9 @@ const link = (value: string | undefined) => value?.trim() ?? "";
 
 const yearly = link(process.env.CHECKOUT_URL_YEARLY);
 const lifetime = link(process.env.CHECKOUT_URL_LIFETIME);
-// Without it Dodo could not be asked whether a payment was made, and someone would pay and get nothing.
-const key = link(process.env.DODO_API_KEY);
 
 /**
- * Where each plan is paid for, from the settings (web/.env.example), read while building and while
- * running. Null unless all three are there: then the installer is not on sale, and the site says so.
- * Only the server reads this. A buyer is sent there by /buy/<plan>, which names their account, and comes back through /paid.
+ * Where each plan is paid for, from the settings (web/.env.example), read while building. Null unless
+ * both are there: then the installer is not on sale, and the site says so.
  */
-export const CHECKOUT: { yearly: string; lifetime: string } | null = yearly && lifetime && key ? { yearly, lifetime } : null;
+export const CHECKOUT: { yearly: string; lifetime: string } | null = yearly && lifetime ? { yearly, lifetime } : null;
