@@ -1,0 +1,10 @@
+# Build output
+/target/
+node_modules/
+/app/dist/
+/app/src-tauri/gen/
+
+# Local files
+.env
+*.log
+.DS_Store

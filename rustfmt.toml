@@ -1,0 +1,2 @@
+# Wide enough that a command, its arguments and its error fit on one line.
+max_width = 140

@@ -1,0 +1,134 @@
+//! Stand-ins for the screen and the pointer. Tests use these: no test moves the real mouse or
+//! captures the real screen.
+//!
+//! Each one keeps what it was asked to do. A clone shares that record, so a test keeps one
+//! clone and gives the other away.
+
+use std::sync::atomic::{AtomicBool, AtomicUsize, Ordering};
+use std::sync::{Arc, Mutex};
+
+use crate::command::Button;
+use crate::desktop::{DesktopError, Input, Screen};
+use crate::frame::Frame;
+use crate::geometry::{Display, Point, Size};
+
+/// One thing a [`FakeInput`] was asked to do.
+#[derive(Debug, Clone, PartialEq, Eq)]
+pub enum Sent {
+    Move(Point),
+    Click(Button),
+    Scroll { dx: i32, dy: i32 },
+    Text(String),
+}
+
+/// A mouse and keyboard that only write down what they are asked.
+#[derive(Debug, Clone, Default)]
+pub struct FakeInput {
+    sent: Arc<Mutex<Vec<Sent>>>,
+    broken: Arc<AtomicBool>,
+}
+
+impl FakeInput {
+    pub fn new() -> Self {
+        Self::default()
+    }
+
+    /// Everything asked of it, in order.
+    pub fn sent(&self) -> Vec<Sent> {
+        self.sent.lock().expect("the record of input").clone()
+    }
+
+    /// From now on every request fails, as when the system refuses input.
+    pub fn break_it(&self) {
+        self.broken.store(true, Ordering::SeqCst);
+    }
+
+    fn record(&self, sent: Sent) -> Result<(), DesktopError> {
+        if self.broken.load(Ordering::SeqCst) {
+            return Err(DesktopError::Input("the fake is broken".into()));
+        }
+        self.sent.lock().expect("the record of input").push(sent);
+        Ok(())
+    }
+}
+
+impl Input for FakeInput {
+    fn move_to(&mut self, at: Point) -> Result<(), DesktopError> {
+        self.record(Sent::Move(at))
+    }
+
+    fn click(&mut self, button: Button) -> Result<(), DesktopError> {
+        self.record(Sent::Click(button))
+    }
+
+    fn scroll(&mut self, dx: i32, dy: i32) -> Result<(), DesktopError> {
+        self.record(Sent::Scroll { dx, dy })
+    }
+
+    fn type_text(&mut self, text: &str) -> Result<(), DesktopError> {
+        self.record(Sent::Text(text.to_owned()))
+    }
+}
+
+/// A screen with the displays it is given, each a flat grey picture.
+#[derive(Debug, Clone)]
+pub struct FakeScreen {
+    displays: Vec<Display>,
+    /// How many picture pixels one display unit is: 2 on a Retina-like display.
+    density: u32,
+    captures: Arc<AtomicUsize>,
+    broken: Arc<AtomicBool>,
+}
+
+impl FakeScreen {
+    /// One main display of this size at the desktop's corner.
+    pub fn new(size: Size) -> Self {
+        Self::with_displays(vec![Display {
+            id: 1,
+            origin: Point::new(0, 0),
+            size,
+            primary: true,
+        }])
+    }
+
+    pub fn with_displays(displays: Vec<Display>) -> Self {
+        Self {
+            displays,
+            density: 1,
+            captures: Arc::default(),
+            broken: Arc::default(),
+        }
+    }
+
+    /// Pictures come out `density` times larger than the display's own units.
+    pub fn dense(mut self, density: u32) -> Self {
+        self.density = density;
+        self
+    }
+
+    /// How many pictures were taken.
+    pub fn captures(&self) -> usize {
+        self.captures.load(Ordering::SeqCst)
+    }
+
+    /// From now on capturing fails, as when the system refuses it.
+    pub fn break_it(&self) {
+        self.broken.store(true, Ordering::SeqCst);
+    }
+}
+
+impl Screen for FakeScreen {
+    fn displays(&self) -> Result<Vec<Display>, DesktopError> {
+        Ok(self.displays.clone())
+    }
+
+    fn capture(&self, display: &Display) -> Result<Frame, DesktopError> {
+        if self.broken.load(Ordering::SeqCst) {
+            return Err(DesktopError::Capture("the fake is broken".into()));
+        }
+        self.captures.fetch_add(1, Ordering::SeqCst);
+        let size = Size::new(display.size.width * self.density, display.size.height * self.density);
+        let grey = vec![128; 4 * size.width as usize * size.height as usize];
+        Frame::new(*display, size, grey)
+    }
+}

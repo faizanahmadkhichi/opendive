@@ -1,0 +1,15 @@
+[package]
+name = "opendive-platform"
+description = "The real screen, mouse and keyboard of the computer opendive runs on."
+version.workspace = true
+edition.workspace = true
+rust-version.workspace = true
+publish.workspace = true
+
+[dependencies]
+enigo = "0.6"
+opendive-core.workspace = true
+xcap = "0.10"
+
+[lints]
+workspace = true

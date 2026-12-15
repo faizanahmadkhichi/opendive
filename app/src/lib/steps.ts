@@ -1,0 +1,37 @@
+import type { Command, Step } from "@/lib/desktop";
+
+/** The longest typed text shown whole. */
+const TEXT_SHOWN = 40;
+
+/** A command in a few plain words: "Double-click", "Scroll down 3". */
+export function stepTitle(command: Command): string {
+  switch (command.kind) {
+    case "move":
+      return "Move the pointer";
+    case "click": {
+      const name = ["Click", "Double-click", "Triple-click"][command.count - 1] ?? "Click";
+      return command.button === "left" ? name : `${command.button === "right" ? "Right" : "Middle"} ${name.toLowerCase()}`;
+    }
+    case "scroll": {
+      const parts = [turn(command.dy, "down", "up"), turn(command.dx, "right", "left")].filter(Boolean);
+      return parts.length ? `Scroll ${parts.join(" and ")}` : "Scroll";
+    }
+    case "type": {
+      const text = command.text.length > TEXT_SHOWN ? `${command.text.slice(0, TEXT_SHOWN)}…` : command.text;
+      return `Type “${text}”`;
+    }
+    case "wait":
+      return command.ms >= 1000 ? `Wait ${command.ms / 1000} s` : `Wait ${command.ms} ms`;
+    case "done":
+      return command.summary || "Done";
+  }
+}
+
+function turn(notches: number, forward: string, back: string): string {
+  return notches === 0 ? "" : `${notches > 0 ? forward : back} ${Math.abs(notches)}`;
+}
+
+/** Where a step acts on the screen, or nothing for a step with no place. */
+export function stepPlace(step: Step): string {
+  return step.at ? `${step.at.x}, ${step.at.y}` : "";
+}

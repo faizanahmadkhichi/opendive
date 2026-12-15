@@ -1,0 +1,62 @@
+//! One screen and one pointer, used together: look at the screen, then act on what was seen.
+
+use crate::command::Command;
+use crate::desktop::{DesktopError, Input, Screen};
+use crate::error::Error;
+use crate::executor::{Executor, Mode, Step};
+use crate::frame::Frame;
+use crate::geometry::FrameMap;
+
+pub struct Session<S, I> {
+    screen: S,
+    executor: Executor<I>,
+    /// The last frame looked at: the one a command's places are on.
+    map: Option<FrameMap>,
+}
+
+impl<S: Screen, I: Input> Session<S, I> {
+    pub fn new(screen: S, executor: Executor<I>) -> Self {
+        Self {
+            screen,
+            executor,
+            map: None,
+        }
+    }
+
+    pub fn mode(&self) -> Mode {
+        self.executor.mode()
+    }
+
+    pub fn set_mode(&mut self, mode: Mode) {
+        self.executor.set_mode(mode);
+    }
+
+    /// A picture of the main display, at most `max_width` wide. Commands that follow point at
+    /// places on this picture.
+    pub fn look(&mut self, max_width: u32) -> Result<Frame, Error> {
+        let displays = self.screen.displays()?;
+        let display = displays
+            .iter()
+            .find(|display| display.primary)
+            .or(displays.first())
+            .ok_or(DesktopError::NoDisplay)?;
+        let frame = self.screen.capture(display)?.fit_width(max_width);
+        self.map = Some(FrameMap {
+            frame: frame.size(),
+            display: frame.display(),
+        });
+        Ok(frame)
+    }
+
+    /// Where a command line would act, without acting.
+    pub fn plan(&self, line: &str) -> Result<Step, Error> {
+        let command: Command = line.parse()?;
+        self.executor.plan(&command, self.map.as_ref())
+    }
+
+    /// Carries a command line out, or in dry-run only says where it would act.
+    pub fn act(&mut self, line: &str) -> Result<Step, Error> {
+        let command: Command = line.parse()?;
+        self.executor.run(&command, self.map.as_ref())
+    }
+}

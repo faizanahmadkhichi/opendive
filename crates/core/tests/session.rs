@@ -1,0 +1,203 @@
+use opendive_core::fakes::{FakeInput, FakeScreen, Sent};
+use opendive_core::{Button, DesktopError, Display, Error, Executor, Mode, ParseError, Point, Session, Size};
+
+fn session(screen: &FakeScreen, input: &FakeInput) -> Session<FakeScreen, FakeInput> {
+    Session::new(screen.clone(), Executor::new(input.clone()))
+}
+
+fn full_hd() -> FakeScreen {
+    FakeScreen::new(Size::new(1920, 1080))
+}
+
+#[test]
+fn looking_takes_one_picture_no_wider_than_asked() {
+    let screen = full_hd();
+    let mut session = session(&screen, &FakeInput::new());
+
+    let frame = session.look(960).unwrap();
+
+    assert_eq!(frame.size(), Size::new(960, 540));
+    assert_eq!(frame.display().size, Size::new(1920, 1080));
+    assert_eq!(screen.captures(), 1);
+}
+
+#[test]
+fn a_command_points_at_the_frame_last_looked_at() {
+    let input = FakeInput::new();
+    let mut session = session(&full_hd(), &input);
+    session.set_mode(Mode::Drive);
+
+    session.look(960).unwrap();
+    session.act("click 480 270").unwrap();
+    session.look(1920).unwrap();
+    session.act("click 480 270").unwrap();
+
+    assert_eq!(
+        input.sent(),
+        [
+            Sent::Move(Point::new(961, 541)),
+            Sent::Click(Button::Left),
+            Sent::Move(Point::new(480, 270)),
+            Sent::Click(Button::Left),
+        ]
+    );
+}
+
+#[test]
+fn a_dense_display_is_clicked_in_its_own_units() {
+    // Pictured at 3840×2160, shown to the model at 1280×720, clicked in 1920×1080 units.
+    let input = FakeInput::new();
+    let mut session = session(&full_hd().dense(2), &input);
+    session.set_mode(Mode::Drive);
+
+    let frame = session.look(1280).unwrap();
+    session.act("move 1279 719").unwrap();
+
+    assert_eq!(frame.size(), Size::new(1280, 720));
+    assert_eq!(input.sent(), [Sent::Move(Point::new(1919, 1079))]);
+}
+
+#[test]
+fn it_looks_at_the_main_display() {
+    let side = Display {
+        id: 7,
+        origin: Point::new(-1280, 0),
+        size: Size::new(1280, 720),
+        primary: false,
+    };
+    let main = Display {
+        id: 8,
+        origin: Point::new(0, 0),
+        size: Size::new(1920, 1080),
+        primary: true,
+    };
+    let mut session = session(&FakeScreen::with_displays(vec![side, main]), &FakeInput::new());
+
+    assert_eq!(session.look(4000).unwrap().display(), main);
+}
+
+#[test]
+fn with_no_main_display_it_looks_at_the_first() {
+    let only = Display {
+        id: 7,
+        origin: Point::new(-1280, 0),
+        size: Size::new(1280, 720),
+        primary: false,
+    };
+    let input = FakeInput::new();
+    let mut session = session(&FakeScreen::with_displays(vec![only]), &input);
+    session.set_mode(Mode::Drive);
+
+    session.look(4000).unwrap();
+    session.act("move 0 0").unwrap();
+
+    assert_eq!(input.sent(), [Sent::Move(Point::new(-1280, 0))]);
+}
+
+#[test]
+fn a_computer_with_no_display_cannot_be_looked_at() {
+    let mut session = session(&FakeScreen::with_displays(vec![]), &FakeInput::new());
+
+    let error = session.look(960).unwrap_err();
+
+    assert_eq!(error, Error::Desktop(DesktopError::NoDisplay));
+    assert_eq!(error.to_string(), "No display was found.");
+}
+
+#[test]
+fn a_capture_the_system_refuses_is_an_error_and_keeps_the_last_frame() {
+    let screen = full_hd();
+    let mut session = session(&screen, &FakeInput::new());
+    session.look(960).unwrap();
+    screen.break_it();
+
+    let error = session.look(960).unwrap_err();
+
+    assert_eq!(error.to_string(), "The screen could not be captured: the fake is broken");
+    assert!(session.act("click 1 1").is_ok());
+}
+
+#[test]
+fn pointing_before_looking_is_refused() {
+    let input = FakeInput::new();
+    let mut session = session(&full_hd(), &input);
+    session.set_mode(Mode::Drive);
+
+    assert_eq!(session.act("click 1 1"), Err(Error::NoFrame));
+    assert_eq!(session.plan("click 1 1"), Err(Error::NoFrame));
+    assert_eq!(input.sent(), []);
+}
+
+#[test]
+fn a_line_that_is_not_a_command_is_refused() {
+    let mut session = session(&full_hd(), &FakeInput::new());
+
+    assert_eq!(
+        session.act("open the browser"),
+        Err(Error::Parse(ParseError::Unknown("open".into())))
+    );
+    assert_eq!(session.plan(""), Err(Error::Parse(ParseError::Empty)));
+}
+
+#[test]
+fn it_starts_in_dry_run_and_the_mode_can_be_changed() {
+    let input = FakeInput::new();
+    let mut session = session(&full_hd(), &input);
+    session.look(960).unwrap();
+
+    assert_eq!(session.mode(), Mode::DryRun);
+    assert!(!session.act("click 1 1").unwrap().performed);
+    assert_eq!(input.sent(), []);
+
+    session.set_mode(Mode::Drive);
+    assert_eq!(session.mode(), Mode::Drive);
+    assert!(session.act("click 1 1").unwrap().performed);
+    assert_eq!(input.sent().len(), 2);
+}
+
+#[test]
+fn planning_never_acts() {
+    let input = FakeInput::new();
+    let mut session = session(&full_hd(), &input);
+    session.set_mode(Mode::Drive);
+    session.look(960).unwrap();
+
+    let step = session.plan("click 480 270").unwrap();
+
+    assert!(!step.performed);
+    assert_eq!(step.at, Some(Point::new(961, 541)));
+    assert_eq!(input.sent(), []);
+}
+
+/// The app's window reads steps as JSON: `app/src/lib/desktop.ts` has the same shape.
+#[test]
+fn a_step_is_sent_to_the_window_in_this_shape() {
+    let mut session = session(&FakeScreen::new(Size::new(1000, 500)), &FakeInput::new());
+    session.look(1000).unwrap();
+
+    let click = serde_json::to_value(session.act("click 499 249 right x2").unwrap()).unwrap();
+    let typed = serde_json::to_value(session.act("type \"hi\"").unwrap()).unwrap();
+
+    assert_eq!(
+        click,
+        serde_json::json!({
+            "line": "click 499 249 right x2",
+            "command": { "kind": "click", "at": { "x": 499, "y": 249 }, "button": "right", "count": 2 },
+            "at": { "x": 499, "y": 249 },
+            "spot": { "x": 0.4995, "y": 0.499 },
+            "performed": false,
+        })
+    );
+    assert_eq!(
+        typed,
+        serde_json::json!({
+            "line": "type \"hi\"",
+            "command": { "kind": "type", "text": "hi" },
+            "at": null,
+            "spot": null,
+            "performed": false,
+        })
+    );
+    assert_eq!(serde_json::to_value(Mode::DryRun).unwrap(), "dry-run");
+    assert_eq!(serde_json::from_value::<Mode>("drive".into()).unwrap(), Mode::Drive);
+}
