@@ -2,11 +2,12 @@ import "server-only";
 import { createReadStream, statSync } from "node:fs";
 import { join } from "node:path";
 import { Readable } from "node:stream";
+import { currentUser } from "@/lib/auth";
 import { bucket, remembered } from "@/lib/bucket";
 import { db } from "@/lib/db";
 import { installersIn, newest } from "@/lib/installers";
 import { apiOf, dodo, productOf, renew, type Dodo, type Products } from "@/lib/payments";
-import { CHECKOUT } from "@/lib/pricing";
+import { CHECKOUT, FREE_FOR_NOW } from "@/lib/pricing";
 import { lapsed, paid } from "@/lib/purchases";
 
 /** The selling of the installer, joined to this server's settings (web/.env.example) and its database. */
@@ -25,6 +26,14 @@ const installersDir = () => setting("INSTALLERS_DIR") || "data/installers";
 
 /** The newest installer for each system. */
 export const installers = async () => (store ? newest(await store.list()) : installersIn(installersDir()));
+
+/** Where to send a visitor who may not have the installer. Null when they may: they have paid, or it is free. */
+export async function turnedAway(): Promise<string | null> {
+  if (FREE_FOR_NOW) return null;
+  const user = await currentUser();
+  if (!user) return "/sign-in";
+  return (await standing(user.id)).paid ? null : "/account";
+}
 
 /** An installer's contents, and how many bytes they are when that is known. */
 export async function openInstaller(file: string): Promise<{ body: ReadableStream; size: string | null }> {

@@ -1,5 +1,6 @@
 import type { Metadata } from "next";
 import { Download, RefreshCw } from "lucide-react";
+import Link from "next/link";
 import { redirect } from "next/navigation";
 import { leave } from "@/app/sign-in/actions";
 import { OpeningSteps } from "@/components/opening-steps";
@@ -39,10 +40,9 @@ export default async function AccountPage({ searchParams }: { searchParams: Prom
             {(Object.keys(SYSTEMS) as System[]).map((system) => {
               const installer = found[system];
               return installer ? (
-                // Not a Link: this is a file to save, not a page to open.
-                <a key={system} href={`/download/${system}`} className="btn btn-ink">
+                <Link key={system} href={`/download/${system}`} className="btn btn-ink">
                   <Download size={14} /> {SYSTEMS[system].name} <span className="opacity-60">{installer.version}</span>
-                </a>
+                </Link>
               ) : (
                 <button key={system} type="button" disabled className="btn btn-plain">
                   {SYSTEMS[system].name}: not here yet

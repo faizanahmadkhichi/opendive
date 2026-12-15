@@ -36,6 +36,9 @@ export default function PrivacyPage() {
       <p>Turn on &quot;Do Not Track&quot; in your browser and PostHog records nothing.</p>
       <p>As with any website, the company that hosts this one also receives your IP address when you open a page.</p>
 
+      <p>We count downloads: the system, the version and the time. Nothing about you is kept with them.</p>
+      <p>Before a download or a sign-in code, we may ask Google&apos;s reCAPTCHA whether you are a robot. Google then receives your IP address and details of your browser, may set a cookie, and its own privacy policy covers them.</p>
+
       <h2>If you make an account</h2>
       <p>Signing in for the first time makes an account. We keep:</p>
       <ul>
