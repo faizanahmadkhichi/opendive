@@ -44,6 +44,9 @@ export type ProviderName = "openrouter" | "openai";
 /** The setup saved in the app. The key itself never comes back: only how it ends, or "" for a short one. `model` is "" for the usual one. */
 export type Settings = { provider: ProviderName; model: string; keyEnd: string };
 
+/** Money the provider says it charged, in US dollars, and the tokens of answers that came without a price. */
+export type Spent = { dollars: number; tokens: number };
+
 /** The microphone: closed, open while the person talks, or closed again while their words are written down. */
 export type Voice = "off" | "listening" | "writing";
 
@@ -57,6 +60,8 @@ export type Progress =
   | { kind: "problem"; line: string; message: string }
   /** The person has taken the mouse. Nothing is done until they have let go of it. */
   | { kind: "waiting" }
+  /** An answer was paid for: what it cost, and everything spent so far. */
+  | { kind: "spent"; spent: Spent; total: Spent }
   /** Someone asked the run to stop, with the button or the Esc key. It ends before its next command. */
   | { kind: "stopping" };
 
@@ -72,6 +77,8 @@ export interface Desktop {
   saveSettings(change: { provider: ProviderName; key: string; model: string }): Promise<void>;
   /** Deletes the saved setup, key and all. */
   forgetSettings(): Promise<void>;
+  /** Everything spent through the app on this computer. */
+  spent(): Promise<Spent>;
   look(): Promise<Shot>;
   /**
    * Sends what was written: a command, or a goal in plain words for the model. Steps arrive through

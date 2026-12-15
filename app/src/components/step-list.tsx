@@ -1,5 +1,5 @@
 import clsx from "clsx";
-import { Check, CircleHelp, CircleSlash, CornerDownRight, Grab, Keyboard, Mouse, MousePointer2, MousePointerClick, Timer } from "lucide-react";
+import { Check, CircleHelp, CircleSlash, Coins, CornerDownRight, Grab, Keyboard, Mouse, MousePointer2, MousePointerClick, Timer } from "lucide-react";
 import { useEffect, useRef } from "react";
 import type { Command, Step } from "@/lib/desktop";
 import { stepPlace, stepTitle } from "@/lib/steps";
@@ -18,11 +18,11 @@ const ICONS: Record<Command["kind"], typeof Check> = {
 
 /**
  * One line of the list, with a number of its own so two of the same can be told apart: a step,
- * a note about the run, such as a line that was skipped or that the run was stopped, or what the
- * person asked for, at the start or while it was worked on.
+ * a note about the run, such as a line that was skipped or that the run was stopped, what the
+ * person asked for, at the start or while it was worked on, or what a goal cost.
  */
 export type Entry = { id: number } & EntryBody;
-export type EntryBody = { kind: "step"; step: Step } | { kind: "note"; text: string; about?: string } | { kind: "said"; text: string };
+export type EntryBody = { kind: "step"; step: Step } | { kind: "note"; text: string; about?: string } | { kind: "said"; text: string } | { kind: "spent"; text: string };
 
 /**
  * Everything that happened so far, oldest first. The newest stays in view. While the goal waits,
@@ -40,7 +40,7 @@ export function StepList({ entries, status = "" }: { entries: Entry[]; status?: 
     <ol aria-label="Steps" className="space-y-0.5">
       {entries.map((entry, index) => (
         <li key={entry.id} ref={!status && index === entries.length - 1 ? end : undefined} className="arrive flex items-center gap-2.5 px-2 py-1 text-[12.5px]">
-          {entry.kind === "step" ? <StepLine step={entry.step} /> : entry.kind === "said" ? <SaidLine text={entry.text} /> : <NoteLine text={entry.text} about={entry.about} />}
+          <EntryLine entry={entry} />
         </li>
       ))}
       {status && (
@@ -51,6 +51,19 @@ export function StepList({ entries, status = "" }: { entries: Entry[]; status?: 
       )}
     </ol>
   );
+}
+
+function EntryLine({ entry }: { entry: Entry }) {
+  switch (entry.kind) {
+    case "step":
+      return <StepLine step={entry.step} />;
+    case "said":
+      return <SaidLine text={entry.text} />;
+    case "note":
+      return <NoteLine text={entry.text} about={entry.about} />;
+    case "spent":
+      return <SpentLine text={entry.text} />;
+  }
 }
 
 function StepLine({ step }: { step: Step }) {
@@ -79,6 +92,15 @@ function SaidLine({ text }: { text: string }) {
     <>
       <CornerDownRight size={14} className="shrink-0 self-start mt-0.5 text-primary-text" />
       <span className="min-w-0 flex-1 font-medium select-text">{text}</span>
+    </>
+  );
+}
+
+function SpentLine({ text }: { text: string }) {
+  return (
+    <>
+      <Coins size={14} className="shrink-0 text-ink-quiet" />
+      <span className="min-w-0 flex-1 text-muted-foreground tabular-nums select-text">{text}</span>
     </>
   );
 }

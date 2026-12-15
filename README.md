@@ -84,6 +84,11 @@ Each turn sends a picture of your main display to that provider. Nothing is sent
 in plain words. A command you write yourself is carried out on your computer and sent nowhere, and so is
 one with a part missing, such as `click 640`: it is answered with how to write it.
 
+Under the box is what the goal has cost so far, and once it ends the list has that and everything spent through
+opendive on this computer. Press the model's name to see the total at any time. OpenRouter says what it charged
+for each answer, and that is added up. OpenAI names no price, so its tokens are counted instead. The total is in
+`spent.json`, beside the saved key, and is sent nowhere.
+
 The microphone is open from one press of its button to the next. What it heard, two minutes of it at most,
 goes to the same provider to be written down, and is not kept on your computer. In the `.env` file,
 `OPENDIVE_SPEECH_MODEL` names another model for that. A server of your own must offer

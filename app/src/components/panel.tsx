@@ -6,6 +6,7 @@ import { SettingsView } from "@/components/settings-view";
 import { StepList, type Entry, type EntryBody } from "@/components/step-list";
 import { TitleBar } from "@/components/title-bar";
 import { type Desktop, type Ending, type Mode, messageOf, type Point, type Shot, type Spot, type Voice } from "@/lib/desktop";
+import { add as plus, NOTHING, spentText } from "@/lib/spent";
 
 /** What a run that ended without finishing leaves in the list. A run that finished has said so itself. */
 function endingNote(ending: Ending): string {
@@ -40,6 +41,8 @@ export function Panel({ desktop }: { desktop: Desktop }) {
   // Whether the Esc key will stop the goal being worked on. Another program may hold that key.
   const [escStops, setEscStops] = useState(false);
   const [stopping, setStopping] = useState(false);
+  // What the goal being worked on has cost so far.
+  const [spent, setSpent] = useState(NOTHING);
   const [error, setError] = useState("");
   const [voice, setVoice] = useState<Voice>("off");
   // The settings of the model are shown in place of everything under the title bar.
@@ -52,6 +55,8 @@ export function Panel({ desktop }: { desktop: Desktop }) {
   const touched = useRef(false);
   // Where the newest step pointed, for `run` to read once it has finished waiting.
   const lastSpot = useRef<Spot | null>(null);
+  // What the goal has cost and everything spent, for `run` to read once the goal has ended.
+  const costs = useRef({ goal: NOTHING, total: NOTHING });
   // The goal that was sent, until the model is first asked about it: then it goes into the list.
   const goal = useRef("");
 
@@ -111,6 +116,10 @@ export function Panel({ desktop }: { desktop: Desktop }) {
             setAsking(false);
             setWaiting(true);
             break;
+          case "spent":
+            costs.current = { goal: plus(costs.current.goal, progress.spent), total: progress.total };
+            setSpent(costs.current.goal);
+            break;
           case "stopping":
             setStopping(true);
             break;
@@ -149,6 +158,8 @@ export function Panel({ desktop }: { desktop: Desktop }) {
     if (!sent) return;
     setBusy(true);
     goal.current = sent;
+    costs.current.goal = NOTHING;
+    setSpent(NOTHING);
     try {
       const ending = await desktop.send(sent);
       const note = ending ? endingNote(ending) : "";
@@ -161,6 +172,9 @@ export function Panel({ desktop }: { desktop: Desktop }) {
       // The goal is put back to be sent again, unless something else was written since.
       setLine((now) => now || sent);
     } finally {
+      // However it ended, it was paid for.
+      const cost = spentText(costs.current.goal);
+      if (cost) add({ kind: "spent", text: `Spent ${cost} · ${spentText(costs.current.total)} in all` });
       setBusy(false);
       setWorking(false);
       setAsking(false);
@@ -278,6 +292,7 @@ export function Panel({ desktop }: { desktop: Desktop }) {
           stoppable={working}
           stopping={stopping}
           escStops={escStops}
+          spent={spentText(spent)}
           voice={voice}
           error={error}
           onChange={setLine}

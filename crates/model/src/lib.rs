@@ -10,10 +10,12 @@ mod config;
 pub mod fakes;
 mod settings;
 mod speech;
+mod spent;
 mod transport;
 
 pub use chat::ChatModel;
 pub use config::{Config, Provider};
 pub use settings::Settings;
 pub use speech::SpeechModel;
+pub use spent::{OnSpent, Spent};
 pub use transport::{Answer, HttpTransport, Transport};

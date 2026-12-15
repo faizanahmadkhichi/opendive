@@ -7,6 +7,7 @@ use opendive_core::{ModelError, Sound};
 use serde_json::Value;
 
 use crate::config::{Config, SPEECH_MODEL};
+use crate::spent::{OnSpent, Spent};
 use crate::transport::{HttpTransport, Transport};
 
 /// The line between the parts of the form. It only has to be something the parts never hold,
@@ -17,6 +18,7 @@ pub struct SpeechModel<T = HttpTransport> {
     config: Config,
     model: String,
     transport: T,
+    on_spent: OnSpent,
 }
 
 impl SpeechModel<HttpTransport> {
@@ -33,7 +35,18 @@ impl<T: Transport> SpeechModel<T> {
             .speech_model
             .clone()
             .ok_or_else(|| ModelError::NotSetUp(format!("Name the model that writes speech down in {SPEECH_MODEL}.")))?;
-        Ok(Self { config, model, transport })
+        Ok(Self {
+            config,
+            model,
+            transport,
+            on_spent: Box::new(|_| {}),
+        })
+    }
+
+    /// Calls `on_spent` with what each answer cost.
+    pub fn with_spent(mut self, on_spent: impl Fn(Spent) + Send + 'static) -> Self {
+        self.on_spent = Box::new(on_spent);
+        self
     }
 
     /// The words said in `sound`. Empty when the model heard none.
@@ -47,9 +60,11 @@ impl<T: Transport> SpeechModel<T> {
                 &form(&self.model, &sound.wav()),
             )
             .map_err(ModelError::Unreachable)?;
-        answer
-            .json()?
-            .get("text")
+        let body = answer.json()?;
+        if let Some(spent) = Spent::on(&body) {
+            (self.on_spent)(spent);
+        }
+        body.get("text")
             .and_then(Value::as_str)
             .map(|text| text.trim().to_owned())
             .ok_or_else(|| answer.unreadable())

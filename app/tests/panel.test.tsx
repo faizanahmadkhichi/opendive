@@ -397,6 +397,52 @@ describe("Panel", () => {
       expect(desktop.sent("steer")).toEqual([]);
     });
 
+    describe("what it costs", () => {
+      const pay = (cents: number, all: number) => tell({ kind: "spent", spent: { dollars: cents / 100, tokens: 0 }, total: { dollars: all / 100, tokens: 0 } });
+
+      it("is added up while the goal is worked on, and listed with the total once it ends", async () => {
+        await start();
+        await run("open the settings");
+        await tell({ kind: "asking", turn: 1, esc: true });
+        expect(note().textContent).toBe("Press Esc to stop.");
+
+        await pay(1.2, 101.2);
+        expect(note().textContent).toBe("Press Esc to stop. Spent $0.012 so far.");
+        await pay(0.8, 102);
+        expect(note().textContent).toBe("Press Esc to stop. Spent $0.02 so far.");
+        await finish({ reason: "done", summary: "Opened." });
+
+        expect(steps().at(-1)).toBe("Spent $0.02 · $1.02 in all");
+      });
+
+      it("is listed for a goal that failed, and starts again with the next one", async () => {
+        await start();
+        // Writing down what was said before the goal is not part of what the goal cost.
+        await pay(50, 50);
+        await run("open the settings");
+        await tell({ kind: "asking", turn: 1, esc: true });
+        await pay(1, 51);
+        await act(async () => desktop.fail("The model could not be reached."));
+        expect(steps().at(-1)).toBe("Spent $0.01 · $0.51 in all");
+
+        await run("open the settings");
+        await tell({ kind: "asking", turn: 1, esc: true });
+        await pay(2, 53);
+        await finish({ reason: "stopped" });
+        expect(steps().at(-1)).toBe("Spent $0.02 · $0.53 in all");
+      });
+
+      it("is not mentioned when the provider does not say", async () => {
+        await start();
+        await run("open the settings");
+        await tell({ kind: "asking", turn: 1, esc: true });
+
+        await finish({ reason: "stopped" });
+
+        expect(steps()).toEqual(["open the settings", "Stopped"]);
+      });
+    });
+
     describe("when it asks something", () => {
       const answers = () => drawn.box.querySelector('[role="group"][aria-label="Answer"]');
       const askFirst = async () => {
@@ -655,6 +701,18 @@ describe("Panel", () => {
       expect(settings()).not.toBeNull();
       expect(field().closest(".hidden")).not.toBeNull();
       expect(settingsNote().textContent).toBe("The key is kept on this computer and sent only to the provider.");
+    });
+
+    it("shows everything spent so far, once there is any", async () => {
+      await start();
+      await open();
+      expect(settings()!.textContent).not.toContain("Spent");
+      await click(button("Back"));
+
+      desktop.total = { dollars: 1.0234, tokens: 1200 };
+      await open();
+
+      expect(settings()!.textContent).toContain("Spent through opendive on this computer: $1.0234 and 1,200 tokens.");
     });
 
     it("starts empty when nothing is saved, and cannot be saved without a key", async () => {

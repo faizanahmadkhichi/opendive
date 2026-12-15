@@ -1,4 +1,4 @@
-import type { Command, Desktop, Ending, Mode, Progress, ProviderName, Settings, Shot, Step } from "@/lib/desktop";
+import type { Command, Desktop, Ending, Mode, Progress, ProviderName, Settings, Shot, Spent, Step } from "@/lib/desktop";
 
 /** A 1×1 picture, so tests never hold a real screenshot. */
 const PIXEL = "data:image/gif;base64,R0lGODlhAQABAAAAACH5BAEKAAEALAAAAAABAAEAAAICTAEAOw==";
@@ -28,6 +28,8 @@ export class FakeDesktop implements Desktop {
   /** The setup saved in the app, and the key that goes with it. */
   saved: Settings | null = null;
   savedKey = "";
+  /** Everything spent so far. */
+  total: Spent = { dollars: 0, tokens: 0 };
   /** When set, settings cannot be saved or forgotten, with this sentence. */
   noSaving = "";
   /** When set, the microphone cannot be opened, with this sentence. */
@@ -85,6 +87,11 @@ export class FakeDesktop implements Desktop {
     this.savedKey = "";
     this.modelName = "";
     return Promise.resolve();
+  }
+
+  spent(): Promise<Spent> {
+    this.requests.push("spent");
+    return Promise.resolve(this.total);
   }
 
   send(line: string): Promise<Ending | null> {

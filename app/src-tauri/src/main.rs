@@ -31,6 +31,7 @@ fn main() {
             commands::settings,
             commands::save_settings,
             commands::forget_settings,
+            commands::spent,
             commands::look,
             commands::send,
             commands::steer,
