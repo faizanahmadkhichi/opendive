@@ -22,6 +22,8 @@ export type Command =
   /** Keys pressed together, by name: `["ctrl", "l"]`. Every key before the last is held. */
   | { kind: "key"; keys: string[] }
   | { kind: "wait"; ms: number }
+  /** A question for the person. In Drive the goal waits until something is said back. */
+  | { kind: "ask"; question: string }
   | { kind: "done"; summary: string };
 
 /** One command, where it acts on the screen, and whether it was carried out. */

@@ -7,11 +7,11 @@ use std::time::Instant;
 
 use base64::Engine;
 use base64::engine::general_purpose::STANDARD;
-use opendive_core::{Agent, Display, Ending, Event, Executor, FRAME_WIDTH, Mode, Said, Session, Size, Step, Stop, Written};
+use opendive_core::{Agent, Command, Display, Ending, Event, Executor, FRAME_WIDTH, Mode, Said, Session, Size, Step, Stop, Written};
 use opendive_model::{ChatModel, Config, Provider, Settings, SpeechModel};
 use opendive_platform::{Listening, SystemInput, SystemScreen};
 use serde::Serialize;
-use tauri::{AppHandle, Emitter, Manager, State};
+use tauri::{AppHandle, Emitter, Manager, State, UserAttentionType};
 
 use crate::{PANEL, overlay, stop_key};
 
@@ -216,7 +216,12 @@ pub fn send(app: AppHandle, desk: State<'_, Desk>, line: String) -> Result<Optio
         .run(&mut session, line, |event| match event {
             Event::Asking { turn } => tell(&app, Progress::Asking { turn, esc }),
             Event::Aim(step) => show(&app, step),
-            Event::Step(step) => took(&app, step),
+            Event::Step(step) => {
+                took(&app, step);
+                if step.performed && matches!(step.command, Command::Ask { .. }) {
+                    call(&app);
+                }
+            }
             Event::Problem { line, message } => tell(&app, Progress::Problem { line, message }),
             Event::Waiting => tell(&app, Progress::Waiting),
         })
@@ -278,6 +283,15 @@ fn took(app: &AppHandle, step: &Step) {
         show(app, step);
     }
     tell(app, Progress::Step { step });
+}
+
+/// The goal waits for an answer: the panel may be behind other windows, so its button on the
+/// taskbar or the Dock asks for attention.
+fn call(app: &AppHandle) {
+    if let Some(panel) = app.get_webview_window(PANEL) {
+        // The question is in the panel whether or not the button could call for it.
+        let _ = panel.request_user_attention(Some(UserAttentionType::Critical));
+    }
 }
 
 fn show(app: &AppHandle, step: &Step) {

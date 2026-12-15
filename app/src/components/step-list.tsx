@@ -1,5 +1,5 @@
 import clsx from "clsx";
-import { Check, CircleSlash, CornerDownRight, Grab, Keyboard, Mouse, MousePointer2, MousePointerClick, Timer } from "lucide-react";
+import { Check, CircleHelp, CircleSlash, CornerDownRight, Grab, Keyboard, Mouse, MousePointer2, MousePointerClick, Timer } from "lucide-react";
 import { useEffect, useRef } from "react";
 import type { Command, Step } from "@/lib/desktop";
 import { stepPlace, stepTitle } from "@/lib/steps";
@@ -12,6 +12,7 @@ const ICONS: Record<Command["kind"], typeof Check> = {
   type: Keyboard,
   key: Keyboard,
   wait: Timer,
+  ask: CircleHelp,
   done: Check,
 };
 
@@ -56,13 +57,14 @@ function StepLine({ step }: { step: Step }) {
   const Icon = ICONS[step.command.kind];
   const place = stepPlace(step);
   const finished = step.command.kind === "done";
+  // Words for the person, shown whole. They are neither done to the screen nor only shown.
+  const spoken = finished || step.command.kind === "ask";
   return (
     <>
-      <Icon size={14} className={clsx("shrink-0", finished ? "text-success" : "text-ink-quiet")} />
-      <span className={clsx("min-w-0 flex-1 font-medium", finished ? "select-text" : "truncate")}>{stepTitle(step.command)}</span>
+      <Icon size={14} className={clsx("shrink-0", finished ? "text-success" : spoken ? "text-warning" : "text-ink-quiet")} />
+      <span className={clsx("min-w-0 flex-1 font-medium", spoken ? "select-text" : "truncate")}>{stepTitle(step.command)}</span>
       {place && <span className="font-mono text-[11px] text-muted-foreground">{place}</span>}
-      {/* The last word of a run is neither done to the screen nor only shown. */}
-      {!finished && (
+      {!spoken && (
         <span className={step.performed ? "w-11 text-right text-[11px] font-medium text-success" : "w-11 text-right text-[11px] text-muted-foreground"}>
           {step.performed ? "Done" : "Shown"}
         </span>

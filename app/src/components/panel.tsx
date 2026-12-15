@@ -1,4 +1,5 @@
 import { useCallback, useEffect, useRef, useState } from "react";
+import { Answer } from "@/components/answer";
 import { CommandBox } from "@/components/command-box";
 import { ScreenView } from "@/components/screen-view";
 import { SettingsView } from "@/components/settings-view";
@@ -34,6 +35,8 @@ export function Panel({ desktop }: { desktop: Desktop }) {
   const [asking, setAsking] = useState(false);
   // The person has the mouse, and the goal waits until they have let go of it.
   const [waiting, setWaiting] = useState(false);
+  // The goal has asked something, and waits until something is said back.
+  const [asked, setAsked] = useState(false);
   // Whether the Esc key will stop the goal being worked on. Another program may hold that key.
   const [escStops, setEscStops] = useState(false);
   const [stopping, setStopping] = useState(false);
@@ -83,11 +86,17 @@ export function Panel({ desktop }: { desktop: Desktop }) {
             setWorking(true);
             setAsking(true);
             setWaiting(false);
+            setAsked(false);
             setEscStops(progress.esc);
             break;
           case "step":
             setAsking(false);
             add({ kind: "step", step: progress.step });
+            if (progress.step.command.kind === "ask") {
+              // In dry-run the question is only shown: nothing waits for an answer.
+              setAsked(progress.step.performed);
+              break;
+            }
             if (progress.step.performed) touched.current = true;
             if (progress.step.spot) {
               lastSpot.current = progress.step.spot;
@@ -156,6 +165,7 @@ export function Panel({ desktop }: { desktop: Desktop }) {
       setWorking(false);
       setAsking(false);
       setWaiting(false);
+      setAsked(false);
       setStopping(false);
       box.current?.focus();
     }
@@ -167,14 +177,14 @@ export function Panel({ desktop }: { desktop: Desktop }) {
     }
   }
 
-  /** Says more to the goal being worked on. */
-  async function steer() {
-    const words = line.trim();
+  /** Says more to the goal being worked on: what is written in the box, or an answer to what it asked. */
+  async function steer(words: string) {
     if (!words) return;
     try {
       // When the goal ended in that moment nobody heard it: the words stay, to be sent as the next goal.
       if (!(await desktop.steer(words))) return;
       add({ kind: "said", text: words });
+      setAsked(false);
       setLine((now) => (now.trim() === words ? "" : now));
       setError("");
     } catch (failure) {
@@ -258,6 +268,7 @@ export function Panel({ desktop }: { desktop: Desktop }) {
         <div className="min-h-0 flex-1 overflow-y-auto py-1">
           <StepList entries={entries} status={waiting ? "Waiting while you use the mouse" : asking ? "Looking at the screen" : ""} />
         </div>
+        {working && asked && !stopping && <Answer onAnswer={(words) => void steer(words)} />}
         <CommandBox
           ref={box}
           value={line}
@@ -271,7 +282,7 @@ export function Panel({ desktop }: { desktop: Desktop }) {
           error={error}
           onChange={setLine}
           onMode={changeMode}
-          onRun={() => void (working ? steer() : run())}
+          onRun={() => void (working ? steer(line.trim()) : run())}
           onStop={() => void desktop.stop()}
           onTalk={pressTalk}
           onModel={() => setSettingsOpen(true)}

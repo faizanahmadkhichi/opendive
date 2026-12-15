@@ -101,7 +101,7 @@ impl<I: Input> Executor<I> {
             self.input.move_to(at)?;
         }
         match command {
-            Command::Move { .. } | Command::Done { .. } => {}
+            Command::Move { .. } | Command::Ask { .. } | Command::Done { .. } => {}
             Command::Click { button, count, .. } => {
                 for _ in 0..*count {
                     self.input.click(*button)?;

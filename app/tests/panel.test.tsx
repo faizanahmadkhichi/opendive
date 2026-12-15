@@ -397,6 +397,68 @@ describe("Panel", () => {
       expect(desktop.sent("steer")).toEqual([]);
     });
 
+    describe("when it asks something", () => {
+      const answers = () => drawn.box.querySelector('[role="group"][aria-label="Answer"]');
+      const askFirst = async () => {
+        await start();
+        await run("write to Dana");
+        await tell({ kind: "asking", turn: 1, esc: true });
+        await tell({ kind: "step", step: step('ask "Send this email to Dana?"', true) });
+      };
+
+      it("lists the question whole and offers Yes and No", async () => {
+        await askFirst();
+
+        expect(steps()).toEqual(["write to Dana", "Send this email to Dana?"]);
+        expect(button("Yes")).toBeDefined();
+        expect(button("No")).toBeDefined();
+      });
+
+      it.each(["Yes", "No"])("says %s to the goal, once", async (answer) => {
+        await askFirst();
+
+        await click(button(answer));
+
+        expect(desktop.sent("steer")).toEqual([`steer ${answer}`]);
+        expect(steps()).toEqual(["write to Dana", "Send this email to Dana?", answer]);
+        expect(answers()).toBeNull();
+      });
+
+      it("takes an answer written in the box, and keeps what is written there when a button is pressed", async () => {
+        await askFirst();
+        await run("not yet, add Sam first");
+        expect(desktop.sent("steer")).toEqual(["steer not yet, add Sam first"]);
+        expect(answers()).toBeNull();
+
+        await tell({ kind: "step", step: step('ask "Send it now?"', true) });
+        await type(field(), "thanks");
+        await click(button("Yes"));
+
+        expect(field().value).toBe("thanks");
+      });
+
+      it("offers nothing in dry-run, or once the goal has ended or is stopping", async () => {
+        await askFirst();
+        await tell({ kind: "stopping" });
+        expect(answers()).toBeNull();
+        await finish({ reason: "stopped" });
+        expect(answers()).toBeNull();
+
+        await run("write to Dana");
+        await tell({ kind: "asking", turn: 1, esc: true });
+        await tell({ kind: "step", step: step('ask "Send this email to Dana?"') });
+        expect(answers()).toBeNull();
+      });
+
+      it("does not look at the screen again for a question alone", async () => {
+        await askFirst();
+
+        await finish({ reason: "stopped" });
+
+        expect(desktop.sent("look")).toEqual([]);
+      });
+    });
+
     it("looks again once a goal that touched the screen has ended", async () => {
       await start();
       await run("open the settings");

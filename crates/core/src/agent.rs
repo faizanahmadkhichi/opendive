@@ -22,7 +22,7 @@ pub const MAX_TURNS: usize = 25;
 /// How long the screen is left to change after a turn's commands, before it is looked at again.
 pub const SETTLE: Duration = Duration::from_millis(700);
 
-/// How often the pointer is looked for while the person has the mouse.
+/// How often a run that waits for the person looks whether it can go on.
 pub const GLANCE: Duration = Duration::from_millis(250);
 
 /// How many glances in a row must find the pointer where it was before the person is taken to
@@ -186,6 +186,9 @@ impl<M: Model> Agent<M> {
     ///
     /// When the person moves the mouse, the run waits until they have let go of it, and then
     /// looks at the screen again: they may have changed what is on it.
+    ///
+    /// When the model asks the person something, nothing is done until they have said something
+    /// back. What they said is shown to the model as anything else they say is.
     pub fn run<S: Screen, I: Input>(
         &mut self,
         session: &mut Session<S, I>,
@@ -239,9 +242,9 @@ impl<M: Model> Agent<M> {
                     results.push(format!("{line} (not carried out: the person used the mouse first)"));
                     break;
                 }
-                // `done` after other commands was written before their effect could be seen.
-                // It is passed over: the model looks at the screen again and can say it then.
-                if !results.is_empty() && is_done(line) {
+                // `done` or `ask` after other commands was written before their effect could be
+                // seen. It is passed over: the model looks at the screen again and can say it then.
+                if !results.is_empty() && is_for_the_person(line) {
                     break;
                 }
                 match carry_out(session, line, &mut left, &mut on) {
@@ -252,6 +255,15 @@ impl<M: Model> Agent<M> {
                                 return Ok(Ending::Done { summary });
                             }
                             results.push(format!("{line} (but the person then said more)"));
+                            break;
+                        }
+                        if let Command::Ask { .. } = step.command {
+                            // In dry-run the question is only shown, like everything else.
+                            if step.performed {
+                                said = self.answer();
+                            }
+                            results.push(format!("{line} (asked)"));
+                            // The lines after it were written without knowing the answer.
                             break;
                         }
                         results.push(format!("{line} (carried out)"));
@@ -286,6 +298,18 @@ impl<M: Model> Agent<M> {
 }
 
 impl<M> Agent<M> {
+    /// Waits until the person says something, for as long as they need. Nothing at all when the
+    /// run is asked to stop first.
+    fn answer(&mut self) -> Vec<String> {
+        loop {
+            let said = self.said.take();
+            if !said.is_empty() || self.stop.asked() {
+                return said;
+            }
+            (self.pause)(GLANCE);
+        }
+    }
+
     /// Waits while the person has the mouse: the pointer is not where the run left it. The wait
     /// ends once the pointer has lain still for a second, or the run is asked to stop. True when
     /// there was anything to wait for.
@@ -320,8 +344,9 @@ impl<M> Agent<M> {
     }
 }
 
-fn is_done(line: &str) -> bool {
-    matches!(line.parse(), Ok(Command::Done { .. }))
+/// Whether the line only says something to the person, and does nothing to the screen.
+fn is_for_the_person(line: &str) -> bool {
+    matches!(line.parse(), Ok(Command::Ask { .. } | Command::Done { .. }))
 }
 
 /// Carries one line out, and keeps in `left` where it put the pointer.

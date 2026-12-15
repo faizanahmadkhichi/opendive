@@ -172,7 +172,7 @@ export class FakeDesktop implements Desktop {
   };
 }
 
-/** The step the real side would answer with, for `click X Y`, `move X Y`, `type "text"` and `done "summary"`. */
+/** The step the real side would answer with, for `click X Y`, `move X Y`, `type "text"`, `ask "question"` and `done "summary"`. */
 export function step(line: string, performed = false, shot: Shot = SHOT): Step {
   const command = read(line);
   if (!("at" in command)) return { line, command, at: null, spot: null, performed };
@@ -189,6 +189,7 @@ export function step(line: string, performed = false, shot: Shot = SHOT): Step {
 
 const POINTED = /^(click|move) (\d+) (\d+)$/;
 const TYPED = /^type "(.*)"$/;
+const ASKED = /^ask "(.*)"$/;
 const DONE = /^done "(.*)"$/;
 
 function isCommand(line: string): boolean {
@@ -203,6 +204,8 @@ function read(line: string): Command {
   }
   const typed = TYPED.exec(line);
   if (typed) return { kind: "type", text: typed[1] };
+  const asked = ASKED.exec(line);
+  if (asked) return { kind: "ask", question: asked[1] };
   const done = DONE.exec(line);
   if (done) return { kind: "done", summary: done[1] };
   throw new Error(`The fake desktop does not know the command: ${line}`);

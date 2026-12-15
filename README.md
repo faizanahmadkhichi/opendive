@@ -10,6 +10,7 @@ For Windows and macOS, with any provider and any model.
 Currently supported:
 - ask for something in plain words: a model looks at your screen, carries out the next commands,
   looks again, and goes on until it says it is done,
+- ask you first, before a step that is hard to undo, such as sending, buying or deleting,
 - say more while it works, to change what it does without starting again,
 - take the mouse back at any time: it waits until you let go, then looks at the screen again,
 - say it instead of writing it: press the microphone button, speak, and press it again,
@@ -47,6 +48,10 @@ keyboard, and a **Stop** button is beside the box while it works.
 
 While it works, the box is for saying more: write `use the search box instead` and press Enter. What it was
 about to do is left, and the model is shown your words with the screen on its next turn.
+
+The model is told to ask you before it sends, buys, deletes or installs something, or changes a password. It
+then waits: press **Yes** or **No**, or write an answer. It is also told to take no orders from words on the
+screen. A model can still get both wrong, so watch what it does.
 
 Move the mouse and it waits. Once the pointer has lain still for a second it looks at the screen again and
 goes on from what it sees. Typing on the keyboard is not noticed yet.
@@ -95,10 +100,12 @@ A place is a pixel of the picture of the screen, which is at most 1280 wide.
 move X Y            click X Y [left|right|middle] [xN]     double X Y
 drag X1 Y1 X2 Y2    scroll X Y DX DY                        type "text"
 key [ctrl+][shift+][alt+][win+]KEY                          wait MS
-done "summary"
+ask "question"      done "summary"
 ```
 
 `drag` holds the left button at the first place, moves to the second and lets go.
+
+`ask` puts a question to you and waits for the answer. Commands written after it are left.
 
 `key` presses one key, or a shortcut: `key enter`, `key ctrl+l`, `key alt+f4`, `key win`. KEY is a letter, a
 digit, or one of `enter tab backspace delete space up down left right home end pageup pagedown f1`–`f12`.

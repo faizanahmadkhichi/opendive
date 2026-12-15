@@ -26,6 +26,8 @@ export function stepTitle(command: Command): string {
       return `Press ${command.keys.map(keyName).join("+")}`;
     case "wait":
       return command.ms >= 1000 ? `Wait ${command.ms / 1000} s` : `Wait ${command.ms} ms`;
+    case "ask":
+      return command.question || "Go on?";
     case "done":
       return command.summary || "Done";
   }

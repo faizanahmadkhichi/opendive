@@ -221,6 +221,10 @@ pub enum Command {
     Wait {
         ms: u64,
     },
+    /// A question for the person, before something that is hard to undo.
+    Ask {
+        question: String,
+    },
     Done {
         summary: String,
     },
@@ -230,7 +234,7 @@ pub enum Command {
 pub enum ParseError {
     #[error("Write a command, such as: click 640 360")]
     Empty,
-    #[error("\"{0}\" is not a command. Use move, click, double, drag, scroll, type, key, wait or done.")]
+    #[error("\"{0}\" is not a command. Use move, click, double, drag, scroll, type, key, wait, ask or done.")]
     Unknown(String),
     #[error("Write it as: {0}")]
     Usage(&'static str),
@@ -244,10 +248,11 @@ const SCROLL: &str = "scroll X Y DX DY";
 const TYPE: &str = "type \"text\"";
 const KEY: &str = "key [ctrl+][shift+][alt+][win+]KEY";
 const WAIT: &str = "wait MS";
+const ASK: &str = "ask \"question\"";
 const DONE: &str = "done \"summary\"";
 
 /// Every command as it is written, in the order a model is told about them.
-pub const USAGES: [&str; 9] = [MOVE, CLICK, DOUBLE, DRAG, SCROLL, TYPE, KEY, WAIT, DONE];
+pub const USAGES: [&str; 10] = [MOVE, CLICK, DOUBLE, DRAG, SCROLL, TYPE, KEY, WAIT, ASK, DONE];
 
 /// What a line written by a person is.
 #[derive(Debug, Clone, PartialEq, Eq)]
@@ -296,7 +301,7 @@ impl Command {
     pub fn at(&self) -> Option<Point> {
         match self {
             Self::Move { at } | Self::Click { at, .. } | Self::Scroll { at, .. } | Self::Drag { from: at, .. } => Some(*at),
-            Self::Type { .. } | Self::Key { .. } | Self::Wait { .. } | Self::Done { .. } => None,
+            Self::Type { .. } | Self::Key { .. } | Self::Wait { .. } | Self::Ask { .. } | Self::Done { .. } => None,
         }
     }
 }
@@ -350,6 +355,9 @@ impl FromStr for Command {
                 }),
                 _ => Err(ParseError::Usage(WAIT)),
             },
+            "ask" => Ok(Self::Ask {
+                question: quoted(rest, ASK)?,
+            }),
             "done" => Ok(Self::Done {
                 summary: quoted(rest, DONE)?,
             }),
@@ -466,6 +474,7 @@ impl fmt::Display for Command {
                 write!(f, "key {}", names.join("+"))
             }
             Self::Wait { ms } => write!(f, "wait {ms}"),
+            Self::Ask { question } => write!(f, "ask {}", quote(question)),
             Self::Done { summary } => write!(f, "done {}", quote(summary)),
         }
     }

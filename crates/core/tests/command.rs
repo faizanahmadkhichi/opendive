@@ -51,6 +51,12 @@ fn reads_each_command() {
     assert_eq!(parse("key enter"), Ok(Command::Key { keys: vec![Key::Enter] }));
     assert_eq!(parse("wait 250"), Ok(Command::Wait { ms: 250 }));
     assert_eq!(
+        parse("ask \"Send it?\""),
+        Ok(Command::Ask {
+            question: "Send it?".into()
+        })
+    );
+    assert_eq!(
         parse("done \"Opened the file\""),
         Ok(Command::Done {
             summary: "Opened the file".into()
@@ -175,7 +181,7 @@ fn an_unknown_word_is_named_in_the_error() {
     assert_eq!(error, ParseError::Unknown("tap".into()));
     assert_eq!(
         error.to_string(),
-        "\"tap\" is not a command. Use move, click, double, drag, scroll, type, key, wait or done."
+        "\"tap\" is not a command. Use move, click, double, drag, scroll, type, key, wait, ask or done."
     );
 }
 
@@ -228,6 +234,7 @@ fn text_must_be_in_one_pair_of_quotes() {
     ] {
         assert_eq!(parse(line), Err(ParseError::Usage("type \"text\"")), "{line}");
     }
+    assert_eq!(parse("ask them"), Err(ParseError::Usage("ask \"question\"")));
     assert_eq!(parse("done finished"), Err(ParseError::Usage("done \"summary\"")));
 }
 
@@ -243,6 +250,7 @@ fn a_command_prints_as_a_line_that_reads_back_the_same() {
         (r#"type "say \"hi\"\n""#, r#"type "say \"hi\"\n""#),
         ("key Ctrl+Shift+T", "key ctrl+shift+t"),
         ("wait 250", "wait 250"),
+        (r#"ask "Send \"Hi\" to Dana?""#, r#"ask "Send \"Hi\" to Dana?""#),
         (r#"done "C:\\ is open""#, r#"done "C:\\ is open""#),
     ] {
         let command = parse(line).unwrap();
