@@ -84,6 +84,41 @@ const TYPE: &str = "type \"text\"";
 const WAIT: &str = "wait MS";
 const DONE: &str = "done \"summary\"";
 
+/// Every command as it is written, in the order a model is told about them.
+pub const USAGES: [&str; 7] = [MOVE, CLICK, DOUBLE, SCROLL, TYPE, WAIT, DONE];
+
+/// What a line written by a person is.
+#[derive(Debug, Clone, PartialEq, Eq)]
+pub enum Written {
+    Command(Command),
+    /// A command with a part missing or wrong, such as `click 640`. It is not a goal: it is
+    /// answered with how to write it, and never sent to a model.
+    Mistyped(ParseError),
+    /// Plain words for a model to work on, such as `click the Save button`.
+    Goal,
+}
+
+impl Written {
+    pub fn read(line: &str) -> Self {
+        match line.parse() {
+            Ok(command) => Self::Command(command),
+            Err(error @ ParseError::Usage(_)) if only_numbers_follow(line) => Self::Mistyped(error),
+            Err(ParseError::Empty) => Self::Mistyped(ParseError::Empty),
+            Err(_) => Self::Goal,
+        }
+    }
+}
+
+/// Whether everything after the first word is a number or a click option, as in a command, with
+/// no plain word, as in a sentence.
+fn only_numbers_follow(line: &str) -> bool {
+    line.split_whitespace().skip(1).all(|word| {
+        // `x9` is a count too, though more clicks than one command makes.
+        let count = word.strip_prefix('x').is_some_and(|times| times.parse::<u32>().is_ok());
+        count || word.parse::<i64>().is_ok() || Button::named(word).is_some()
+    })
+}
+
 /// The most clicks one command makes.
 const MAX_CLICKS: u8 = 3;
 

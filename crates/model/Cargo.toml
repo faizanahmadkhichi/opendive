@@ -1,0 +1,20 @@
+[package]
+name = "opendive-model"
+description = "Asks a real model, over the network, what to do next."
+version.workspace = true
+edition.workspace = true
+rust-version.workspace = true
+publish.workspace = true
+
+[dependencies]
+base64.workspace = true
+opendive-core.workspace = true
+serde_json.workspace = true
+ureq = "3"
+
+[dev-dependencies]
+dotenvy.workspace = true
+image.workspace = true
+
+[lints]
+workspace = true

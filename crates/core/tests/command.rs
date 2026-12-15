@@ -1,4 +1,4 @@
-use opendive_core::{Button, Command, ParseError, Point};
+use opendive_core::{Button, Command, ParseError, Point, Written};
 
 fn parse(line: &str) -> Result<Command, ParseError> {
     line.parse()
@@ -188,4 +188,38 @@ fn only_pointer_commands_have_a_place() {
     assert_eq!(parse("type \"x\"").unwrap().at(), None);
     assert_eq!(parse("wait 1").unwrap().at(), None);
     assert_eq!(parse("done \"x\"").unwrap().at(), None);
+}
+
+#[test]
+fn a_line_that_parses_is_read_as_a_command() {
+    assert!(matches!(Written::read("click 640 360"), Written::Command(Command::Click { .. })));
+    assert!(matches!(Written::read("wait 5"), Written::Command(Command::Wait { ms: 5 })));
+}
+
+#[test]
+fn plain_words_are_read_as_a_goal_even_when_they_start_like_a_command() {
+    for words in [
+        "open the settings",
+        "click the Save button",
+        "type hello into the search box",
+        "click the 2nd link",
+        "wait a second",
+    ] {
+        assert_eq!(Written::read(words), Written::Goal, "{words}");
+    }
+}
+
+#[test]
+fn a_command_with_a_part_missing_is_mistyped_not_a_goal() {
+    for line in [
+        "click 640",
+        "click",
+        "move 10",
+        "scroll 5 5 1",
+        "double 1 2 3",
+        "click 5 5 right x9 7",
+        "  ",
+    ] {
+        assert!(matches!(Written::read(line), Written::Mistyped(_)), "{line}");
+    }
 }

@@ -1,4 +1,5 @@
-import { Check, Keyboard, Mouse, MousePointer2, MousePointerClick, Timer } from "lucide-react";
+import clsx from "clsx";
+import { Check, CircleSlash, Keyboard, Mouse, MousePointer2, MousePointerClick, Timer } from "lucide-react";
 import { useEffect, useRef } from "react";
 import type { Command, Step } from "@/lib/desktop";
 import { stepPlace, stepTitle } from "@/lib/steps";
@@ -12,33 +13,67 @@ const ICONS: Record<Command["kind"], typeof Check> = {
   done: Check,
 };
 
-/** A step with a number of its own, so the list can tell two of the same command apart. */
-export type Entry = { id: number; step: Step };
+/**
+ * One line of the list, with a number of its own so two of the same can be told apart: a step, or
+ * a note about the run, such as a line that was skipped or that the run was stopped.
+ */
+export type Entry = { id: number } & EntryBody;
+export type EntryBody = { kind: "step"; step: Step } | { kind: "note"; text: string; about?: string };
 
-/** Every step run so far, oldest first. The newest stays in view. Nothing is drawn until there is one. */
-export function StepList({ entries }: { entries: Entry[] }) {
+/**
+ * Everything that happened so far, oldest first. The newest stays in view. While the model is being
+ * asked, a last line says so. Nothing is drawn until there is something to show.
+ */
+export function StepList({ entries, asking = false }: { entries: Entry[]; asking?: boolean }) {
   const end = useRef<HTMLLIElement>(null);
   useEffect(() => {
     end.current?.scrollIntoView?.({ block: "nearest" });
-  }, [entries.length]);
+  }, [entries.length, asking]);
 
-  if (entries.length === 0) return null;
+  if (entries.length === 0 && !asking) return null;
   return (
     <ol aria-label="Steps" className="space-y-0.5">
-      {entries.map(({ id, step }, index) => {
-        const Icon = ICONS[step.command.kind];
-        const place = stepPlace(step);
-        return (
-          <li key={id} ref={index === entries.length - 1 ? end : undefined} className="arrive flex items-center gap-2.5 px-2 py-1 text-[12.5px]">
-            <Icon size={14} className="shrink-0 text-ink-quiet" />
-            <span className="min-w-0 flex-1 truncate font-medium">{stepTitle(step.command)}</span>
-            {place && <span className="font-mono text-[11px] text-muted-foreground">{place}</span>}
-            <span className={step.performed ? "w-11 text-right text-[11px] font-medium text-success" : "w-11 text-right text-[11px] text-muted-foreground"}>
-              {step.performed ? "Done" : "Shown"}
-            </span>
-          </li>
-        );
-      })}
+      {entries.map((entry, index) => (
+        <li key={entry.id} ref={!asking && index === entries.length - 1 ? end : undefined} className="arrive flex items-center gap-2.5 px-2 py-1 text-[12.5px]">
+          {entry.kind === "step" ? <StepLine step={entry.step} /> : <NoteLine text={entry.text} about={entry.about} />}
+        </li>
+      ))}
+      {asking && (
+        <li ref={end} role="status" className="arrive flex items-center gap-2.5 px-2 py-1 text-[12.5px] text-muted-foreground">
+          <span aria-hidden="true" className="thinking size-[14px] shrink-0" />
+          <span>Looking at the screen</span>
+        </li>
+      )}
     </ol>
+  );
+}
+
+function StepLine({ step }: { step: Step }) {
+  const Icon = ICONS[step.command.kind];
+  const place = stepPlace(step);
+  const finished = step.command.kind === "done";
+  return (
+    <>
+      <Icon size={14} className={clsx("shrink-0", finished ? "text-success" : "text-ink-quiet")} />
+      <span className={clsx("min-w-0 flex-1 font-medium", finished ? "select-text" : "truncate")}>{stepTitle(step.command)}</span>
+      {place && <span className="font-mono text-[11px] text-muted-foreground">{place}</span>}
+      {/* The last word of a run is neither done to the screen nor only shown. */}
+      {!finished && (
+        <span className={step.performed ? "w-11 text-right text-[11px] font-medium text-success" : "w-11 text-right text-[11px] text-muted-foreground"}>
+          {step.performed ? "Done" : "Shown"}
+        </span>
+      )}
+    </>
+  );
+}
+
+function NoteLine({ text, about }: { text: string; about?: string }) {
+  return (
+    <>
+      <CircleSlash size={14} className="shrink-0 text-ink-quiet" />
+      <span title={about} className="min-w-0 flex-1 truncate text-muted-foreground">
+        {text}
+      </span>
+    </>
   );
 }

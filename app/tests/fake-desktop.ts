@@ -1,4 +1,4 @@
-import type { Command, Desktop, Mode, Shot, Step } from "@/lib/desktop";
+import type { Command, Desktop, Ending, Mode, Progress, Shot, Step } from "@/lib/desktop";
 
 /** A 1×1 picture, so tests never hold a real screenshot. */
 const PIXEL = "data:image/gif;base64,R0lGODlhAQABAAAAACH5BAEKAAEALAAAAAABAAEAAAICTAEAOw==";
@@ -13,15 +13,20 @@ export const SHOT: Shot = {
 
 /**
  * A stand-in for the Rust side: what it holds, and every request made to it.
- * It answers a command the way the real one would, for the few commands the tests write.
+ * It answers a command the way the real one would, for the few commands the tests write. Anything
+ * else it is sent is a goal, which stays open until the test ends it with `finish` or `fail`.
  */
 export class FakeDesktop implements Desktop {
-  /** Every request, in order: "look", "act click 1 2", "setMode drive", "close". */
+  /** Every request, in order: "look", "send click 1 2", "setMode drive", "stop", "close". */
   requests: string[] = [];
   current: Mode = "dry-run";
   shot: Shot = SHOT;
-  /** When set, look and act are refused with this sentence. */
+  /** The model goals are sent to. Empty when none is set up. */
+  modelName = "test-model";
+  /** When set, look and send are refused with this sentence. */
   refusal = "";
+  private handlers = new Set<(progress: Progress) => void>();
+  private goal: { resolve: (ending: Ending) => void; reject: (reason: string) => void } | null = null;
 
   sent(prefix: string): string[] {
     return this.requests.filter((request) => request.startsWith(prefix));
@@ -43,9 +48,54 @@ export class FakeDesktop implements Desktop {
     return this.refusal ? Promise.reject(this.refusal) : Promise.resolve(this.shot);
   }
 
-  act(line: string): Promise<Step> {
-    this.requests.push(`act ${line}`);
-    return this.refusal ? Promise.reject(this.refusal) : Promise.resolve(step(line, this.current === "drive", this.shot));
+  model(): Promise<string> {
+    this.requests.push("model");
+    return this.modelName ? Promise.resolve(this.modelName) : Promise.reject("No model is set up. Add OPENROUTER_API_KEY or OPENAI_API_KEY to the .env file.");
+  }
+
+  send(line: string): Promise<Ending | null> {
+    this.requests.push(`send ${line}`);
+    if (this.refusal) return Promise.reject(this.refusal);
+    if (isCommand(line)) {
+      this.tell({ kind: "step", step: step(line, this.current === "drive", this.shot) });
+      return Promise.resolve(null);
+    }
+    return new Promise((resolve, reject) => {
+      this.goal = { resolve, reject };
+    });
+  }
+
+  stop(): Promise<void> {
+    this.requests.push("stop");
+    this.tell({ kind: "stopping" });
+    return Promise.resolve();
+  }
+
+  onProgress(handler: (progress: Progress) => void): () => void {
+    this.handlers.add(handler);
+    return () => void this.handlers.delete(handler);
+  }
+
+  /** Something happens while a goal is worked on. Wrap it in `act`. */
+  tell(progress: Progress): void {
+    for (const handler of this.handlers) handler(progress);
+  }
+
+  /** The goal being worked on ends this way. */
+  finish(ending: Ending): void {
+    this.goal?.resolve(ending);
+    this.goal = null;
+  }
+
+  /** The goal being worked on fails with this sentence. */
+  fail(reason: string): void {
+    this.goal?.reject(reason);
+    this.goal = null;
+  }
+
+  /** How many are listening for progress. */
+  get listeners(): number {
+    return this.handlers.size;
   }
 
   minimize = (): void => {
@@ -57,7 +107,7 @@ export class FakeDesktop implements Desktop {
   };
 }
 
-/** The step the real side would answer with, for `click X Y`, `move X Y` and `type "text"`. */
+/** The step the real side would answer with, for `click X Y`, `move X Y`, `type "text"` and `done "summary"`. */
 export function step(line: string, performed = false, shot: Shot = SHOT): Step {
   const command = read(line);
   if (!("at" in command)) return { line, command, at: null, spot: null, performed };
@@ -72,13 +122,23 @@ export function step(line: string, performed = false, shot: Shot = SHOT): Step {
   };
 }
 
+const POINTED = /^(click|move) (\d+) (\d+)$/;
+const TYPED = /^type "(.*)"$/;
+const DONE = /^done "(.*)"$/;
+
+function isCommand(line: string): boolean {
+  return POINTED.test(line) || TYPED.test(line) || DONE.test(line);
+}
+
 function read(line: string): Command {
-  const pointed = /^(click|move) (\d+) (\d+)$/.exec(line);
+  const pointed = POINTED.exec(line);
   if (pointed) {
     const at = { x: Number(pointed[2]), y: Number(pointed[3]) };
     return pointed[1] === "click" ? { kind: "click", at, button: "left", count: 1 } : { kind: "move", at };
   }
-  const typed = /^type "(.*)"$/.exec(line);
+  const typed = TYPED.exec(line);
   if (typed) return { kind: "type", text: typed[1] };
+  const done = DONE.exec(line);
+  if (done) return { kind: "done", summary: done[1] };
   throw new Error(`The fake desktop does not know the command: ${line}`);
 }
