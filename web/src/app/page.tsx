@@ -1,60 +1,25 @@
 import type { Metadata } from "next";
 import { ArrowDown, ArrowRight } from "lucide-react";
-import { GithubMark } from "@/components/github-mark";
 import { Demo } from "@/components/landing/demo";
 import { Dive } from "@/components/landing/dive";
 import { Faq } from "@/components/landing/faq";
 import { PricingPlans } from "@/components/landing/pricing-plans";
 import { Sheet, Title } from "@/components/landing/sheet";
-import { Wordmark } from "@/components/logo";
 import { SiteFooter } from "@/components/site-footer";
-import { ThemeToggle } from "@/components/theme-toggle";
+import { SiteHeader } from "@/components/site-header";
 import { REPO_URL } from "@/lib/site";
 
 /** The one address search engines should list this page under. */
 export const metadata: Metadata = { alternates: { canonical: "/" } };
 
-const navLink ="rounded-md px-2.5 py-1.5 text-sm text-muted-foreground transition-colors hover:text-foreground";
-
 /**
- * The whole site, for now: the app at work, what it costs, and the questions people ask.
+ * The home page: the app at work, what it costs, and the questions people ask.
  * Each part is a sheet on a grey ground, with few words.
  */
 export default function HomePage() {
   return (
     <div className="min-h-screen overflow-x-hidden">
-      <header className="mx-auto flex max-w-[88rem] items-center gap-6 px-5 py-3.5 sm:px-7">
-        <a href="#" aria-label="opendive home" className="rounded">
-          <Wordmark />
-        </a>
-        <nav className="hidden items-center sm:flex">
-          <a href="#demo" className={navLink}>
-            Demo
-          </a>
-          <a href="#pricing" className={navLink}>
-            Pricing
-          </a>
-          <a href="#faq" className={navLink}>
-            FAQ
-          </a>
-        </nav>
-        <div className="ml-auto flex items-center gap-1.5">
-          <a
-            href={REPO_URL}
-            target="_blank"
-            rel="noopener noreferrer"
-            aria-label="opendive on GitHub"
-            title="GitHub"
-            className="hidden size-9 place-items-center rounded-md text-muted-foreground transition-colors hover:bg-muted hover:text-foreground sm:grid"
-          >
-            <GithubMark size={18} />
-          </a>
-          <ThemeToggle />
-          <a href="#pricing" className="btn btn-ink h-8 px-3 text-[13px]">
-            Get it <ArrowRight size={14} />
-          </a>
-        </div>
-      </header>
+      <SiteHeader />
 
       <main className="space-y-2 px-2 pb-2 sm:space-y-3 sm:px-3 sm:pb-3">
         {/* Hero */}

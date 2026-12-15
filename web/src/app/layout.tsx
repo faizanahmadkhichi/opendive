@@ -20,7 +20,8 @@ export const metadata: Metadata = {
 export default function RootLayout({ children }: { children: React.ReactNode }) {
   return (
     // The theme's class is put on <html> before the page is drawn, so the server's copy differs by it.
-    <html lang="en" suppressHydrationWarning className={`${sans.variable} ${mono.variable} antialiased`}>
+    // Parts of a page are scrolled to softly; a new page opens at its top at once.
+    <html lang="en" data-scroll-behavior="smooth" suppressHydrationWarning className={`${sans.variable} ${mono.variable} antialiased`}>
       <body className="font-sans">
         {/* Light, until the visitor picks dark with the switch in the header. */}
         <ThemeProvider attribute="class" defaultTheme="light" enableSystem={false} disableTransitionOnChange>

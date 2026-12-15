@@ -1,0 +1,56 @@
+import { notFound } from "next/navigation";
+import { CompanyDetails, Mail, TextPage } from "@/components/text-page";
+import { COMPANY } from "@/lib/company";
+import { COMPANY_PAGES, companyPageMetadata } from "@/lib/company-pages";
+
+export const metadata = companyPageMetadata(COMPANY_PAGES.privacy);
+
+/** What this says must match what the app and the site do (src/instrumentation-client.ts). */
+export default function PrivacyPage() {
+  if (!COMPANY) notFound();
+  return (
+    <TextPage title={COMPANY_PAGES.privacy.title} intro="The app sends us nothing. This website records visits." updated="December 15, 2026">
+      <h2>The app</h2>
+      <p>opendive has no accounts and no server of its own. What you ask for, your screen and your voice never come to us.</p>
+      <p>They go to the model provider you chose, with your own key:</p>
+      <ul>
+        <li>
+          <strong>Your screen.</strong> When you ask for something in plain words, each turn sends what you asked and a picture of your main display. Anything visible on it is in the picture, so close what you do not want to send.
+        </li>
+        <li>
+          <strong>Your voice.</strong> What you say while you hold the microphone button, or Ctrl+Space, is sent to be written down.
+        </li>
+      </ul>
+      <p>That provider&apos;s own terms and privacy policy say what it does with them. If you point the app at a model on your own computer, they go there instead.</p>
+
+      <h2>This website</h2>
+      <p>We may record visits with PostHog, a service that stores them for us, to see which pages are read and what is confusing:</p>
+      <ul>
+        <li>the pages you open, and the page you came from;</li>
+        <li>a replay of the visit: what the page showed, and how you scrolled, moved and clicked;</li>
+        <li>your browser, your device and your IP address.</li>
+      </ul>
+      <p>Anything typed into a field is masked. We do not log clicks apart from the replay, and the site has no accounts, so we do not know who you are.</p>
+      <p>No cookie is set. PostHog keeps a random number in your browser&apos;s storage to tell one visitor from another, and the site keeps your choice of light or dark there. Clear the site&apos;s data in your browser to remove both.</p>
+      <p>Turn on &quot;Do Not Track&quot; in your browser and PostHog records nothing.</p>
+      <p>As with any website, the company that hosts this one also receives your IP address when you open a page.</p>
+
+      <h2>If you buy the installer</h2>
+      <p>It is not on sale yet. We plan to take payments through Dodo Payments, and will say here what is collected before sales start.</p>
+
+      <h2>If you write to us</h2>
+      <p>We keep your message and email address to answer you. We do not sell them, or anything else about you.</p>
+
+      <h2>Your rights</h2>
+      <p>
+        You can ask to see, correct or delete what we have about you: <Mail to={COMPANY} />. Visits carry no name, so we may not be able to tell which were yours. You can also complain to the data protection authority where you live.
+      </p>
+
+      <h2>Changes</h2>
+      <p>When something changes, we change this page and its date.</p>
+
+      <h2>Who is responsible</h2>
+      <CompanyDetails company={COMPANY} />
+    </TextPage>
+  );
+}
