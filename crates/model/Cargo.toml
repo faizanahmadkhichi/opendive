@@ -13,6 +13,7 @@ opendive-core.workspace = true
 serde.workspace = true
 serde_json.workspace = true
 ureq = "3"
+url = "2"
 
 [dev-dependencies]
 dotenvy.workspace = true

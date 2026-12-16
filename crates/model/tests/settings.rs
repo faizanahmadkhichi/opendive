@@ -46,7 +46,7 @@ fn a_file_that_is_not_settings_counts_as_none() {
     let file = place("garbage");
     fs::create_dir_all(file.parent().unwrap()).unwrap();
 
-    for garbage in ["", "not json", r#"{"provider":"openai"}"#, r#"{"provider":"other","key":"k"}"#] {
+    for garbage in ["", "not json", r#"{"provider":"openai"}"#, r#"{"provider":"acme","key":"k"}"#] {
         fs::write(&file, garbage).unwrap();
         assert_eq!(Settings::read(&file), None, "{garbage}");
     }
@@ -99,14 +99,14 @@ fn an_empty_model_means_the_usual_one() {
 
 #[test]
 fn a_new_key_is_saved_whatever_was_saved_before() {
-    let changed = Settings::changed(Some(&openai()), Provider::OpenRouter, "or-new-0123456789", "").unwrap();
+    let changed = Settings::changed(Some(&openai()), Provider::OpenRouter, "or-new-0123456789", "", "").unwrap();
 
     assert_eq!(changed, Settings::new(Provider::OpenRouter, "or-new-0123456789", ""));
 }
 
 #[test]
 fn an_empty_key_keeps_the_saved_one_so_the_model_can_change_alone() {
-    let changed = Settings::changed(Some(&openai()), Provider::OpenAi, " ", "another-model").unwrap();
+    let changed = Settings::changed(Some(&openai()), Provider::OpenAi, " ", "another-model", "").unwrap();
 
     assert_eq!(changed.key(), "sk-test-0123456789");
     assert_eq!(changed.model.as_deref(), Some("another-model"));
@@ -114,8 +114,9 @@ fn an_empty_key_keeps_the_saved_one_so_the_model_can_change_alone() {
 
 #[test]
 fn an_empty_key_is_nothing_to_save_without_one_saved_for_that_provider() {
-    assert_eq!(Settings::changed(None, Provider::OpenAi, "", ""), None);
-    assert_eq!(Settings::changed(Some(&openai()), Provider::OpenRouter, "", ""), None);
+    let missing = Err("Paste your key first.");
+    assert_eq!(Settings::changed(None, Provider::OpenAi, "", "", ""), missing);
+    assert_eq!(Settings::changed(Some(&openai()), Provider::OpenRouter, "", "", ""), missing);
 }
 
 #[test]
@@ -161,7 +162,7 @@ fn the_model_named_in_settings_replaces_the_usual_one() {
 #[test]
 fn a_chatgpt_subscription_is_saved_with_no_key() {
     let file = place("chatgpt");
-    let changed = Settings::changed(Some(&openai()), Provider::ChatGpt, "a key left in the box", "").unwrap();
+    let changed = Settings::changed(Some(&openai()), Provider::ChatGpt, "a key left in the box", "", "").unwrap();
 
     changed.save(&file).unwrap();
 
@@ -179,5 +180,99 @@ fn a_chatgpt_subscription_is_never_asked_with_a_key() {
 fn a_chatgpt_subscription_leaves_no_key_to_keep_for_another_provider() {
     let chatgpt = Settings::new(Provider::ChatGpt, "", "");
 
-    assert_eq!(Settings::changed(Some(&chatgpt), Provider::OpenAi, "", ""), None);
+    assert!(Settings::changed(Some(&chatgpt), Provider::OpenAi, "", "", "").is_err());
+}
+
+/// A server of the person's own, set up in the app with nothing saved before.
+fn server(key: &str, address: &str) -> Result<Settings, &'static str> {
+    Settings::changed(None, Provider::Other, key, "local-model", address)
+}
+
+#[test]
+fn a_server_of_ones_own_needs_no_key_and_is_read_back() {
+    let file = place("server");
+    let settings = server("", "http://localhost:1234/v1").unwrap();
+
+    settings.save(&file).unwrap();
+
+    let written: serde_json::Value = serde_json::from_slice(&fs::read(&file).unwrap()).unwrap();
+    assert_eq!(
+        written,
+        serde_json::json!({ "provider": "server", "key": "", "model": "local-model", "address": "http://localhost:1234/v1" })
+    );
+    assert_eq!(Settings::read(&file), Some(settings));
+}
+
+#[test]
+fn a_server_of_ones_own_is_asked_at_its_address() {
+    let keyless = Config::from_settings(&server("", "http://localhost:1234/v1").unwrap()).unwrap();
+    let keyed = Config::from_settings(&server("a-key", "https://models.example.com/v1").unwrap()).unwrap();
+
+    assert_eq!(keyless.provider, Provider::Other);
+    assert_eq!(keyless.url, "http://localhost:1234/v1/chat/completions");
+    assert_eq!(keyless.model, "local-model");
+    assert_eq!(keyless.key(), None);
+    assert_eq!(keyless.speech_url, "http://localhost:1234/v1/audio/transcriptions");
+    assert!(keyless.speech_model.is_some());
+    assert_eq!(keyed.url, "https://models.example.com/v1/chat/completions");
+    assert_eq!(keyed.key(), Some("a-key"));
+}
+
+#[test]
+fn a_server_of_ones_own_needs_its_model_named() {
+    let unnamed = Settings::changed(None, Provider::Other, "", " ", "http://localhost:1234/v1");
+
+    assert_eq!(unnamed, Err("Name the model first."));
+}
+
+#[test]
+fn a_servers_key_is_kept_for_its_own_address_only() {
+    let saved = server("a-key", "https://one.example.com/v1").unwrap();
+    let again = |address| Settings::changed(Some(&saved), Provider::Other, "", "another-model", address).unwrap();
+
+    assert_eq!(again("https://one.example.com/v1/").key(), "a-key");
+    assert_eq!(again("https://two.example.com/v1").key(), "");
+}
+
+#[test]
+fn an_address_is_kept_without_what_the_app_adds_itself() {
+    for (written, kept) in [
+        ("  http://localhost:1234/v1/ ", "http://localhost:1234/v1"),
+        ("http://127.0.0.1:8080", "http://127.0.0.1:8080"),
+        ("http://[::1]:8080/v1", "http://[::1]:8080/v1"),
+        ("https://example.com/v1/chat/completions", "https://example.com/v1"),
+        ("HTTPS://Example.com/api/v1", "https://example.com/api/v1"),
+    ] {
+        assert_eq!(server("", written).unwrap().address.as_deref(), Some(kept), "{written}");
+    }
+}
+
+#[test]
+fn an_address_that_is_not_safe_or_not_whole_is_refused() {
+    for (written, why) in [
+        ("", "Write the server's address"),
+        ("localhost:1234/v1", "Write the address whole"),
+        ("example.com/v1", "Write the address whole"),
+        ("file:///etc/passwd", "Write the address whole"),
+        ("http://192.168.1.5:1234/v1", "Use https://"),
+        ("http://localhost.example.com/v1", "Use https://"),
+        ("https://name:secret@example.com/v1", "Leave the name and password out"),
+        ("https://example.com/v1?key=secret", "Leave out the ?"),
+        ("https://example.com/v1#part", "Leave out the ?"),
+    ] {
+        let refused = server("", written).unwrap_err();
+        assert!(refused.starts_with(why), "{written}: {refused}");
+    }
+}
+
+#[test]
+fn ollama_is_saved_with_its_model_and_no_key() {
+    let choose = |model| Settings::changed(Some(&openai()), Provider::Ollama, "a key left in the box", model, "");
+
+    let settings = choose("qwen3-vl:4b").unwrap();
+
+    assert_eq!(settings, Settings::new(Provider::Ollama, "", "qwen3-vl:4b"));
+    assert_eq!(serde_json::to_value(&settings).unwrap()["provider"], "ollama");
+    assert_eq!(choose(""), Err("Name the model first."));
+    assert!(Config::from_settings(&settings).is_err());
 }

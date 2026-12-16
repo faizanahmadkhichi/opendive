@@ -716,6 +716,47 @@ fn an_ending_is_sent_to_the_app_with_its_reason() {
 }
 
 #[test]
+fn a_model_that_never_answers_with_a_command_ends_the_run_with_what_it_wrote() {
+    let model = FakeModel::replying(["Sure! I can help.", "Let me look.", "I would click Save."]);
+
+    let (ending, events) = run(&mut agent(&model), &mut session(&screen(), &FakeInput::new(), Mode::Drive));
+
+    assert_eq!(ending, Err(Error::Model(ModelError::NotCommands("I would click Save.".into()))));
+    assert_eq!(events.iter().filter(|event| event.starts_with("problem")).count(), 2);
+}
+
+#[test]
+fn a_model_that_writes_nothing_is_said_to_and_ends_the_run_when_it_keeps_at_it() {
+    let model = FakeModel::replying(["", "```\n```", " "]);
+
+    let (ending, events) = run(&mut agent(&model), &mut session(&screen(), &FakeInput::new(), Mode::Drive));
+
+    assert_eq!(ending, Err(Error::Model(ModelError::Blank)));
+    assert_eq!(events[1], "problem an empty reply: The model wrote nothing.");
+}
+
+#[test]
+fn a_command_between_two_slips_lets_the_run_go_on() {
+    let model = FakeModel::replying(["", "", "wait 1", "", "", "done \"Finished.\""]);
+
+    let (ending, _) = run(&mut agent(&model), &mut session(&screen(), &FakeInput::new(), Mode::Drive));
+
+    assert!(matches!(ending, Ok(Ending::Done { .. })));
+}
+
+#[test]
+fn in_dry_run_a_reply_with_no_command_is_said_at_once() {
+    let long = "x".repeat(500);
+    let model = FakeModel::replying(["", &long]);
+    let mut agent = agent(&model);
+    let mut session = session(&screen(), &FakeInput::new(), Mode::DryRun);
+
+    assert_eq!(run(&mut agent, &mut session).0, Err(Error::Model(ModelError::Blank)));
+    let error = run(&mut agent, &mut session).0.unwrap_err().to_string();
+    assert!(error.ends_with("x…") && error.len() < 250, "{error}");
+}
+
+#[test]
 fn the_screen_is_looked_at_after_something_was_opened_before_anything_else_is_done() {
     let (screen, input, launcher) = (screen(), FakeInput::new(), FakeLauncher::new(["Notepad"]));
     let model = FakeModel::replying(["open notepad\ntype \"hello\"", "done \"Opened it.\""]);

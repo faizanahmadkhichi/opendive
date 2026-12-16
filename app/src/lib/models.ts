@@ -1,7 +1,7 @@
 import type { Offered, ProviderName } from "@/lib/desktop";
 
-/** The providers asked with a key. The models of a ChatGPT subscription depend on the plan, so Codex lists them. */
-export type KeyProvider = Exclude<ProviderName, "chatgpt">;
+/** The providers with a list of models here. Codex and Ollama list their own, and a server's model is written by hand. */
+export type KeyProvider = "openrouter" | "openai";
 
 /**
  * The models offered by name for each provider. All of them read pictures and answer over the chat API.
@@ -27,6 +27,8 @@ export const MODELS: Record<KeyProvider, Offered[]> = {
     { value: "gpt-6-luna", label: "GPT-6 Luna" },
   ],
 };
+
+export const isKeyProvider = (provider: ProviderName): provider is KeyProvider => provider in MODELS;
 
 /** Whether `model` is one the list offers, so it need not be written by hand. */
 export const isListed = (provider: KeyProvider, model: string) => MODELS[provider].some((each) => each.value === model);

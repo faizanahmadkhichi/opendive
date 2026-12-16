@@ -1,4 +1,4 @@
-import type { CodexState, Command, Desktop, Ending, Mode, Opening, Progress, ProviderName, Settings, Shortcut, Shot, Spent, Step } from "@/lib/desktop";
+import type { CodexState, Command, Desktop, Ending, Mode, OllamaState, Opening, Progress, ProviderName, Settings, Shortcut, Shot, Spent, Step } from "@/lib/desktop";
 
 /** A 1×1 picture, so tests never hold a real screenshot. */
 const PIXEL = "data:image/gif;base64,R0lGODlhAQABAAAAACH5BAEKAAEALAAAAAABAAEAAAICTAEAOw==";
@@ -30,6 +30,8 @@ export class FakeDesktop implements Desktop {
   savedKey = "";
   /** What Codex says of itself. Nothing while it has not answered. */
   codex: CodexState | null = { state: "missing" };
+  /** What Ollama says of itself. */
+  ollama: OllamaState = { state: "missing" };
   /** The version that came after this one. Empty when this is the newest. */
   newer = "";
   /** Everything spent so far. */
@@ -79,20 +81,20 @@ export class FakeDesktop implements Desktop {
     return Promise.resolve(this.saved);
   }
 
-  /** Saves as the real side does: an empty key keeps the one saved for that provider. The model in use becomes the one named, or the provider's usual one. */
-  saveSettings({ provider, key, model }: { provider: ProviderName; key: string; model: string }): Promise<void> {
+  /** Saves as the real side does: an empty key keeps the one saved for that provider, and a server needs none. The model in use becomes the one named, or the provider's usual one. */
+  saveSettings({ provider, key, model, address }: { provider: ProviderName; key: string; model: string; address: string }): Promise<void> {
     this.requests.push(`saveSettings ${provider}`);
     if (this.noSaving) return Promise.reject(this.noSaving);
-    if (provider === "chatgpt") {
+    if (provider === "chatgpt" || provider === "ollama") {
       this.savedKey = "";
-      this.saved = { provider, model, keyEnd: "" };
+      this.saved = { provider, model, keyEnd: "", address: "" };
       this.modelName = model || "ChatGPT";
       return Promise.resolve();
     }
     const kept = this.saved?.provider === provider ? this.savedKey : "";
     this.savedKey = key.trim() || kept;
-    if (!this.savedKey) return Promise.reject("Paste your key first.");
-    this.saved = { provider, model: model.trim(), keyEnd: this.savedKey.slice(-4) };
+    if (!this.savedKey && provider !== "server") return Promise.reject("Paste your key first.");
+    this.saved = { provider, model: model.trim(), keyEnd: this.savedKey.slice(-4), address: address.trim() };
     this.modelName = model.trim() || `usual-${provider}-model`;
     return Promise.resolve();
   }
@@ -100,6 +102,11 @@ export class FakeDesktop implements Desktop {
   codexState(): Promise<CodexState> {
     this.requests.push("codexState");
     return this.codex ? Promise.resolve(this.codex) : new Promise(() => {});
+  }
+
+  ollamaState(): Promise<OllamaState> {
+    this.requests.push("ollamaState");
+    return Promise.resolve(this.ollama);
   }
 
   forgetSettings(): Promise<void> {

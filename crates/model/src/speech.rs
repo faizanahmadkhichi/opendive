@@ -6,9 +6,9 @@
 use opendive_core::{ModelError, Sound};
 use serde_json::Value;
 
-use crate::config::{Config, SPEECH_MODEL};
+use crate::config::{Config, Provider, SPEECH_MODEL};
 use crate::spent::{OnSpent, Spent};
-use crate::transport::{HttpTransport, Transport};
+use crate::transport::{Answer, HttpTransport, Transport};
 
 /// The line between the parts of the form. It only has to be something the parts never hold,
 /// and sound does not spell out this many letters by chance.
@@ -49,19 +49,32 @@ impl<T: Transport> SpeechModel<T> {
         self
     }
 
+    /// Asks a server of the person's own whether it has speech at all: many have only chat, and
+    /// nobody should speak to one for nothing. The known providers are not asked.
+    ///
+    /// The form is sent with no sound in it, so no model is run. A server that has speech says the
+    /// sound is missing, and one that has none says there is nothing at this address.
+    pub fn check(&self) -> Result<(), ModelError> {
+        if self.config.provider != Provider::Other {
+            return Ok(());
+        }
+        let answer = self.send(&form(&self.model, None))?;
+        match answer.status {
+            // Some servers answer 200 with an error inside where they have nothing.
+            200..300 | 404 | 405 | 501 => Err(ModelError::NoVoice(match answer.json() {
+                Err(ModelError::Refused { message, .. } | ModelError::Unreadable(message)) => message,
+                _ => "it took speech with no sound in it".to_owned(),
+            })),
+            401 | 403 => answer.json().map(drop),
+            _ => Ok(()),
+        }
+    }
+
     /// The words said in `sound`. Empty when the model heard none.
     pub fn words(&self, sound: &Sound) -> Result<String, ModelError> {
-        let answer = self
-            .transport
-            .post(
-                &self.config.speech_url,
-                self.config.key(),
-                &format!("multipart/form-data; boundary={BOUNDARY}"),
-                &form(&self.model, &sound.wav()),
-            )
-            .map_err(ModelError::Unreachable)?;
+        let answer = self.send(&form(&self.model, Some(&sound.wav())))?;
         let body = answer.json()?;
-        if let Some(spent) = Spent::on(&body) {
+        if let Some(spent) = Spent::on(&body, self.config.provider) {
             (self.on_spent)(spent);
         }
         body.get("text")
@@ -69,19 +82,28 @@ impl<T: Transport> SpeechModel<T> {
             .map(|text| text.trim().to_owned())
             .ok_or_else(|| answer.unreadable())
     }
+
+    fn send(&self, form: &[u8]) -> Result<Answer, ModelError> {
+        let content_type = format!("multipart/form-data; boundary={BOUNDARY}");
+        self.transport
+            .post(&self.config.speech_url, self.config.key(), &content_type, form)
+            .map_err(ModelError::Unreachable)
+    }
 }
 
 /// The form a speech endpoint takes: the name of the model, and the sound as a file.
-fn form(model: &str, wav: &[u8]) -> Vec<u8> {
-    let mut form = Vec::with_capacity(wav.len() + 512);
-    form.extend_from_slice(format!("--{BOUNDARY}\r\nContent-Disposition: form-data; name=\"model\"\r\n\r\n{model}\r\n").as_bytes());
-    form.extend_from_slice(
-        format!(
-            "--{BOUNDARY}\r\nContent-Disposition: form-data; name=\"file\"; filename=\"speech.wav\"\r\nContent-Type: audio/wav\r\n\r\n"
-        )
-        .as_bytes(),
-    );
-    form.extend_from_slice(wav);
-    form.extend_from_slice(format!("\r\n--{BOUNDARY}--\r\n").as_bytes());
+fn form(model: &str, wav: Option<&[u8]>) -> Vec<u8> {
+    let mut form = format!("--{BOUNDARY}\r\nContent-Disposition: form-data; name=\"model\"\r\n\r\n{model}\r\n").into_bytes();
+    if let Some(wav) = wav {
+        form.extend_from_slice(
+            format!(
+                "--{BOUNDARY}\r\nContent-Disposition: form-data; name=\"file\"; filename=\"speech.wav\"\r\nContent-Type: audio/wav\r\n\r\n"
+            )
+            .as_bytes(),
+        );
+        form.extend_from_slice(wav);
+        form.extend_from_slice(b"\r\n");
+    }
+    form.extend_from_slice(format!("--{BOUNDARY}--\r\n").as_bytes());
     form
 }

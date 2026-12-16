@@ -7,7 +7,8 @@ use std::path::Path;
 
 use serde::{Deserialize, Serialize};
 
-use crate::config::{MODEL, PROVIDER, Provider};
+use crate::address;
+use crate::config::{BASE_URL, MODEL, PROVIDER, Provider, SPEECH_MODEL, USUAL_SPEECH_MODEL};
 use crate::shortcut::{self, SHORTCUT};
 
 /// The fewest characters a key must have for its end to be shown: the end of a shorter one
@@ -20,11 +21,14 @@ const SHOWN: usize = 4;
 #[derive(Clone, PartialEq, Eq, Serialize, Deserialize)]
 pub struct Settings {
     pub provider: Provider,
-    /// Empty for a ChatGPT subscription, which has none.
+    /// Empty for a ChatGPT subscription and Ollama, which have none, and for a server that wants none.
     key: String,
     /// The model to use. Nothing means the provider's usual one.
     #[serde(default, skip_serializing_if = "Option::is_none")]
     pub model: Option<String>,
+    /// Where the person's own server is. Only a setup for one has it.
+    #[serde(default, skip_serializing_if = "Option::is_none")]
+    pub address: Option<String>,
 }
 
 impl Settings {
@@ -35,22 +39,40 @@ impl Settings {
             provider,
             key: key.trim().to_owned(),
             model: (!model.is_empty()).then(|| model.to_owned()),
+            address: None,
         }
     }
 
-    /// What is saved next, when the person chose `provider`, wrote `key` and named `model`.
+    /// What is saved next, when the person chose `provider`, wrote `key` and named `model`, and
+    /// wrote `address` for a server of their own. `Err` is what is missing, in words for them.
     ///
     /// The key is not shown again once it is saved, so an empty `key` keeps the saved one:
     /// the model can be changed without pasting the key again. A key saved for another
-    /// provider is no use, and then there is nothing to save. A ChatGPT
-    /// subscription needs no key, and one written for it is not kept.
-    pub fn changed(saved: Option<&Self>, provider: Provider, key: &str, model: &str) -> Option<Self> {
-        let key = match key.trim() {
-            _ if provider == Provider::ChatGpt => "",
-            "" => saved.filter(|saved| saved.provider == provider)?.key(),
-            key => key,
+    /// provider, or for a server at another address, is never sent to this one. A ChatGPT
+    /// subscription and Ollama need no key, and one written for them is not kept.
+    pub fn changed(saved: Option<&Self>, provider: Provider, key: &str, model: &str, address: &str) -> Result<Self, &'static str> {
+        let address = match provider {
+            Provider::Other => Some(address::checked(address)?),
+            _ => None,
         };
-        Some(Self::new(provider, key, model))
+        let kept = saved
+            .filter(|saved| saved.provider == provider && saved.address == address)
+            .map(Self::key);
+        let key = match (key.trim(), provider) {
+            (_, Provider::ChatGpt | Provider::Ollama) => "",
+            // Many servers of one's own want no key.
+            ("", Provider::Other) => kept.unwrap_or_default(),
+            ("", _) => kept.ok_or("Paste your key first.")?,
+            (key, _) => key,
+        };
+        let settings = Self {
+            address,
+            ..Self::new(provider, key, model)
+        };
+        if matches!(provider, Provider::Other | Provider::Ollama) && settings.model.is_none() {
+            return Err("Name the model first.");
+        }
+        Ok(settings)
     }
 
     pub fn key(&self) -> &str {
@@ -72,6 +94,8 @@ impl Settings {
         match name {
             PROVIDER => Some(self.provider.name().to_owned()),
             MODEL => self.model.clone(),
+            BASE_URL => self.address.clone(),
+            SPEECH_MODEL if self.provider == Provider::Other => Some(USUAL_SPEECH_MODEL.to_owned()),
             name if name == self.provider.key_name() => Some(self.key.clone()),
             _ => None,
         }
@@ -126,6 +150,7 @@ impl fmt::Debug for Settings {
             .field("provider", &self.provider)
             .field("key", &"<hidden>")
             .field("model", &self.model)
+            .field("address", &self.address)
             .finish()
     }
 }
