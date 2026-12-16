@@ -243,6 +243,10 @@ export function SettingsView({ desktop, onDone }: { desktop: Desktop; /** Back t
       {/* What was spent was spent on keys. A subscription and a model of one's own add nothing to it. */}
       {spent && isKeyProvider(provider) && <p className="mt-1 px-2 text-[12px] leading-snug text-muted-foreground tabular-nums select-text">Spent through opendive on this computer: {spent}.</p>}
       <ShortcutSetting desktop={desktop} />
+      <div className="mt-3 flex items-center rounded-2xl bg-surface px-4 py-3 shadow-float">
+        <span className="flex-1 text-[12px] font-medium">Log, kept on this computer</span>
+        <Button onClick={() => void desktop.openLogs().catch((failure: unknown) => setError(messageOf(failure)))}>Open</Button>
+      </div>
     </section>
   );
 }

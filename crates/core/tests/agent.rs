@@ -26,8 +26,15 @@ fn agent(model: &FakeModel) -> Agent<FakeModel> {
 /// Runs a goal and keeps each event as one line: "asking 1", "aim click 5 5", "step click 5 5", "problem …".
 fn run(agent: &mut Agent<FakeModel>, session: &mut Session<FakeScreen, FakeInput>) -> (Result<Ending, Error>, Vec<String>) {
     let mut events = Vec::new();
-    let ending = agent.run(session, "open the settings", |event| events.push(told(event)));
+    let ending = agent.run(session, "open the settings", |event| keep(&mut events, event));
     (ending, events)
+}
+
+/// Every event but that the model answered, which is said of every turn and has a test of its own.
+fn keep(events: &mut Vec<String>, event: Event<'_>) {
+    if event != Event::Replied {
+        events.push(told(event));
+    }
 }
 
 fn told(event: Event<'_>) -> String {
@@ -35,7 +42,8 @@ fn told(event: Event<'_>) -> String {
         Event::Asking { turn } => format!("asking {turn}"),
         Event::Aim(step) => format!("aim {}", step.line),
         Event::Step(step) => format!("step {}{}", step.line, if step.performed { "" } else { " (shown)" }),
-        Event::Problem { line, message } => format!("problem {line}: {message}"),
+        Event::Problem { line, error } => format!("problem {line}: {error}"),
+        Event::Replied => "replied".to_owned(),
         Event::Waiting => "waiting".to_owned(),
         Event::Approval { danger, .. } => format!("approval {}", danger.question),
         Event::Answered { yes } => format!("answered {}", if yes { "yes" } else { "no" }),
@@ -482,7 +490,7 @@ fn it_waits_while_the_person_has_the_mouse_and_then_looks_again() {
         if matches!(event, Event::Step(step) if step.line == "click 10 10") {
             person.nudge(Point::new(500, 400));
         }
-        events.push(told(event));
+        keep(&mut events, event);
     });
 
     assert!(matches!(ending, Ok(Ending::Done { .. })));
@@ -618,7 +626,7 @@ fn the_mouse_moved_between_turns_is_waited_for_before_the_screen_is_looked_at() 
 
     agent
         .run(&mut session(&screen, &input, Mode::Drive), "click both", |event| {
-            events.push(told(event))
+            keep(&mut events, event);
         })
         .unwrap();
 
@@ -734,7 +742,10 @@ fn a_model_that_writes_nothing_is_said_to_and_ends_the_run_when_it_keeps_at_it()
     let (ending, events) = run(&mut agent(&model), &mut session(&screen(), &FakeInput::new(), Mode::Drive));
 
     assert_eq!(ending, Err(Error::Model(ModelError::Blank)));
-    assert_eq!(events[1], "problem an empty reply: The model wrote nothing.");
+    assert_eq!(
+        events[1],
+        "problem an empty reply: The model sent back an empty reply. Try again, or choose another model."
+    );
 }
 
 #[test]
@@ -789,4 +800,18 @@ fn a_name_that_is_not_installed_goes_back_to_the_model() {
         ["open gmail (not carried out: no app called \"gmail\" is installed, and it is not an address.)"]
     );
     assert_eq!(launcher.opened(), [Thing::Address("https://mail.google.com".into())]);
+}
+
+#[test]
+fn each_answer_of_the_model_is_told_of_before_it_is_carried_out() {
+    let model = FakeModel::replying(["wait 5", "done \"Finished.\""]);
+    let mut events = Vec::new();
+
+    agent(&model)
+        .run(&mut session(&screen(), &FakeInput::new(), Mode::Drive), "wait", |event| {
+            events.push(told(event));
+        })
+        .unwrap();
+
+    assert_eq!(events[..4], ["asking 1", "replied", "aim wait 5", "step wait 5"]);
 }

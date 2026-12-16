@@ -15,6 +15,7 @@ pub mod frame;
 pub mod gate;
 pub mod geometry;
 pub mod launch;
+pub mod log;
 pub mod model;
 pub mod phrases;
 pub mod prompt;

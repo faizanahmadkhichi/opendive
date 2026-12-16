@@ -121,9 +121,10 @@ function SpentLine({ text }: { text: string }) {
 function NoteLine({ text, about }: { text: string; about?: string }) {
   return (
     <>
-      <CircleSlash size={14} className="shrink-0 text-ink-quiet" />
-      <span title={about} className="min-w-0 flex-1 truncate text-muted-foreground">
-        {text}
+      <CircleSlash size={14} className={clsx("shrink-0 text-ink-quiet", about && "mt-0.5 self-start")} />
+      <span className="min-w-0 flex-1 text-muted-foreground">
+        <span className="block truncate">{text}</span>
+        {about && <span className="block text-[11.5px] leading-snug break-words text-ink-quiet select-text">{about}</span>}
       </span>
     </>
   );

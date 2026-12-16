@@ -431,7 +431,10 @@ fn not_allowed(kind: &str) -> ModelError {
 /// Why Codex failed. Its message may be the JSON its own server answered with.
 fn reason(error: &Value) -> String {
     let Some(message) = error["message"].as_str() else {
-        return "it gave no reason.".to_owned();
+        return match error {
+            Value::Null => "it ended the turn without an answer and did not say why.".to_owned(),
+            error => format!("it failed with {error}."),
+        };
     };
     let inside: Value = serde_json::from_str(message).unwrap_or_default();
     let said = inside.pointer("/error/message").or_else(|| inside.get("detail"));

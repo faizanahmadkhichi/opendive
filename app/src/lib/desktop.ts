@@ -166,6 +166,8 @@ export interface Desktop {
   getVoice(): Promise<boolean>;
   /** Ends the download of the voice file. */
   cancelVoice(): Promise<void>;
+  /** Opens the folder the log is in. Rejects with why it could not. */
+  openLogs(): Promise<void>;
   /** Closes the microphone. */
   stopListening(): Promise<void>;
   /** Calls `handler` as things happen. Returns how to stop listening. */
@@ -183,5 +185,5 @@ export type Subscribe = (handler: (step: Step) => void) => () => void;
 export function messageOf(error: unknown): string {
   if (typeof error === "string" && error) return error;
   if (error instanceof Error && error.message) return error.message;
-  return "Something went wrong.";
+  return "It failed without saying why. The log in the settings may tell.";
 }

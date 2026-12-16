@@ -296,14 +296,13 @@ describe("Panel", () => {
       expect(field().value).toBe("");
     });
 
-    it("lists a line that was skipped, with why behind it", async () => {
+    it("lists a line that was skipped, with why under it", async () => {
       await start();
       await run("open the settings");
 
       await tell({ kind: "problem", line: "press enter", message: '"press" is not a command.' });
 
-      expect(steps()).toEqual(["Skipped: press enter"]);
-      expect(drawn.box.querySelector('ol[aria-label="Steps"] [title]')!.getAttribute("title")).toBe('"press" is not a command.');
+      expect(steps()).toEqual(['Skipped: press enter"press" is not a command.']);
     });
 
     it("shows why the goal failed and puts it back in the box", async () => {
@@ -891,6 +890,18 @@ describe("Panel", () => {
       await open();
 
       expect(settings()!.textContent).toContain("Spent through opendive on this computer: $1.0234 and 1,200 tokens.");
+    });
+
+    it("opens the folder of the log, or says why it could not", async () => {
+      await start();
+      await open();
+
+      await click(button("Open"));
+      expect(desktop.sent("openLogs")).toEqual(["openLogs"]);
+
+      desktop.refusal = "The folder could not be opened.";
+      await click(button("Open"));
+      expect(settings()!.textContent).toContain("The folder could not be opened.");
     });
 
     it("starts empty when nothing is saved, and cannot be saved without a key", async () => {

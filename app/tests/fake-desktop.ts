@@ -191,6 +191,11 @@ export class FakeDesktop implements Desktop {
     return Promise.resolve();
   }
 
+  openLogs(): Promise<void> {
+    this.requests.push("openLogs");
+    return this.refusal ? Promise.reject(this.refusal) : Promise.resolve();
+  }
+
   /** The voice file is here. Wrap it in `act`. */
   voiceCame(): void {
     this.noVoice = false;

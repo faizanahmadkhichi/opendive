@@ -395,7 +395,7 @@ impl Run {
                     events.push(if yes { "yes" } else { "no" }.to_owned());
                 }
                 Event::Waiting => events.push("waiting".to_owned()),
-                Event::Problem { message, .. } => events.push(message.to_owned()),
+                Event::Problem { error, .. } => events.push(error.to_string()),
                 _ => {}
             })
             .unwrap();

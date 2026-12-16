@@ -1,6 +1,7 @@
 //! What the panel can ask for. Each command is a few lines around a [`Session`] or an [`Agent`]:
 //! the work, and its tests, are in `opendive-core`. `app/src/lib/tauri.ts` is the other end.
 
+use std::panic::{AssertUnwindSafe, catch_unwind};
 use std::path::PathBuf;
 use std::sync::atomic::{AtomicBool, Ordering};
 use std::sync::{Arc, Mutex, MutexGuard, PoisonError, mpsc};
@@ -9,18 +10,19 @@ use std::time::{Duration, Instant};
 
 use base64::Engine;
 use base64::engine::general_purpose::STANDARD;
+use opendive_core::log as words;
 use opendive_core::{
-    Agent, Command, Consent, Display, Ending, Error, Event, Executor, FRAME_WIDTH, Mode, Model, Phrases, Said, Session, Size, Sound, Step,
-    Stop, Written,
+    Agent, Command, Consent, Display, Ending, Error, Event, Executor, FRAME_WIDTH, Mode, Model, ModelError, Phrases, Said, Session, Size,
+    Sound, Step, Stop, Written,
 };
 use opendive_model::{ChatModel, CodexModel, Config, OllamaModel, Provider, Settings, SpeechModel, Spent, codex, ollama, update};
-use opendive_platform::{Listening, SystemControls, SystemInput, SystemLauncher, SystemScreen};
+use opendive_platform::{Listening, SystemControls, SystemInput, SystemLauncher, SystemScreen, system};
 use opendive_whisper::{Whisper, download};
 use serde::Serialize;
 use tauri::{AppHandle, Emitter, Manager, State, UserAttentionType};
 use tauri_plugin_opener::OpenerExt;
 
-use crate::{PANEL, overlay, panel, stop_key, summon, tray};
+use crate::{PANEL, log, overlay, panel, stop_key, summon, tray};
 
 /// How finely the panel's copy of the picture is kept, from 1 to 100.
 const PREVIEW_QUALITY: u8 = 72;
@@ -312,18 +314,23 @@ fn saved(app: &AppHandle) -> Option<Settings> {
 /// The setup for a server that takes the chat API: what was saved in the app or, with nothing saved,
 /// the environment, which a `.env` file fills.
 fn config(saved: Option<&Settings>) -> Result<Config, String> {
-    match saved {
+    let config = match saved {
         Some(settings) => Config::from_settings(settings),
         None => Config::from_process(),
     }
-    .map_err(|error| error.to_string())
+    .map_err(|error| error.to_string())?;
+    log::hide(config.key().unwrap_or_default());
+    Ok(config)
 }
 
 // `async` keeps capturing and encoding off the thread that draws the windows.
 #[tauri::command(async)]
 pub fn look(desk: State<'_, Desk>) -> Result<Shot, String> {
     let started = Instant::now();
-    let frame = desk.session().look(FRAME_WIDTH).map_err(|error| error.to_string())?;
+    let frame = desk
+        .session()
+        .look(FRAME_WIDTH)
+        .map_err(|error| failed("looking at the screen", &error))?;
     let took_ms = u64::try_from(started.elapsed().as_millis()).unwrap_or(u64::MAX);
     let jpeg = frame.jpeg(PREVIEW_QUALITY).map_err(|error| error.to_string())?;
     Ok(Shot {
@@ -346,16 +353,17 @@ pub fn send(app: AppHandle, desk: State<'_, Desk>, line: String) -> Result<Optio
     match Written::read(line) {
         Written::Command(_) => {
             // The overlay shows where the pointer is going before anything moves.
-            let aim = session.plan(line).map_err(|error| error.to_string())?;
+            let aim = session.plan(line).map_err(|error| failed("a command by hand", &error))?;
             show(&app, &aim);
             match session.act(line) {
                 Ok(step) => {
+                    log::write(&format!("by hand: {}", words::step(&step)));
                     took(&app, &step);
                     return Ok(None);
                 }
                 // `open the report and print it` is a goal: nothing is installed by that name.
                 Err(Error::Open(error)) => unopened = Some(error.to_string()),
-                Err(error) => return Err(error.to_string()),
+                Err(error) => return Err(failed("a command by hand", &error)),
             }
         }
         // A slip of the hand is answered here: no picture of the screen is sent anywhere for it.
@@ -363,7 +371,10 @@ pub fn send(app: AppHandle, desk: State<'_, Desk>, line: String) -> Result<Optio
         Written::Goal => {}
     }
 
-    let model: Box<dyn Model> = match saved(&app) {
+    let saved = saved(&app);
+    let provider = saved.as_ref().map(|settings| settings.provider);
+    let mut name = saved.as_ref().and_then(|settings| settings.model.clone());
+    let model: Box<dyn Model> = match saved {
         // Nothing is counted as spent: a subscription has no price for one answer, and a model on
         // this computer has none at all.
         Some(settings) if settings.provider == Provider::ChatGpt => {
@@ -372,12 +383,21 @@ pub fn send(app: AppHandle, desk: State<'_, Desk>, line: String) -> Result<Optio
         Some(settings) if settings.provider == Provider::Ollama => Box::new(OllamaModel::installed(settings.model.unwrap_or_default())),
         saved => {
             let counted = app.clone();
-            Box::new(
-                ChatModel::over_http(config(saved.as_ref()).map_err(|missing| unopened.unwrap_or(missing))?)
-                    .with_spent(move |spent| count(&counted, spent)),
-            )
+            let config = config(saved.as_ref()).map_err(|missing| {
+                log::write(&format!("no goal was started: {}", words::reason(&missing)));
+                unopened.unwrap_or(missing)
+            })?;
+            name = Some(config.model.clone());
+            Box::new(ChatModel::over_http(config).with_spent(move |spent| count(&counted, spent)))
         }
     };
+    log::write(&format!(
+        "goal \"{}\", {:?}, through {}, model {}",
+        words::goal(line),
+        session.mode(),
+        provider.map_or("the .env file".to_owned(), |provider| format!("{provider:?}")),
+        name.as_deref().unwrap_or("the usual one"),
+    ));
     // Esc stops the run from anywhere, for as long as the run lasts.
     let stop_key = stop_key::Held::take(&app);
     let esc = stop_key.works();
@@ -386,8 +406,13 @@ pub fn send(app: AppHandle, desk: State<'_, Desk>, line: String) -> Result<Optio
         .with_stop(desk.stop.clone())
         .with_said(desk.said.clone())
         .with_consent(desk.consent.clone());
-    agent
-        .run(&mut session, line, |event| match event {
+    let mut last = Instant::now();
+    let on = |event: Event<'_>| {
+        let after = std::mem::replace(&mut last, Instant::now()).elapsed();
+        if let Some(line) = log::event(&event, after) {
+            log::write(&line);
+        }
+        match event {
             Event::Asking { turn } => tell(&app, Progress::Asking { turn, esc }),
             Event::Aim(step) => show(&app, step),
             Event::Step(step) => {
@@ -396,7 +421,10 @@ pub fn send(app: AppHandle, desk: State<'_, Desk>, line: String) -> Result<Optio
                     call(&app);
                 }
             }
-            Event::Problem { line, message } => tell(&app, Progress::Problem { line, message }),
+            Event::Problem { line, error } => {
+                let message = &error.to_string();
+                tell(&app, Progress::Problem { line, message });
+            }
             Event::Waiting => tell(&app, Progress::Waiting),
             Event::Approval { question, danger } => {
                 tell(
@@ -410,10 +438,14 @@ pub fn send(app: AppHandle, desk: State<'_, Desk>, line: String) -> Result<Optio
                 panel::raise(&app);
                 call(&app);
             }
-            Event::Answered { .. } => {}
-        })
-        .map(Some)
-        .map_err(|error| error.to_string())
+            Event::Replied | Event::Answered { .. } => {}
+        }
+    };
+    // Without this the panel would never hear how a run ended that broke.
+    let ending = catch_unwind(AssertUnwindSafe(|| agent.run(&mut session, line, on)))
+        .map_err(|_| "opendive itself failed, so this goal was left. The log says where.".to_owned())?;
+    log::write(&log::ending(&ending));
+    ending.map(Some).map_err(|error| error.to_string())
 }
 
 /// Says more to the goal being worked on: the model is shown it on its next turn. False when no
@@ -421,6 +453,34 @@ pub fn send(app: AppHandle, desk: State<'_, Desk>, line: String) -> Result<Optio
 #[tauri::command]
 pub fn steer(desk: State<'_, Desk>, line: String) -> bool {
     desk.said.say(line.trim())
+}
+
+/// Starts the log, with what it takes to read it.
+pub fn start_log(app: &AppHandle) {
+    if let Ok(folder) = log_folder(app) {
+        log::start(&folder, &format!("opendive {} on {}", env!("CARGO_PKG_VERSION"), system()));
+    }
+}
+
+/// Opens the folder the log is in.
+#[tauri::command]
+pub fn open_logs(app: AppHandle) -> Result<(), String> {
+    app.opener()
+        .open_path(log_folder(&app)?.to_string_lossy(), None::<&str>)
+        .map_err(|error| format!("The folder could not be opened: {error}"))
+}
+
+fn log_folder(app: &AppHandle) -> Result<PathBuf, String> {
+    app.path()
+        .app_local_data_dir()
+        .map(|folder| folder.join("logs"))
+        .map_err(|error| format!("The folder for the log was not found: {error}"))
+}
+
+/// Writes down why something other than a goal failed, and words it for the person.
+fn failed(what: &str, error: &Error) -> String {
+    log::write(&format!("{what} failed: {}", words::error(error)));
+    error.to_string()
 }
 
 /// Says yes to one risky step, by the number of its question.
@@ -450,7 +510,11 @@ pub fn listen(app: AppHandle, desk: State<'_, Desk>, languages: Vec<String>) -> 
         move || {
             let listening = match Listening::start() {
                 Ok(listening) => listening,
-                Err(error) => return drop(opened.send(Err(error.to_string()))),
+                Err(error) => {
+                    let error = error.to_string();
+                    log::write(&format!("the microphone failed: {}", words::reason(&error)));
+                    return drop(opened.send(Err(error)));
+                }
             };
             let _ = opened.send(Ok(()));
             let mut phrases = Phrases::default();
@@ -496,7 +560,11 @@ pub fn get_voice(app: AppHandle, desk: State<'_, Desk>) -> Result<bool, String> 
             tell(&app, Progress::Fetching { percent });
         }
     })
-    .map_err(|error| error.to_string())
+    .map_err(|error| {
+        let error = error.to_string();
+        log::write(&format!("the voice download failed: {}", words::reason(&error)));
+        error
+    })
 }
 
 /// Ends the download of the voice file, of which nothing is kept.
@@ -522,12 +590,13 @@ fn writer(app: &AppHandle, languages: &[String]) -> Result<Option<Writer>, Strin
         Some(Provider::Ollama) => return Err(NO_VOICE_YET.to_owned()),
         _ => {}
     }
+    let unheard = |error: ModelError| failed("writing down speech", &error.into());
     let counted = app.clone();
     let model = SpeechModel::over_http(config(saved.as_ref())?)
-        .map_err(|error| error.to_string())?
+        .map_err(unheard)?
         .with_spent(move |spent| count(&counted, spent));
-    model.check().map_err(|error| error.to_string())?;
-    Ok(Some(Box::new(move |sound| model.words(sound).map_err(|error| error.to_string()))))
+    model.check().map_err(unheard)?;
+    Ok(Some(Box::new(move |sound| model.words(sound).map_err(unheard))))
 }
 
 /// Where the voice file is kept: beside what else belongs to this computer alone, because it is large.

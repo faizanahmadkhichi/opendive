@@ -144,12 +144,14 @@ impl Consent {
 pub enum Event<'a> {
     /// The screen is being looked at and the model asked. Turns count from 1.
     Asking { turn: usize },
+    /// The model answered the turn.
+    Replied,
     /// Where the next command will act, before it does.
     Aim(&'a Step),
     /// A command, carried out or in dry-run only shown.
     Step(&'a Step),
     /// A line that could not be carried out. The model is told, and tries again next turn.
-    Problem { line: &'a str, message: &'a str },
+    Problem { line: &'a str, error: &'a Error },
     /// The person has taken the mouse. Nothing is done until they have let go of it.
     Waiting,
     /// The next command is risky. It is left until the person says yes, with [`Consent::give`] and
@@ -286,6 +288,7 @@ impl<M: Model> Agent<M> {
                 return Ok(Ending::Stopped);
             }
             let reply = reply?;
+            on(Event::Replied);
 
             match no_command(&reply) {
                 None => lost = 0,
@@ -380,7 +383,7 @@ impl<M: Model> Agent<M> {
             if results.is_empty() {
                 on(Event::Problem {
                     line: "an empty reply",
-                    message: "The model wrote nothing.",
+                    error: &ModelError::Blank.into(),
                 });
                 results.push("(the reply had no command in it)".to_owned());
             }
@@ -515,9 +518,8 @@ fn is_for_the_person(line: &str) -> bool {
 
 /// Tells that a line could not be carried out, and words it for the model.
 fn left_out(line: &str, error: &Error, on: &mut impl FnMut(Event<'_>)) -> String {
-    let message = error.to_string();
-    on(Event::Problem { line, message: &message });
-    format!("{line} (not carried out: {message})")
+    on(Event::Problem { line, error });
+    format!("{line} (not carried out: {error})")
 }
 
 /// Carries one line out, and keeps in `left` where it put the pointer.

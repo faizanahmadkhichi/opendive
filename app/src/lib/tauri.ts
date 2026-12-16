@@ -28,6 +28,7 @@ export const tauriDesktop: Desktop = {
   listen: () => invoke<boolean>("listen", { languages: navigator.languages }),
   getVoice: () => invoke<boolean>("get_voice"),
   cancelVoice: () => invoke("cancel_voice"),
+  openLogs: () => invoke("open_logs"),
   stopListening: () => invoke("stop_listening"),
   onProgress: (handler) => {
     const listening = listen<Progress>("progress", (event) => handler(event.payload));

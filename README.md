@@ -163,6 +163,11 @@ opendive on this computer. Press the model's name to see the total at any time. 
 for each answer, and that is added up. OpenAI names no price, so its tokens are counted instead. The total is in
 `spent.json`, beside the saved key, and is sent nowhere.
 
+A log of each goal is kept on this computer and sent nowhere: press the model's name, then **Open** beside Log. It has the first 80
+characters of the goal, the model, what kind of steps were done and how long they took, what you allowed, and why something failed,
+in the provider's own words. Keys, typed text, pictures, sound and the names of buttons and windows are left out. It stays under
+about 2 MB, the oldest part going first.
+
 The microphone is open from one press of its button to the next. Only what was said, with the second
 of quiet around it, goes to the same provider to be written down, or with a ChatGPT subscription to no one: your computer tells speech from quiet
 by how loud it is, so quiet is sent nowhere, but a loud noise may be. None of it is kept on your computer. In the `.env` file,
