@@ -173,20 +173,6 @@ cargo run -p opendive-model --example hear -- speech.wav
 
 `probe` also takes `pointer`, `controls 3` and `apps`, and `ask` takes `--chatgpt` to ask through your Codex.
 
-## Make a release
-
-Set the new `version` in `Cargo.toml`, commit it, then push a tag of the same number, such as `v0.1.1`. GitHub
-builds both installers and puts them in a private Cloudflare R2 bucket. The website hands out the newest to anyone
-within five minutes, so try a build of your own before you push the tag: `pnpm --dir app tauri build` puts it in
-`target/release/bundle`.
-
-None is put in a GitHub release, so they can be sold again: `FREE_FOR_NOW` in `web/src/lib/pricing.ts` says whether
-they are.
-
-This needs four repository secrets: `S3_ENDPOINT_URL`, `STORAGE_BUCKET`, and `S3_ACCESS_KEY_ID` with
-`S3_SECRET_ACCESS_KEY`, a key that may write to that bucket. The website has settings of the same names, with a
-key that may only read: see `web/.env.example`.
-
 ## License
 
 Copyright © 2026 Sourabh Sinha.
