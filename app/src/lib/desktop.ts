@@ -67,6 +67,15 @@ export type Settings = { provider: ProviderName; model: string; keyEnd: string }
 /** Money the provider says it charged, in US dollars, and the tokens of answers that came without a price. */
 export type Spent = { dollars: number; tokens: number };
 
+/**
+ * The shortcut that shows the panel from any program, such as "Ctrl+Shift+Space". `taken`: another
+ * program holds it, so it does nothing. `usual`: it is the one the app comes with.
+ */
+export type Shortcut = { keys: string; taken: boolean; usual: boolean };
+
+/** What the panel is shown with, from the shortcut or the tray: the cursor in the box, or its settings. */
+export type Opening = "box" | "settings";
+
 /** The microphone: closed, open and waiting for something to be said, or open while what was said is written down. */
 export type Voice = "off" | "listening" | "writing";
 
@@ -105,6 +114,10 @@ export interface Desktop {
   codexState(): Promise<CodexState>;
   /** Deletes the saved setup, key and all. */
   forgetSettings(): Promise<void>;
+  /** The shortcut that shows the panel. */
+  shortcut(): Promise<Shortcut>;
+  /** Changes it at once, to keys such as "ctrl+shift+Space" or, with null, the usual ones. Rejects with why they cannot be used, and then the old ones still work. */
+  setShortcut(keys: string | null): Promise<Shortcut>;
   /** Everything spent through the app on this computer. */
   spent(): Promise<Spent>;
   /** The version that came after this one, such as "0.2.0", or null when this is the newest or nobody could be asked. */
@@ -134,6 +147,8 @@ export interface Desktop {
   stopListening(): Promise<void>;
   /** Calls `handler` as things happen. Returns how to stop listening. */
   onProgress(handler: (progress: Progress) => void): () => void;
+  /** Calls `handler` each time the shortcut or the tray shows the panel. Returns how to stop listening. */
+  onOpen(handler: (opening: Opening) => void): () => void;
   minimize(): void;
   close(): void;
 }

@@ -8,9 +8,14 @@
 
 mod commands;
 mod overlay;
+mod panel;
 mod stop_key;
+mod summon;
+mod tray;
 
-use tauri::{Manager, WindowEvent};
+use tauri::plugin::TauriPlugin;
+use tauri::{Manager, WindowEvent, Wry};
+use tauri_plugin_global_shortcut::ShortcutState;
 
 /// The window a person works in. Its label is also in `tauri.conf.json` and `capabilities/`.
 const PANEL: &str = "panel";
@@ -22,9 +27,10 @@ fn main() {
     let _ = dotenvy::dotenv();
 
     tauri::Builder::default()
-        .plugin(stop_key::plugin())
+        .plugin(shortcuts())
         .plugin(tauri_plugin_opener::init())
         .manage(commands::Desk::default())
+        .manage(panel::Place::default())
         .invoke_handler(tauri::generate_handler![
             commands::mode,
             commands::set_mode,
@@ -33,6 +39,8 @@ fn main() {
             commands::settings,
             commands::save_settings,
             commands::forget_settings,
+            commands::shortcut,
+            commands::set_shortcut,
             commands::spent,
             commands::update,
             commands::get_update,
@@ -45,14 +53,47 @@ fn main() {
         ])
         .setup(|app| {
             overlay::open(app.handle())?;
+            summon::start(app.handle());
+            // The app is as good without its icon: the panel and the shortcut are still there.
+            let _ = tray::open(app.handle());
             Ok(())
         })
         .on_window_event(|window, event| {
-            // The overlay cannot be closed by hand: it goes when the panel does.
-            if window.label() == PANEL && matches!(event, WindowEvent::Destroyed) {
-                window.app_handle().exit(0);
+            if window.label() != PANEL {
+                return;
+            }
+            match event {
+                // Closing the panel ends the app, and with it whatever it was doing. The overlay
+                // cannot be closed by hand: it goes when the panel does.
+                WindowEvent::Destroyed => window.app_handle().exit(0),
+                WindowEvent::Focused(false) => panel::left(window.app_handle()),
+                _ => {}
             }
         })
-        .run(tauri::generate_context!())
-        .expect("opendive could not start");
+        .build(tauri::generate_context!())
+        .expect("opendive could not start")
+        .run(|_app, _event| {
+            // The icon in the Dock brings a hidden panel back.
+            #[cfg(target_os = "macos")]
+            if let tauri::RunEvent::Reopen { .. } = _event {
+                panel::show(_app);
+            }
+        });
+}
+
+/// The keys heard anywhere on the computer: Esc while a goal is worked on, and the shortcut that
+/// shows the panel.
+fn shortcuts() -> TauriPlugin<Wry> {
+    tauri_plugin_global_shortcut::Builder::new()
+        .with_handler(|app, pressed, event| {
+            if event.state() != ShortcutState::Pressed {
+                return;
+            }
+            if *pressed == stop_key::key() {
+                commands::ask_to_stop(app);
+            } else {
+                panel::toggle(app);
+            }
+        })
+        .build()
 }
