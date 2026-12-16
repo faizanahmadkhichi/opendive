@@ -19,12 +19,15 @@ pub const BASE_URL: &str = "OPENDIVE_BASE_URL";
 /// The key for the server at [`BASE_URL`], if it wants one.
 pub const API_KEY: &str = "OPENDIVE_API_KEY";
 
-/// Written in settings as `openrouter` or `openai`.
+/// Written in settings as `openrouter`, `openai` or `chatgpt`.
 #[derive(Debug, Clone, Copy, PartialEq, Eq, Serialize, Deserialize)]
 #[serde(rename_all = "lowercase")]
 pub enum Provider {
     OpenRouter,
     OpenAi,
+    /// The person's ChatGPT subscription, asked through their own Codex: see [`crate::codex`].
+    /// It has no address and no key, so no [`Config`] is ever made for it.
+    ChatGpt,
     /// Another server that speaks the same API, at an address of the person's choosing.
     /// Settings cannot name it yet: it is set up in the environment.
     #[serde(skip)]
@@ -37,6 +40,7 @@ impl Provider {
         match self {
             Self::OpenRouter => "openrouter",
             Self::OpenAi => "openai",
+            Self::ChatGpt => "chatgpt",
             Self::Other => "other",
         }
     }
@@ -46,6 +50,7 @@ impl Provider {
         match self {
             Self::OpenRouter => "OPENROUTER_API_KEY",
             Self::OpenAi => "OPENAI_API_KEY",
+            Self::ChatGpt => "",
             Self::Other => API_KEY,
         }
     }
@@ -54,7 +59,7 @@ impl Provider {
         match self {
             Self::OpenRouter => "https://openrouter.ai/api/v1",
             Self::OpenAi => "https://api.openai.com/v1",
-            Self::Other => "",
+            Self::ChatGpt | Self::Other => "",
         }
     }
 
@@ -63,7 +68,7 @@ impl Provider {
         match self {
             Self::OpenRouter => Some("openai/gpt-6.2-sol"),
             Self::OpenAi => Some("gpt-6.2-sol"),
-            Self::Other => None,
+            Self::ChatGpt | Self::Other => None,
         }
     }
 
@@ -72,7 +77,7 @@ impl Provider {
         match self {
             Self::OpenRouter => Some("openai/whisper-large-v3"),
             Self::OpenAi => Some("gpt-transcribe"),
-            Self::Other => None,
+            Self::ChatGpt | Self::Other => None,
         }
     }
 
@@ -137,6 +142,9 @@ impl Config {
 
     /// The setup saved in the app. It is the whole setup: the environment adds nothing to it.
     pub fn from_settings(settings: &Settings) -> Result<Self, ModelError> {
+        if settings.provider == Provider::ChatGpt {
+            return Err(ModelError::NotSetUp("A ChatGPT subscription has no key to ask with.".into()));
+        }
         Self::from_env(|name| settings.var(name))
     }
 

@@ -22,7 +22,8 @@ For Windows and macOS, with any provider and any model.
 - **Stop it from any program** with Esc.
 - **See what it costs**: each goal, and everything spent so far.
 - **Try it safely.** Dry-run only shows where it would act. **Drive** uses the real mouse and keyboard.
-- **Use your own model**: OpenRouter, OpenAI, or any server that speaks the same chat API.
+- **Use your own model**: your ChatGPT subscription, OpenRouter, OpenAI, or any server that speaks the same
+  chat API.
 
 ![Told to clear the downloads, opendive asks whether to delete 214 files for good, and clicks Clear only after Yes is pressed](docs/ask.gif)
 
@@ -85,7 +86,30 @@ deletes it.
   <img src="docs/model.png" width="48%" alt="The model's settings: the provider, the key, the model, and what was spent so far">
 </p>
 
-Or use a file: copy `.env.example` to `.env` and fill in one key, `OPENROUTER_API_KEY` or `OPENAI_API_KEY`.
+### With a ChatGPT subscription
+
+No key is needed, and nothing is charged to one. opendive asks through Codex, OpenAI's own program, on your
+computer. Install it and sign in with ChatGPT:
+
+```sh
+npm install -g @openai/codex
+codex login
+```
+
+Then press the model's name, choose **ChatGPT**, and save. The settings say whether Codex was found and is signed
+in, and list the models your plan offers. What you ask counts toward your plan's limits, and no cost is shown:
+ChatGPT names none. Codex signed in with an API key is refused, because that is paid for by use.
+
+Codex does the signing in, and opendive never reads what it signs in with. Codex only answers: its shell, web
+search, apps and MCP servers are turned off, and a turn in which it begins to use one is ended. The commands it answers with
+are carried out by opendive, as with any other model.
+
+Only goals you type work this way. The microphone needs OpenRouter or OpenAI, because Codex has nothing that writes
+down speech.
+
+### With a file
+
+Copy `.env.example` to `.env` and fill in one key, `OPENROUTER_API_KEY` or `OPENAI_API_KEY`.
 `OPENDIVE_MODEL` names another model, and `OPENDIVE_BASE_URL` points at any other server that speaks the same
 chat API, such as a local one, which the window cannot set up yet. The file is read only while nothing is
 saved in the window: a setup saved there is used alone.
@@ -160,10 +184,12 @@ cargo run -p opendive-platform --example probe -- act "click 640 360"
 cargo run -p opendive-platform --example probe -- hear speech.wav
 ```
 
-To ask the real model about a picture by hand (this costs a little each time):
+To ask the real model about a picture by hand (this costs a little each time). With `--chatgpt` it is asked through
+your Codex instead:
 
 ```sh
 cargo run -p opendive-model --example ask -- picture.png "click the Save button"
+cargo run -p opendive-model --example ask -- --chatgpt picture.png "click the Save button"
 ```
 
 And to have it write down a sound file that `probe hear` saved (this costs a little too):

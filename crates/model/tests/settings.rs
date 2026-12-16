@@ -157,3 +157,27 @@ fn the_model_named_in_settings_replaces_the_usual_one() {
     assert_eq!(config.url, "https://openrouter.ai/api/v1/chat/completions");
     assert_eq!(config.model, "google/some-model");
 }
+
+#[test]
+fn a_chatgpt_subscription_is_saved_with_no_key() {
+    let file = place("chatgpt");
+    let changed = Settings::changed(Some(&openai()), Provider::ChatGpt, "a key left in the box", "").unwrap();
+
+    changed.save(&file).unwrap();
+
+    let written: serde_json::Value = serde_json::from_slice(&fs::read(&file).unwrap()).unwrap();
+    assert_eq!(written, serde_json::json!({ "provider": "chatgpt", "key": "" }));
+    assert_eq!(Settings::read(&file), Some(changed));
+}
+
+#[test]
+fn a_chatgpt_subscription_is_never_asked_with_a_key() {
+    assert!(Config::from_settings(&Settings::new(Provider::ChatGpt, "", "")).is_err());
+}
+
+#[test]
+fn a_chatgpt_subscription_leaves_no_key_to_keep_for_another_provider() {
+    let chatgpt = Settings::new(Provider::ChatGpt, "", "");
+
+    assert_eq!(Settings::changed(Some(&chatgpt), Provider::OpenAi, "", ""), None);
+}
