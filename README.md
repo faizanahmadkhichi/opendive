@@ -65,7 +65,8 @@ pnpm --dir app tauri dev
 - Only the mouse makes it wait. Typing on the keyboard is not noticed yet.
 - Hiding the window ends nothing. Closing it quits opendive.
 - A goal ends when the model says it is done, after 25 turns, or when you stop it.
-- You can write a [command](#commands) yourself, which is done without asking. Click **Look at the screen**, then a place on the picture:
+- You can write a [command](#commands) yourself, which is done without asking. In Dry-run, click
+  **Look at the screen**, then a place on the picture, to have it written for you:
 
 <p>
   <img src="docs/aim.gif" width="48%" alt="A click on the picture of the screen writes a click command, and dry-run shows where it would act">

@@ -349,7 +349,12 @@ pub fn send(app: AppHandle, desk: State<'_, Desk>, line: String) -> Result<Optio
     match Written::read(line) {
         Written::Command(_) => {
             // The overlay shows where the pointer is going before anything moves.
-            let aim = session.plan(line).map_err(|error| failed("a command by hand", &error))?;
+            let mut aim = session.plan(line);
+            // A place is one of a picture of the screen, and none was taken yet.
+            if aim == Err(Error::NoFrame) {
+                aim = session.look(FRAME_WIDTH).and_then(|_| session.plan(line));
+            }
+            let aim = aim.map_err(|error| failed("a command by hand", &error))?;
             show(&app, &aim);
             match session.act(line) {
                 Ok(step) => {

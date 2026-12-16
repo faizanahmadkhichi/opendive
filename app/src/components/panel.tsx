@@ -68,8 +68,6 @@ export function Panel({ desktop }: { desktop: Desktop }) {
   const hear = useRef<(words: string) => void>(() => {});
   const box = useRef<HTMLInputElement>(null);
   const nextId = useRef(1);
-  // Whether anything was really done to the screen since the picture was taken.
-  const touched = useRef(false);
   // Where the newest step pointed, for `run` to read once it has finished waiting.
   const lastSpot = useRef<Spot | null>(null);
   // What the goal has cost and everything spent, for `run` to read once the goal has ended.
@@ -126,7 +124,6 @@ export function Panel({ desktop }: { desktop: Desktop }) {
               setAsked(progress.step.performed);
               break;
             }
-            if (progress.step.performed) touched.current = true;
             if (progress.step.spot) {
               lastSpot.current = progress.step.spot;
               setAim(progress.step.spot);
@@ -177,7 +174,6 @@ export function Panel({ desktop }: { desktop: Desktop }) {
       setShot(await desktop.look());
       // The old mark was a place on the old picture.
       setAim(null);
-      touched.current = false;
       setError("");
     } catch (failure) {
       setError(messageOf(failure));
@@ -190,6 +186,9 @@ export function Panel({ desktop }: { desktop: Desktop }) {
     try {
       await desktop.setMode(next);
       setMode(next);
+      // By the time it is dry-run again, the screen is another one.
+      setShot(null);
+      setAim(null);
       setError("");
     } catch (failure) {
       setError(messageOf(failure));
@@ -200,6 +199,7 @@ export function Panel({ desktop }: { desktop: Desktop }) {
     if (!sent) return;
     setBusy(true);
     goal.current = sent;
+    lastSpot.current = null;
     costs.current.goal = NOTHING;
     setSpent(NOTHING);
     try {
@@ -226,9 +226,8 @@ export function Panel({ desktop }: { desktop: Desktop }) {
       setStopping(false);
       box.current?.focus();
     }
-    // Something on the screen may have changed, so the picture is taken again. The mark of the
-    // last step is put back on it: `look` clears it.
-    if (touched.current) {
+    // Dry-run shows where it would have acted. The mark is put on last: `look` clears it.
+    if (mode === "dry-run" && lastSpot.current) {
       await look();
       setAim(lastSpot.current);
     }
@@ -384,7 +383,8 @@ export function Panel({ desktop }: { desktop: Desktop }) {
       {page === "settings" && <SettingsView desktop={desktop} model={model} onModel={() => setPages(["settings", "model"])} onBack={back} />}
       {page === "model" && <ModelSettings desktop={desktop} onDone={leaveModel} />}
       <div className={settingsOpen ? "hidden" : "flex min-h-0 flex-1 flex-col px-3 pb-3"}>
-        <ScreenView shot={shot} looking={looking} aim={aim} onLook={look} onPick={pick} />
+        {/* In Drive the screen itself shows what happens. */}
+        {mode === "dry-run" && <ScreenView shot={shot} looking={looking} aim={aim} onLook={look} onPick={pick} />}
         <div className="min-h-0 flex-1 overflow-y-auto py-1">
           <StepList entries={entries} status={approval !== null && !stopping ? "Waiting for your approval" : waiting ? "Waiting while you use the mouse" : asking ? "Looking at the screen" : ""} />
         </div>

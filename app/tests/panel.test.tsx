@@ -146,17 +146,30 @@ describe("Panel", () => {
     expect(note().textContent).toBe("Drive uses your real mouse and keyboard.");
   });
 
-  it("looks again after a step that was really performed, and not after one only shown", async () => {
+  it("has the picture only in dry-run, and not an old one when it comes back", async () => {
     await start();
     await click(button("Look at the screen"));
 
+    await click(mode("Drive"));
+    expect(picture()).toBeNull();
+    expect(button("Look at the screen")).toBeUndefined();
+
+    await click(mode("Dry-run"));
+    expect(picture()).toBeNull();
+    expect(button("Look at the screen")).toBeDefined();
+  });
+
+  it("marks on a new picture where a command would act, and takes none in Drive", async () => {
+    await start();
+
     await run("click 10 10");
     expect(desktop.sent("look")).toEqual(["look"]);
+    expect(picture()).not.toBeNull();
+    expect(drawn.box.querySelector("[data-aim]")).not.toBeNull();
 
     await click(mode("Drive"));
     await run("click 10 10");
-
-    expect(desktop.sent("look")).toEqual(["look", "look"]);
+    expect(desktop.sent("look")).toEqual(["look"]);
     expect(steps()).toEqual(["Click15, 15Shown", "Click15, 15Done"]);
   });
 
@@ -567,25 +580,16 @@ describe("Panel", () => {
       });
     });
 
-    it("looks again once a goal that touched the screen has ended", async () => {
-      await start();
-      await run("open the settings");
-
-      await tell({ kind: "step", step: step("click 10 10", true) });
-      expect(desktop.sent("look")).toEqual([]);
-
-      await finish({ reason: "done", summary: "Opened." });
-      expect(desktop.sent("look")).toEqual(["look"]);
-    });
-
-    it("does not look again after a goal that was only shown", async () => {
+    it("marks where a goal would have acted once it was shown", async () => {
       await start();
       await run("open the settings");
       await tell({ kind: "step", step: step("click 10 10") });
+      expect(desktop.sent("look")).toEqual([]);
 
       await finish({ reason: "shown" });
 
-      expect(desktop.sent("look")).toEqual([]);
+      expect(desktop.sent("look")).toEqual(["look"]);
+      expect(drawn.box.querySelector("[data-aim]")).not.toBeNull();
       expect(steps()).toEqual(["Click15, 15Shown"]);
     });
   });
