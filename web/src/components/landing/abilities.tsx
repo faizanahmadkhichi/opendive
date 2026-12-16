@@ -1,9 +1,8 @@
 "use client";
 
 import clsx from "clsx";
-import { AppWindow, ArrowRight, Check, CircleHelp, CornerDownRight, Grab, Keyboard, KeyRound, type LucideIcon, Mic, Monitor, Mouse, MousePointerClick } from "lucide-react";
-import { useEffect, useRef, useState } from "react";
-import { type Mode, ModeSwitch } from "@/components/landing/mode-switch";
+import { AppWindow, ArrowRight, Check, CornerDownRight, Grab, Keyboard, KeyRound, type LucideIcon, Mic, Monitor, Mouse, MousePointerClick } from "lucide-react";
+import { useState } from "react";
 import { Logo } from "@/components/logo";
 
 /** What it does: things to ask for with the steps they take, and the ways to ask. */
@@ -16,28 +15,6 @@ export function Abilities() {
       </Tile>
       <Tile name="Call it from any app" about="A shortcut shows and hides it. So does its tray icon.">
         <Summon />
-      </Tile>
-    </div>
-  );
-}
-
-/** How a person stays in charge of it: each tile is a piece of the app's own window, with a short name. */
-export function Control() {
-  return (
-    <div className="mt-10 grid gap-3 sm:grid-cols-2">
-      <Tile name="It asks first" about="The model is told to ask before it sends, buys or deletes.">
-        <Ask />
-      </Tile>
-      <Tile name="Change your mind" about="Say more while it works. No starting again.">
-        <p className="flex items-center gap-2.5 text-muted-foreground">
-          <Check size={14} className="shrink-0 text-success" /> Click
-        </p>
-        <Said>Use the search box instead</Said>
-        <Busy>Looking at the screen</Busy>
-      </Tile>
-      <TakeBack />
-      <Tile name="Try it safely" about="Dry-run shows where it would act. Drive does it.">
-        <Modes />
       </Tile>
     </div>
   );
@@ -59,34 +36,6 @@ function Said({ children }: { children: React.ReactNode }) {
       <CornerDownRight size={14} className="shrink-0 text-primary-text" />
       {children}
     </p>
-  );
-}
-
-function Busy({ children }: { children: React.ReactNode }) {
-  return (
-    <p className="flex items-center gap-2.5 text-muted-foreground">
-      <span aria-hidden="true" className="thinking size-[14px] shrink-0" />
-      {children}
-    </p>
-  );
-}
-
-/** Moving the mouse over this tile makes it wait, as the app does, until the mouse has been still for a second. */
-function TakeBack() {
-  const [moving, setMoving] = useState(false);
-  const still = useRef<ReturnType<typeof setTimeout>>(undefined);
-  useEffect(() => () => clearTimeout(still.current), []);
-  const moved = () => {
-    setMoving(true);
-    clearTimeout(still.current);
-    still.current = setTimeout(() => setMoving(false), 1000);
-  };
-  return (
-    <div onPointerMove={moved} onPointerDown={moved} className="grid">
-      <Tile name="Take the mouse back" about="Move it and opendive waits until you let go.">
-        <Busy>{moving ? "Waiting while you use the mouse" : "Looking at the screen"}</Busy>
-      </Tile>
-    </div>
   );
 }
 
@@ -121,21 +70,6 @@ function Summon() {
         </p>
       )}
     </div>
-  );
-}
-
-/** The switch between the two modes, and the same step in each. */
-function Modes() {
-  const [mode, setMode] = useState<Mode>("dry-run");
-  return (
-    <>
-      <ModeSwitch mode={mode} onChange={setMode} />
-      <p className="flex items-center gap-2.5 font-medium">
-        <MousePointerClick size={14} className="shrink-0 text-ink-quiet" />
-        <span className="flex-1">Click</span>
-        <span className={clsx("text-[11px]", mode === "drive" ? "text-success" : "font-normal text-muted-foreground")}>{mode === "drive" ? "Done" : "Shown"}</span>
-      </p>
-    </>
   );
 }
 
@@ -274,28 +208,5 @@ export function Connections() {
         ))}
       </dl>
     </div>
-  );
-}
-
-function Ask() {
-  const [answer, setAnswer] = useState("");
-  return (
-    <>
-      <p className="flex items-center gap-2.5 font-medium">
-        <CircleHelp size={14} className="shrink-0 text-warning" />
-        Send this email to Sam?
-      </p>
-      {answer ? (
-        <Said>{answer}</Said>
-      ) : (
-        <div className="flex gap-2 pl-6">
-          {["No", "Yes"].map((words) => (
-            <button key={words} type="button" onClick={() => setAnswer(words)} className={clsx("btn h-8 px-3 text-[13px]", words === "Yes" ? "btn-ink" : "btn-plain")}>
-              {words}
-            </button>
-          ))}
-        </div>
-      )}
-    </>
   );
 }
