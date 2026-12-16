@@ -6,8 +6,9 @@ use opendive_core::{Control, Controls, Front, Point, Target};
 
 use crate::front::InFront;
 
+/// It holds nothing here. The braces let it be made with `default()`, as on Windows.
 #[derive(Debug, Default)]
-pub struct SystemControls;
+pub struct SystemControls {}
 
 impl Controls for SystemControls {
     fn list(&mut self) -> Vec<Control> {
