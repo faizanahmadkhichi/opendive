@@ -9,9 +9,9 @@ const COLUMNS = [
   {
     title: "Product",
     links: [
+      { href: "/#download", label: FREE_FOR_NOW ? "Download" : "Pricing" },
       { href: "/#demo", label: "Try the demo" },
       { href: "/#abilities", label: "What it does" },
-      { href: "/#pricing", label: FREE_FOR_NOW ? "Download" : "Pricing" },
       { href: "/#faq", label: "Questions" },
       { href: "/skydive-alternative", label: "Skydive alternative" },
       { href: "/account", label: "Your account" },

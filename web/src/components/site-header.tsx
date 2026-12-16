@@ -17,11 +17,11 @@ export function SiteHeader() {
         <Wordmark />
       </Link>
       <nav className="hidden items-center sm:flex">
+        <Link href="/#download" className={navLink}>
+          {FREE_FOR_NOW ? "Download" : "Pricing"}
+        </Link>
         <Link href="/#demo" className={navLink}>
           Demo
-        </Link>
-        <Link href="/#pricing" className={navLink}>
-          {FREE_FOR_NOW ? "Download" : "Pricing"}
         </Link>
         <Link href="/#faq" className={navLink}>
           FAQ
@@ -40,7 +40,7 @@ export function SiteHeader() {
         </a>
         <ThemeToggle />
         <AccountLink className={navLink} />
-        <Link href="/#pricing" className="btn btn-ink h-8 px-3 text-[13px]">
+        <Link href="/#download" className="btn btn-ink h-8 px-3 text-[13px]">
           Get it <ArrowRight size={14} />
         </Link>
       </div>
