@@ -150,7 +150,7 @@ export class FakeDesktop implements Desktop {
     return this.noMicrophone ? Promise.reject(this.noMicrophone) : Promise.resolve(!this.noVoice);
   }
 
-  /** Stays open until the test ends it with `voiceCame` or `voiceFailed`, or it is cancelled. */
+  /** Stays open until the test ends it with `voiceCame` or `voiceFailed`, also once it is cancelled: the real one takes a moment too. */
   getVoice(): Promise<boolean> {
     this.requests.push("getVoice");
     return new Promise((resolve, reject) => {
@@ -160,7 +160,6 @@ export class FakeDesktop implements Desktop {
 
   cancelVoice(): Promise<void> {
     this.requests.push("cancelVoice");
-    this.voice?.resolve(false);
     return Promise.resolve();
   }
 

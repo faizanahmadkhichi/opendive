@@ -712,22 +712,23 @@ describe("Panel", () => {
         expect(microphone().getAttribute("aria-pressed")).toBe("true");
       });
 
-      it("can be cancelled, and started again", async () => {
+      it("is gone as soon as it is cancelled, and can be started again", async () => {
         desktop.noVoice = true;
         await start();
         await click(microphone());
         await click(button("Download"));
 
         await click(button("Cancel"));
-        // A part that was on its way.
-        await tell({ kind: "fetching", percent: 50 });
 
         expect(desktop.sent("cancelVoice")).toEqual(["cancelVoice"]);
         expect(offer()).toBeNull();
+        await act(async () => desktop.voiceFailed("The voice download did not finish: no connection"));
+        expect(note().textContent).toBe(DRY_RUN);
         expect(steps()).toEqual([]);
 
         await click(microphone());
-        expect(button("Download")).toBeDefined();
+        await click(button("Download"));
+        expect(offer()!.textContent).toContain("Downloading voice: 0%");
       });
 
       it("says why the download did not finish", async () => {

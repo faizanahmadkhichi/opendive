@@ -54,6 +54,8 @@ export function Panel({ desktop }: { desktop: Desktop }) {
   const [newer, setNewer] = useState("");
   // The microphone being opened, so that it is not closed before it is open.
   const opening = useRef<Promise<unknown>>(Promise.resolve());
+  // The download of the voice file that is waited for. One that was cancelled no longer is.
+  const getting = useRef<Promise<boolean> | null>(null);
   // What to do with words the microphone heard, as things are now.
   const hear = useRef<(words: string) => void>(() => {});
   const box = useRef<HTMLInputElement>(null);
@@ -285,13 +287,24 @@ export function Panel({ desktop }: { desktop: Desktop }) {
   async function getVoice() {
     setOffer(0);
     setError("");
-    try {
-      if (await desktop.getVoice()) add({ kind: "note", text: "Voice is ready. Press the microphone to talk." });
-    } catch (failure) {
-      setError(messageOf(failure));
-    } finally {
-      setOffer(null);
-    }
+    const got = desktop.getVoice();
+    getting.current = got;
+    let failed = "";
+    const done = await got.catch((failure: unknown) => {
+      failed = messageOf(failure);
+      return false;
+    });
+    if (getting.current !== got) return;
+    setOffer(null);
+    if (failed) setError(failed);
+    if (done) add({ kind: "note", text: "Voice is ready. Press the microphone to talk." });
+  }
+
+  /** What is on its way still has to come before the download ends, and nobody waits for that. */
+  function cancelVoice() {
+    getting.current = null;
+    setOffer(null);
+    void desktop.cancelVoice();
   }
 
   // Ctrl+Space, anywhere in the window, is the microphone button.
@@ -331,7 +344,7 @@ export function Panel({ desktop }: { desktop: Desktop }) {
           <StepList entries={entries} status={waiting ? "Waiting while you use the mouse" : asking ? "Looking at the screen" : ""} />
         </div>
         {working && asked && !stopping && <Answer onAnswer={(words) => void steer(words)} />}
-        {offer !== null && <VoiceOffer percent={offer === "asked" ? null : offer} onGet={() => void getVoice()} onLeave={() => setOffer(null)} onCancel={() => void desktop.cancelVoice()} />}
+        {offer !== null && <VoiceOffer percent={offer === "asked" ? null : offer} onGet={() => void getVoice()} onLeave={() => setOffer(null)} onCancel={cancelVoice} />}
         <CommandBox
           ref={box}
           value={line}
