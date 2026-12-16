@@ -12,16 +12,37 @@ export default function PrivacyPage() {
     <TextPage title={COMPANY_PAGES.privacy.title} intro="The app sends us nothing about you. This website records visits, and keeps your email address if you make an account." updated="December 16, 2026">
       <h2>The app</h2>
       <p>The app has no accounts and no server of its own. What you ask for, your screen and your voice never come to us.</p>
-      <p>They go to the model provider you chose, with your own key:</p>
+      <p>When you ask for something in plain words, each turn gives the model you chose:</p>
       <ul>
         <li>
-          <strong>Your screen.</strong> When you ask for something in plain words, each turn sends what you asked and a picture of your main display. Anything visible on it is in the picture, so close what you do not want to send.
+          <strong>Your words.</strong> What you asked, what you said since, and what was done so far.
         </li>
         <li>
-          <strong>Your voice.</strong> While the microphone is on, what you say is sent to be written down. The quiet between is not sent.
+          <strong>Your screen.</strong> A picture of your main display. Anything visible on it is in the picture, so close what you do not want to send.
+        </li>
+        <li>
+          <strong>On Windows, the controls of the window in front.</strong> What its buttons, fields, links, list items and the like are called, and where they are. A name can be telling, such as that of a file or a message in a list. What is written in a field is not read for this, but the picture shows it if you can see it. On macOS only the picture is used.
         </li>
       </ul>
-      <p>That provider&apos;s own terms and privacy policy say what it does with them. If you point the app at a model on your own computer, they go there instead.</p>
+      <p>Where that goes, and your voice with it, depends on the connection you chose:</p>
+      <ul>
+        <li>
+          <strong>ChatGPT subscription.</strong> To OpenAI, through the Codex program you signed in to. Your own computer writes down what you say, so the sound is sent nowhere; the words are sent as what you asked. This needs one download, which the app asks about first. It comes from huggingface.co, which receives your IP address.
+        </li>
+        <li>
+          <strong>OpenRouter or OpenAI key.</strong> To that provider, with your key. The sound of what you say goes there too, to be written down. OpenRouter passes what it gets on to the company that runs the model.
+        </li>
+        <li>
+          <strong>Ollama.</strong> Nowhere: it stays on your computer. There is no voice with Ollama yet.
+        </li>
+        <li>
+          <strong>A server of your own.</strong> To the address you gave, with the key if you gave one. The sound of what you say goes there too, if the server takes speech. If it runs on your computer, the app sends it nowhere else.
+        </li>
+      </ul>
+      <p>While the microphone is on, the quiet between what you say is left out, but a loud noise may be taken for speech. The app keeps no sound.</p>
+      <p>A command you write yourself, such as a click at a place, is carried out on your computer and sent nowhere. Only an &quot;open&quot; that finds nothing to open is then sent as something you asked for.</p>
+      <p>Your settings, your key and the total you spent are kept in files on your computer. The key is sent only to the provider or server it is for. What each provider does with what it receives is in its own terms and privacy policy.</p>
+      <p>Version 0.1.3 and older send no names of controls, and have no voice with a ChatGPT subscription.</p>
       <p>When the app starts, it asks this website which version is the newest, to tell you when one is out. Nothing is sent with the question: not who you are, and not which version you have. As with any request, the company that hosts this website receives your IP address.</p>
 
       <h2>This website</h2>

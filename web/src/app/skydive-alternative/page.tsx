@@ -15,15 +15,15 @@ export const metadata = companyPageMetadata({
   path: "/skydive-alternative",
   label: "Skydive alternative",
   title: "An open-source alternative to OpenAI's Skydive",
-  description: "No $100 plan: bring your own key, pick any model that can read a picture, and pay for what you use. How opendive and Skydive compare, and when to pick Skydive.",
+  description: "No $100 plan: use the ChatGPT plan you have, your own key, or a model on your own computer. How opendive and Skydive compare, and when to pick Skydive.",
 });
 
 const ROWS: { what: string; opendive: string; skydive: string }[] = [
   { what: "Runs on", opendive: "Windows and macOS", skydive: "Mac. Windows is “soon”" },
   { what: "To get it", opendive: FREE_FOR_NOW ? "Free, as an installer or from source" : `Free from source, or $${INSTALLER_PRICE.yearly} a year, or $${INSTALLER_PRICE.lifetime} once`, skydive: "ChatGPT Pro, from $100 a month, or Business Premium" },
-  { what: "Model use", opendive: "You pay your provider, at their price", skydive: "Inside the plan, shared with Work and Codex" },
+  { what: "Model use", opendive: "Your ChatGPT plan, your provider's price, or free on your own computer", skydive: "Inside the plan, shared with Work and Codex" },
   { what: "Model", opendive: "Any that can read a picture", skydive: "OpenAI's, with no choice of model" },
-  { what: "Weekly limit", opendive: "None of ours. Your provider may have one", skydive: "Up to 5 hours on Pro 100, 10 on Pro 200" },
+  { what: "Weekly limit", opendive: "None of ours. Your plan or provider may have one", skydive: "Up to 5 hours on Pro 100, 10 on Pro 200" },
   { what: "Quiet, with the microphone on", opendive: "Not sent, so not charged", skydive: "Counts against your allowance" },
   { what: "Pro in the EEA, UK and Switzerland", opendive: "No plan needed", skydive: "Not yet" },
   { what: "Source code", opendive: "Open, GPL-3.0", skydive: "Not published" },
@@ -48,7 +48,7 @@ export default function SkydiveAlternativePage() {
                 Without the <span className="halftone">$100 plan</span>.
               </span>
             </h1>
-            <p className="mx-auto mt-6 max-w-md text-[17px] leading-relaxed text-muted-foreground">Bring your own key, pick your model, and pay for what you use. Open source, for Windows and macOS.</p>
+            <p className="mx-auto mt-6 max-w-md text-[17px] leading-relaxed text-muted-foreground">Use the ChatGPT plan you have, your own key, or a model on your computer. Open source, for Windows and macOS.</p>
             <div className="mt-8 flex justify-center gap-2.5">
               <Link href="/#download" className="btn btn-ink">
                 Get it
@@ -83,18 +83,18 @@ export default function SkydiveAlternativePage() {
           <Title first="Use it a little?" second="Pay a little." />
           <CostCompare />
           <p className="mx-auto mt-5 max-w-2xl text-center text-[13px] text-muted-foreground">
-            An estimate for work without a break: {LOOKS_A_MINUTE} looks a minute, at <Out href={PRICES_URL}>OpenAI&apos;s prices</Out>. Voice adds a little{FREE_FOR_NOW ? "" : ", and the installer is extra"}. The ChatGPT plan is the US price and includes the rest of ChatGPT. The app starts on {USUAL_MODEL.name}; you can switch to {MODELS[0].name} in its settings.
+            An estimate for work without a break, with an API key: {LOOKS_A_MINUTE} looks a minute, at <Out href={PRICES_URL}>OpenAI&apos;s prices</Out>. Voice adds a little{FREE_FOR_NOW ? "" : ", and the installer is extra"}. The ChatGPT plan is the US price and includes the rest of ChatGPT. With a key the app starts on {USUAL_MODEL.name}; you can switch to {MODELS[0].name} in its settings.
           </p>
         </Sheet>
 
         <Sheet>
           <Title first="Your model." second="Your bill, in view." />
           <div className="mx-auto mt-10 grid max-w-4xl items-center gap-8 md:grid-cols-2 md:gap-12">
-            <Shot src={modelPicture} alt="The Model page of the app: OpenRouter or OpenAI, a box for the key, a list of models, and what was spent so far." />
+            <Shot src={modelPicture} alt="The settings of the app: OpenRouter, OpenAI, ChatGPT, Ollama or a server, with ChatGPT chosen, no key needed, and the shortcut that shows opendive." />
             <dl className="space-y-7">
-              <Point name="Swap the model">Pick OpenRouter or OpenAI, paste a key, and pick a model from the list or name any other that can read a picture.</Point>
-              <Point name="Or run your own">A settings file points it at any server that speaks the same chat API, such as one on your machine.</Point>
-              <Point name="See what it costs">Each goal shows its cost: dollars with OpenRouter, tokens with OpenAI.</Point>
+              <Point name="Swap the model">Your ChatGPT subscription with no key, or OpenRouter or OpenAI with yours. Any model that can read a picture.</Point>
+              <Point name="Or run your own">Choose Ollama, or give the address of a server that speaks the same chat API.</Point>
+              <Point name="See what it costs">With a key, each goal shows its cost: dollars with OpenRouter, tokens with OpenAI.</Point>
               <Point name="Read the code">What it sends, and where, is there to check.</Point>
             </dl>
           </div>
