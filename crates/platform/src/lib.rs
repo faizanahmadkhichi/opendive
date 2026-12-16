@@ -7,12 +7,14 @@
 #[cfg(windows)]
 mod controls;
 mod input;
+mod launcher;
 mod microphone;
 mod screen;
 
 #[cfg(windows)]
 pub use controls::SystemControls;
 pub use input::SystemInput;
+pub use launcher::SystemLauncher;
 pub use microphone::Listening;
 pub use screen::SystemScreen;
 

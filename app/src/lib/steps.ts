@@ -1,6 +1,6 @@
 import type { Command, Step } from "@/lib/desktop";
 
-/** The longest typed text shown whole. */
+/** The longest typed text, or name of what is opened, shown whole. */
 const TEXT_SHOWN = 40;
 
 /** A command in a few plain words: "Double-click", "Scroll down 3". */
@@ -18,10 +18,10 @@ export function stepTitle(command: Command): string {
       const parts = [turn(command.dy, "down", "up"), turn(command.dx, "right", "left")].filter(Boolean);
       return parts.length ? `Scroll ${parts.join(" and ")}` : "Scroll";
     }
-    case "type": {
-      const text = command.text.length > TEXT_SHOWN ? `${command.text.slice(0, TEXT_SHOWN)}…` : command.text;
-      return `Type “${text}”`;
-    }
+    case "type":
+      return `Type “${shortened(command.text)}”`;
+    case "open":
+      return `Open ${shortened(command.name)}`;
     case "key":
       return `Press ${command.keys.map(keyName).join("+")}`;
     case "wait":
@@ -31,6 +31,10 @@ export function stepTitle(command: Command): string {
     case "done":
       return command.summary || "Done";
   }
+}
+
+function shortened(text: string): string {
+  return text.length > TEXT_SHOWN ? `${text.slice(0, TEXT_SHOWN)}…` : text;
 }
 
 /** A key as it is printed on a keyboard: "Ctrl", "Page Up", "T". */

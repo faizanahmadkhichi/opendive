@@ -133,8 +133,8 @@ fn a_line_that_is_not_a_command_is_refused() {
     let mut session = session(&full_hd(), &FakeInput::new());
 
     assert_eq!(
-        session.act("open the browser"),
-        Err(Error::Parse(ParseError::Unknown("open".into())))
+        session.act("press the button"),
+        Err(Error::Parse(ParseError::Unknown("press".into())))
     );
     assert_eq!(session.plan(""), Err(Error::Parse(ParseError::Empty)));
 }

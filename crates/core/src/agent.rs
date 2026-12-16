@@ -273,6 +273,12 @@ impl<M: Model> Agent<M> {
                             // The lines after it were written without knowing the answer.
                             break;
                         }
+                        if let Some(thing) = step.opens {
+                            let did = if step.performed { "opened" } else { "would open" };
+                            results.push(format!("{line} ({did} {thing})"));
+                            // The lines after it were written without seeing what it opened.
+                            break;
+                        }
                         // Next turn the numbers are of another list, so the control is named too.
                         let on = step.control.map(|control| format!(" on the {control}")).unwrap_or_default();
                         results.push(format!("{line} (carried out{on})"));

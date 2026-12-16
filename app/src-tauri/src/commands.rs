@@ -10,10 +10,10 @@ use std::time::{Duration, Instant};
 use base64::Engine;
 use base64::engine::general_purpose::STANDARD;
 use opendive_core::{
-    Agent, Command, Display, Ending, Event, Executor, FRAME_WIDTH, Mode, Model, Phrases, Said, Session, Size, Step, Stop, Written,
+    Agent, Command, Display, Ending, Error, Event, Executor, FRAME_WIDTH, Mode, Model, Phrases, Said, Session, Size, Step, Stop, Written,
 };
 use opendive_model::{ChatModel, CodexModel, Config, Provider, Settings, SpeechModel, Spent, codex, update};
-use opendive_platform::{Listening, SystemControls, SystemInput, SystemScreen};
+use opendive_platform::{Listening, SystemControls, SystemInput, SystemLauncher, SystemScreen};
 use serde::Serialize;
 use tauri::{AppHandle, Emitter, Manager, State, UserAttentionType};
 use tauri_plugin_opener::OpenerExt;
@@ -66,7 +66,10 @@ pub struct Desk {
 impl Default for Desk {
     /// The app starts in drive. Dry-run is there to be picked.
     fn default() -> Self {
-        let mut session = Session::new(SystemScreen, Executor::new(SystemInput).with_controls(SystemControls::default()));
+        let executor = Executor::new(SystemInput)
+            .with_controls(SystemControls::default())
+            .with_launcher(SystemLauncher);
+        let mut session = Session::new(SystemScreen, executor);
         session.set_mode(Mode::Drive);
         Self {
             session: Mutex::new(session),
@@ -292,14 +295,22 @@ pub fn look(desk: State<'_, Desk>) -> Result<Shot, String> {
 pub fn send(app: AppHandle, desk: State<'_, Desk>, line: String) -> Result<Option<Ending>, String> {
     let line = line.trim();
     let mut session = desk.session();
+    // Why an `open` opened nothing.
+    let mut unopened = None;
     match Written::read(line) {
         Written::Command(_) => {
             // The overlay shows where the pointer is going before anything moves.
             let aim = session.plan(line).map_err(|error| error.to_string())?;
             show(&app, &aim);
-            let step = session.act(line).map_err(|error| error.to_string())?;
-            took(&app, &step);
-            return Ok(None);
+            match session.act(line) {
+                Ok(step) => {
+                    took(&app, &step);
+                    return Ok(None);
+                }
+                // `open the report and print it` is a goal: nothing is installed by that name.
+                Err(Error::Open(error)) => unopened = Some(error.to_string()),
+                Err(error) => return Err(error.to_string()),
+            }
         }
         // A slip of the hand is answered here: no picture of the screen is sent anywhere for it.
         Written::Mistyped(error) => return Err(error.to_string()),
@@ -311,7 +322,10 @@ pub fn send(app: AppHandle, desk: State<'_, Desk>, line: String) -> Result<Optio
         Some(settings) => Box::new(CodexModel::installed(settings.model).with_stop(desk.stop.clone())),
         None => {
             let counted = app.clone();
-            Box::new(ChatModel::over_http(config(&app)?).with_spent(move |spent| count(&counted, spent)))
+            Box::new(
+                ChatModel::over_http(config(&app).map_err(|missing| unopened.unwrap_or(missing))?)
+                    .with_spent(move |spent| count(&counted, spent)),
+            )
         }
     };
     // Esc stops the run from anywhere, for as long as the run lasts.

@@ -9,6 +9,7 @@ use crate::controls::{self, Control, Controls, NoControls};
 use crate::desktop::Input;
 use crate::error::Error;
 use crate::geometry::{FrameMap, Point, Spot};
+use crate::launch::{self, Launcher, NoLauncher, OpenError};
 
 #[derive(Debug, Clone, Copy, PartialEq, Eq, Default, Serialize, Deserialize)]
 #[serde(rename_all = "kebab-case")]
@@ -33,12 +34,21 @@ pub struct Step {
     /// The control it acts on, such as `button "Save"`, when the command names one by number.
     #[serde(skip)]
     pub control: Option<String>,
+    /// What an `open` opens, such as `the app "Google Chrome"`, once that was looked up.
+    #[serde(skip)]
+    pub opens: Option<String>,
     /// False in dry-run: nothing was moved, clicked or typed.
     pub performed: bool,
 }
 
 /// The longest one `wait` holds things up, whatever the command asks for.
 pub const MAX_WAIT: Duration = Duration::from_secs(10);
+
+/// The longest an `open` waits for what it opened to come to the front.
+pub const OPEN_LIMIT: Duration = Duration::from_secs(5);
+
+/// How often an `open` looks whether it has.
+pub const OPEN_GLANCE: Duration = Duration::from_millis(100);
 
 pub struct Executor<I> {
     input: I,
@@ -47,6 +57,7 @@ pub struct Executor<I> {
     controls: Box<dyn Controls + Send>,
     /// The controls last listed: the ones a command's numbers are of.
     listed: Vec<Control>,
+    launcher: Box<dyn Launcher + Send>,
 }
 
 impl<I: Input> Executor<I> {
@@ -58,12 +69,19 @@ impl<I: Input> Executor<I> {
             pause: Box::new(std::thread::sleep),
             controls: Box::new(NoControls),
             listed: Vec::new(),
+            launcher: Box::new(NoLauncher),
         }
     }
 
     /// Reads controls with this. Without it there are none, and commands point at pixels only.
     pub fn with_controls(mut self, controls: impl Controls + Send + 'static) -> Self {
         self.controls = Box::new(controls);
+        self
+    }
+
+    /// Opens apps, folders and addresses with this. Without it nothing can be opened.
+    pub fn with_launcher(mut self, launcher: impl Launcher + Send + 'static) -> Self {
+        self.launcher = Box::new(launcher);
         self
     }
 
@@ -124,13 +142,20 @@ impl<I: Input> Executor<I> {
             at,
             spot,
             control,
+            opens: None,
             performed: false,
         })
     }
 
-    /// Carries a command out in drive mode. In dry-run this is [`Executor::plan`].
+    /// Carries a command out in drive mode. In dry-run this is [`Executor::plan`], and
+    /// looks up what an `open` would open.
     pub fn run(&mut self, command: &Command, map: Option<&FrameMap>) -> Result<Step, Error> {
         let mut step = self.plan(command, map)?;
+        let thing = match command {
+            Command::Open { name } => Some(launch::find(name, || self.launcher.apps())?),
+            _ => None,
+        };
+        step.opens = thing.as_ref().map(ToString::to_string);
         if self.mode == Mode::DryRun {
             return Ok(step);
         }
@@ -153,10 +178,33 @@ impl<I: Input> Executor<I> {
             Command::Scroll { dx, dy, .. } => self.input.scroll(*dx, *dy)?,
             Command::Type { text } => self.input.type_text(text)?,
             Command::Key { keys } => self.input.press(keys)?,
+            Command::Open { .. } => {
+                if let Some(thing) = thing {
+                    self.open(&thing)?;
+                }
+            }
             Command::Wait { ms } => (self.pause)(Duration::from_millis(*ms).min(MAX_WAIT)),
         }
         step.performed = true;
         Ok(step)
+    }
+
+    /// Opens a thing and waits until another window, or another page in the same one, is in front,
+    /// so the screen is not looked at too early. What is slower than the limit is left to come.
+    fn open(&mut self, thing: &launch::Thing) -> Result<(), Error> {
+        let before = self.launcher.front();
+        self.launcher.open(thing).map_err(|why| OpenError::Failed {
+            thing: thing.to_string(),
+            why,
+        })?;
+        for _ in 0..OPEN_LIMIT.as_millis() / OPEN_GLANCE.as_millis() {
+            (self.pause)(OPEN_GLANCE);
+            let now = self.launcher.front();
+            if now.is_some() && now != before {
+                break;
+            }
+        }
+        Ok(())
     }
 
     /// Reads the controls a command names again, and refuses the command when one is no longer as

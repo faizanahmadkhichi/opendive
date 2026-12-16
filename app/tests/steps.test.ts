@@ -13,6 +13,8 @@ describe("stepTitle", () => {
     [{ kind: "click", at: AT, button: "left", count: 3 }, "Triple-click"],
     [{ kind: "click", at: AT, button: "right", count: 1 }, "Right click"],
     [{ kind: "click", at: AT, button: "middle", count: 2 }, "Middle double-click"],
+    [{ kind: "open", name: "Google Chrome" }, "Open Google Chrome"],
+    [{ kind: "open", name: `https://example.com/${"a".repeat(40)}` }, `Open https://example.com/${"a".repeat(20)}…`],
     [{ kind: "drag", from: AT, to: { x: 30, y: 40 } }, "Drag"],
     [{ kind: "scroll", at: AT, dx: 0, dy: 3 }, "Scroll down 3"],
     [{ kind: "scroll", at: AT, dx: 0, dy: -2 }, "Scroll up 2"],

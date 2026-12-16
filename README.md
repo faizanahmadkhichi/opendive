@@ -119,7 +119,8 @@ fields and other controls of the window in front are called and where they are, 
 instead of guessing at a pixel. What is written in a field is not read, so a password is not either.
 
 Nothing of yours is sent until you ask for something in plain words. A command you write yourself is carried out on your computer and sent nowhere, and
-so is one with a part missing, such as `click 640`: it is answered with how to write it.
+so is one with a part missing, such as `click 640`: it is answered with how to write it. An `open` that finds nothing to
+open is the exception: it becomes a goal.
 
 When it starts, opendive asks opendive.chat which version is the newest, and its title bar says so when a newer
 one is out. Pressing that opens the website, where the installer is. Nothing is downloaded by itself.
@@ -145,8 +146,8 @@ A place is a pixel of the picture of the screen, which is at most 1280 wide.
 ```
 move X Y            click X Y [left|right|middle] [xN]     double X Y
 drag X1 Y1 X2 Y2    scroll X Y DX DY                        type "text"
-key [ctrl+][shift+][alt+][win+]KEY                          wait MS
-ask "question"      done "summary"
+key [ctrl+][shift+][alt+][win+]KEY                          open NAME or ADDRESS
+wait MS             ask "question"                          done "summary"
 ```
 
 On Windows a goal's model is also given a numbered list of the controls of the window in front, and writes `#12`
@@ -155,6 +156,12 @@ just before. If it is gone, covered or disabled, or has moved or changed, nothin
 again. Where there is no list, as on macOS so far, it points at pixels.
 
 `drag` holds the left button at the first place, moves to the second and lets go.
+
+`open` starts an installed app by its name, opens a folder such as `Downloads`, or opens a web or mail address:
+`open Word`, `open my documents`, `open example.com`. Case, a missing "Microsoft" or a version left out do not
+matter. When several apps fit, or none does, nothing is opened and the model is told, so it can choose another way. When
+you wrote the line yourself, it is then worked on as a goal. Only `http`, `https` and `mailto` addresses are opened, and no
+files, paths or options.
 
 `ask` puts a question to you and waits for the answer. Commands written after it are left.
 
@@ -167,7 +174,7 @@ There is no `key escape`: Esc is the key that stops a goal.
 | Folder | What is in it |
 | --- | --- |
 | `crates/core` | What a command does, and the loop that works on a goal. No operating system and no network. |
-| `crates/platform` | The real screen, its controls, mouse, keyboard and microphone. |
+| `crates/platform` | The real screen, its controls, mouse, keyboard and microphone, and what starts apps. |
 | `crates/model` | The real models, asked over the network: one works on a goal, one writes speech down. |
 | `app/src-tauri` | The windows, joined to the three crates. |
 | `app/src` | The interface. Its tests are in `app/tests`. |
@@ -176,7 +183,7 @@ There is no `key escape`: Esc is the key that stops a goal.
 
 ## Tests
 
-No test captures your screen, moves your mouse, opens your microphone or calls a model: they use stand-ins.
+No test captures your screen, moves your mouse, starts an app, opens your microphone or calls a model: they use stand-ins.
 
 ```sh
 cargo test --workspace
@@ -190,6 +197,7 @@ cargo run -p opendive-platform --example probe -- shot screen.png
 cargo run -p opendive-platform --example probe -- pointer
 cargo run -p opendive-platform --example probe -- act "click 640 360"
 cargo run -p opendive-platform --example probe -- controls 3
+cargo run -p opendive-platform --example probe -- apps
 cargo run -p opendive-platform --example probe -- hear speech.wav
 ```
 

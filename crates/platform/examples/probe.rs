@@ -7,6 +7,7 @@
 //! cargo run -p opendive-platform --example probe -- act "move 640 360"      # dry-run
 //! cargo run -p opendive-platform --example probe -- drive "click 640 360"   # really clicks
 //! cargo run -p opendive-platform --example probe -- controls [seconds]      # of the window in front
+//! cargo run -p opendive-platform --example probe -- apps                    # what `open` can start
 //! cargo run -p opendive-platform --example probe -- hear speech.wav [seconds]
 //! ```
 //!
@@ -18,8 +19,8 @@ use std::process::ExitCode;
 use std::thread;
 use std::time::{Duration, Instant};
 
-use opendive_core::{Executor, Mode, Screen, Session};
-use opendive_platform::{Listening, SystemControls, SystemInput, SystemScreen};
+use opendive_core::{Executor, Launcher, Mode, Screen, Session};
+use opendive_platform::{Listening, SystemControls, SystemInput, SystemLauncher, SystemScreen};
 
 /// The width of the picture `act` and `drive` point at.
 const FRAME_WIDTH: u32 = 1280;
@@ -37,7 +38,10 @@ fn main() -> ExitCode {
 }
 
 fn run(args: &[&str]) -> Result<(), String> {
-    let mut session = Session::new(SystemScreen, Executor::new(SystemInput).with_controls(SystemControls::default()));
+    let executor = Executor::new(SystemInput)
+        .with_controls(SystemControls::default())
+        .with_launcher(SystemLauncher);
+    let mut session = Session::new(SystemScreen, executor);
     match args {
         ["displays"] => {
             for display in SystemScreen.displays().map_err(|error| error.to_string())? {
@@ -77,6 +81,15 @@ fn run(args: &[&str]) -> Result<(), String> {
             let step = session.act(line).map_err(|error| error.to_string())?;
             println!("{step:?}");
         }
+        ["apps"] => {
+            let started = Instant::now();
+            let apps = SystemLauncher.apps();
+            let took = started.elapsed();
+            for app in &apps {
+                println!("{}{} = {}", app.name, if app.file { " (file)" } else { "" }, app.id);
+            }
+            println!("{} apps in {} ms", apps.len(), took.as_millis());
+        }
         ["hear", path, rest @ ..] => {
             let seconds: u64 = rest
                 .first()
@@ -96,7 +109,7 @@ fn run(args: &[&str]) -> Result<(), String> {
         }
         _ => {
             return Err(
-                "Use: probe displays | shot FILE [MAX WIDTH] | pointer | controls [SECONDS] | act \"COMMAND\" | drive \"COMMAND\" | hear FILE [SECONDS]".into(),
+                "Use: probe displays | shot FILE [MAX WIDTH] | pointer | controls [SECONDS] | apps | act \"COMMAND\" | drive \"COMMAND\" | hear FILE [SECONDS]".into(),
             );
         }
     }
