@@ -16,8 +16,14 @@ use crate::{WhisperError, language};
 const END: u32 = 50257;
 const START: u32 = 50258;
 const WRITE_DOWN: u32 = 50359;
+const SAID_BEFORE: u32 = 50361;
 const NOTHING_SAID: u32 = 50362;
 const NO_TIMES: u32 = 50363;
+
+/// What the model is told was said before, so that it expects things to do on a computer. Without it,
+/// "scroll down" came out of a real microphone as "fold down".
+const HINT: &str =
+    " Open the calendar app. Click the Send button. Type a message. Press Enter. Go to the next tab. Change a setting in Windows.";
 
 /// How many pieces and marks such a model has.
 const VOCABULARY: usize = 51865;
@@ -46,6 +52,8 @@ pub struct Whisper {
     pieces: Vec<Vec<u8>>,
     /// The numbers of the languages that may be spoken.
     languages: Vec<u32>,
+    /// What every answer starts from: the hint, where there is one, and `START`.
+    opening: Vec<u32>,
 }
 
 impl Whisper {
@@ -64,12 +72,21 @@ impl Whisper {
         }
         let weights = VarBuilder::from_tensors(weights, DType::F32, &Device::Cpu);
         let model = model::Whisper::load(&weights, config.clone()).map_err(|error| WhisperError::File(error.to_string()))?;
+        let languages = language::spoken(languages);
+        let mut opening = Vec::new();
+        // The hint is in English, and would pull another language towards it.
+        if languages.len() == 1 {
+            opening.push(SAID_BEFORE);
+            opening.extend(in_pieces(HINT, &pieces[..END as usize]));
+        }
+        opening.push(START);
         Ok(Self {
             model,
             config,
             filters,
             pieces,
-            languages: language::spoken(languages),
+            languages,
+            opening,
         })
     }
 
@@ -95,7 +112,7 @@ impl Whisper {
 
     /// Writes down what is in the sound, in at most this many pieces. Nothing when that was not enough.
     fn write(&mut self, seen: &Tensor, most: usize) -> candle_core::Result<Option<String>> {
-        let first = softmax(&self.after(&[START], seen, true)?, D::Minus1)?.to_vec1::<f32>()?;
+        let first = softmax(&self.after(&self.opening.clone(), seen, true)?, D::Minus1)?.to_vec1::<f32>()?;
         if first[NOTHING_SAID as usize] > LIKELY_NOTHING {
             return Ok(Some(String::new()));
         }
@@ -106,7 +123,8 @@ impl Whisper {
             .max_by(|&a, &b| first[a as usize].total_cmp(&first[b as usize]))
             .unwrap_or(START + 1);
 
-        let mut written = vec![START, language, WRITE_DOWN, NO_TIMES];
+        let mut written = self.opening.clone();
+        written.extend([language, WRITE_DOWN, NO_TIMES]);
         let mut words = Vec::new();
         for _ in 0..=most {
             // Of the marks, only the end is for the model to write here.
@@ -136,6 +154,21 @@ impl Whisper {
         let last = thought.dim(1)? - 1;
         self.model.decoder.final_linear(&thought.i((.., last..))?)?.i((0, 0))
     }
+}
+
+/// The numbers of the pieces that spell `text`, taking the longest that fits each time.
+fn in_pieces(text: &str, pieces: &[Vec<u8>]) -> Vec<u32> {
+    let mut rest = text.as_bytes();
+    let mut spelled = Vec::new();
+    while let Some((number, piece)) = (0..)
+        .zip(pieces)
+        .filter(|(_, piece)| !piece.is_empty() && rest.starts_with(piece))
+        .max_by_key(|(_, piece)| piece.len())
+    {
+        spelled.push(number);
+        rest = &rest[piece.len()..];
+    }
+    spelled
 }
 
 /// The sound at `rate` samples a second, from -1 to 1.
@@ -188,6 +221,13 @@ mod tests {
         assert_eq!(said(" ♪♪ ..."), "");
         assert_eq!(said(" Open Notepad."), "Open Notepad.");
         assert_eq!(said(" नीचे जाओ"), "नीचे जाओ");
+    }
+
+    #[test]
+    fn text_is_spelled_with_the_longest_pieces() {
+        let pieces = ["", "a", "ab", "abc", "d"].map(|piece| piece.as_bytes().to_vec());
+
+        assert_eq!(in_pieces("abcdab", &pieces), [3, 4, 2]);
     }
 
     #[test]
