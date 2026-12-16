@@ -10,10 +10,11 @@ use std::time::{Duration, Instant};
 use base64::Engine;
 use base64::engine::general_purpose::STANDARD;
 use opendive_core::{
-    Agent, Command, Display, Ending, Event, Executor, FRAME_WIDTH, Mode, Model, Phrases, Said, Session, Size, Step, Stop, Written,
+    Agent, Command, Display, Ending, Event, Executor, FRAME_WIDTH, Mode, Model, Phrases, Said, Session, Size, Sound, Step, Stop, Written,
 };
 use opendive_model::{ChatModel, CodexModel, Config, Provider, Settings, SpeechModel, Spent, codex, update};
 use opendive_platform::{Listening, SystemInput, SystemScreen};
+use opendive_whisper::{Whisper, download};
 use serde::Serialize;
 use tauri::{AppHandle, Emitter, Manager, State, UserAttentionType};
 use tauri_plugin_opener::OpenerExt;
@@ -42,9 +43,8 @@ const SPENT: &str = "spent.json";
 /// which only Codex can name.
 const CHATGPT: &str = "ChatGPT";
 
-/// Why the microphone stays closed with a ChatGPT subscription: Codex has nothing that writes
-/// speech down, and a key lying elsewhere is not used for it without being asked.
-const NO_VOICE: &str = "Voice needs an API key: ChatGPT only takes goals you type. Choose OpenRouter or OpenAI in the settings to talk.";
+/// What writes down something that was said, or says why it could not.
+type Writer = Box<dyn FnMut(&Sound) -> Result<String, String> + Send>;
 
 type Desktop = Session<SystemScreen, SystemInput>;
 
@@ -58,6 +58,8 @@ pub struct Desk {
     /// Whether the microphone is open, from `listen` until `stop_listening`. Setting it to
     /// false closes the microphone. The rest of the time there is none.
     listening: Mutex<Option<Arc<AtomicBool>>>,
+    /// Setting it to true ends the download of the voice file. Nothing when there was none.
+    fetching: Mutex<Option<Arc<AtomicBool>>>,
     /// Held while the total spent is added to: a goal and the microphone may both have cost
     /// something in the same moment.
     counting: Mutex<()>,
@@ -73,6 +75,7 @@ impl Default for Desk {
             stop: Stop::default(),
             said: Said::default(),
             listening: Mutex::default(),
+            fetching: Mutex::default(),
             counting: Mutex::default(),
         }
     }
@@ -86,6 +89,10 @@ impl Desk {
 
     fn listening(&self) -> MutexGuard<'_, Option<Arc<AtomicBool>>> {
         self.listening.lock().unwrap_or_else(PoisonError::into_inner)
+    }
+
+    fn fetching(&self) -> MutexGuard<'_, Option<Arc<AtomicBool>>> {
+        self.fetching.lock().unwrap_or_else(PoisonError::into_inner)
     }
 }
 
@@ -136,6 +143,10 @@ enum Progress<'a> {
     /// What was said could not be written down.
     Unheard {
         message: &'a str,
+    },
+    /// How much of the voice file has come, from 0 to 100.
+    Fetching {
+        percent: usize,
     },
 }
 
@@ -345,11 +356,16 @@ pub fn steer(desk: State<'_, Desk>, line: String) -> bool {
 /// Opens the microphone, which stays open until `stop_listening`. Each thing said into it is
 /// written down as soon as the person pauses, and told to the panel: nothing is pressed. Only
 /// what was said goes to the model's provider, never the quiet between, and none of it is kept.
+/// With a ChatGPT subscription it goes nowhere: it is written down on this computer, as said in one
+/// of `languages`, which are those of the computer.
 ///
-/// It is refused when what it hears could not be written down, so nobody speaks for nothing.
+/// It is refused when what it hears could not be written down, so nobody speaks for nothing. False
+/// when all that is missing is the voice file, which `get_voice` downloads.
 #[tauri::command(async)]
-pub fn listen(app: AppHandle, desk: State<'_, Desk>) -> Result<(), String> {
-    let model = speech_model(&app)?;
+pub fn listen(app: AppHandle, desk: State<'_, Desk>, languages: Vec<String>) -> Result<bool, String> {
+    let Some(mut write) = writer(&app, &languages)? else {
+        return Ok(false);
+    };
     let open = Arc::new(AtomicBool::new(true));
     let (opened, answer) = mpsc::channel();
     // The microphone is opened by the thread that reads it, and closed when that thread ends.
@@ -366,14 +382,9 @@ pub fn listen(app: AppHandle, desk: State<'_, Desk>) -> Result<(), String> {
                 thread::sleep(HEARD_EVERY);
                 for phrase in phrases.hear(&listening.take()) {
                     tell(&app, Progress::Writing);
-                    match model.words(&phrase) {
+                    match write(&phrase) {
                         Ok(words) => tell(&app, Progress::Heard { words: &words }),
-                        Err(error) => tell(
-                            &app,
-                            Progress::Unheard {
-                                message: &error.to_string(),
-                            },
-                        ),
+                        Err(message) => tell(&app, Progress::Unheard { message: &message }),
                     }
                 }
             }
@@ -384,7 +395,7 @@ pub fn listen(app: AppHandle, desk: State<'_, Desk>) -> Result<(), String> {
     if let Some(old) = desk.listening().replace(open) {
         old.store(false, Ordering::Relaxed);
     }
-    Ok(())
+    Ok(true)
 }
 
 /// Closes the microphone. What was being said in that moment is left.
@@ -395,14 +406,54 @@ pub fn stop_listening(desk: State<'_, Desk>) {
     }
 }
 
-fn speech_model(app: &AppHandle) -> Result<SpeechModel, String> {
+/// Downloads the voice file, which a person is asked about first. False when it was cancelled.
+#[tauri::command(async)]
+pub fn get_voice(app: AppHandle, desk: State<'_, Desk>) -> Result<bool, String> {
+    let cancelled = Arc::new(AtomicBool::new(false));
+    if let Some(old) = desk.fetching().replace(cancelled.clone()) {
+        old.store(true, Ordering::Relaxed);
+    }
+    download::download(&download::Web::default(), &voice_file(&app)?, &cancelled, |came| {
+        // What is still on its way after a cancel is not for the panel.
+        if !cancelled.load(Ordering::Relaxed) {
+            let percent = came * 100 / download::LENGTH;
+            tell(&app, Progress::Fetching { percent });
+        }
+    })
+    .map_err(|error| error.to_string())
+}
+
+/// Ends the download of the voice file, of which nothing is kept.
+#[tauri::command]
+pub fn cancel_voice(desk: State<'_, Desk>) {
+    if let Some(cancelled) = desk.fetching().take() {
+        cancelled.store(true, Ordering::Relaxed);
+    }
+}
+
+/// What writes down what is said: the provider's speech model or, with a ChatGPT subscription,
+/// which has none, the one on this computer. A key lying elsewhere is not used for it without being
+/// asked. Nothing when the one on this computer has not been downloaded.
+fn writer(app: &AppHandle, languages: &[String]) -> Result<Option<Writer>, String> {
     if chatgpt(app).is_some() {
-        return Err(NO_VOICE.to_owned());
+        // A file that cannot be read is as good as none: downloading it again mends it.
+        return Ok(Whisper::open(&voice_file(app)?, languages)
+            .ok()
+            .map(|mut whisper| -> Writer { Box::new(move |sound| whisper.words(sound).map_err(|error| error.to_string())) }));
     }
     let counted = app.clone();
-    SpeechModel::over_http(config(app)?)
-        .map(|model| model.with_spent(move |spent| count(&counted, spent)))
-        .map_err(|error| error.to_string())
+    let model = SpeechModel::over_http(config(app)?)
+        .map_err(|error| error.to_string())?
+        .with_spent(move |spent| count(&counted, spent));
+    Ok(Some(Box::new(move |sound| model.words(sound).map_err(|error| error.to_string()))))
+}
+
+/// Where the voice file is kept: beside what else belongs to this computer alone, because it is large.
+fn voice_file(app: &AppHandle) -> Result<PathBuf, String> {
+    app.path()
+        .app_local_data_dir()
+        .map(|folder| folder.join(download::NAME))
+        .map_err(|error| format!("The folder for the voice file was not found: {error}"))
 }
 
 /// Ends the goal being worked on, before its next command.

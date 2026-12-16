@@ -1,0 +1,207 @@
+//! The model at work: sound in, words out.
+
+use std::fs;
+use std::path::Path;
+
+use candle_core::{D, DType, Device, IndexOp, Tensor};
+use candle_nn::{VarBuilder, ops::softmax};
+use candle_transformers::models::whisper::{CHUNK_LENGTH, Config, HOP_LENGTH, SAMPLE_RATE, audio, model};
+use opendive_core::Sound;
+
+use crate::file::{self, Parts};
+use crate::{WhisperError, language};
+
+/// The marks the model reads and writes beside words, as numbered in the models that know many
+/// languages. The first language comes after `START`.
+const END: u32 = 50257;
+const START: u32 = 50258;
+const WRITE_DOWN: u32 = 50359;
+const NOTHING_SAID: u32 = 50362;
+const NO_TIMES: u32 = 50363;
+
+/// How many pieces and marks such a model has.
+const VOCABULARY: usize = 51865;
+
+/// The model is made to look at 30 seconds at a time. Shown less, it answers much faster, and
+/// needs only some quiet after the words.
+const SHORTEST_LOOK: usize = 10;
+const QUIET_AFTER: usize = 2;
+
+/// It looks at the sound this many times a second.
+const LOOKS: usize = SAMPLE_RATE / HOP_LENGTH;
+
+/// Nobody says more pieces of words than this in a second. A model that writes more goes round in
+/// circles.
+const FASTEST: usize = 10;
+
+/// Nothing was said when the model thinks so with this likelihood. It writes a word or two all the
+/// same, and those must never be taken for something a person asked for. With speech, also in a
+/// noisy room, it was under 0.1 when tried, and with hums, knocks and fans over 0.5.
+const LIKELY_NOTHING: f32 = 0.4;
+
+pub struct Whisper {
+    model: model::Whisper,
+    config: Config,
+    filters: Vec<f32>,
+    pieces: Vec<Vec<u8>>,
+    /// The numbers of the languages that may be spoken.
+    languages: Vec<u32>,
+}
+
+impl Whisper {
+    /// Reads the model from its file. `languages` are those of the person's computer, named as in
+    /// `en-US`: what is said is taken to be in one of them, or in English.
+    pub fn open(path: &Path, languages: &[String]) -> Result<Self, WhisperError> {
+        let bytes = fs::read(path).map_err(|error| WhisperError::File(error.to_string()))?;
+        let Parts {
+            config,
+            filters,
+            pieces,
+            weights,
+        } = file::read(&bytes)?;
+        if config.vocab_size != VOCABULARY || pieces.len() < END as usize {
+            return Err(WhisperError::File("it is for another kind of model".to_owned()));
+        }
+        let weights = VarBuilder::from_tensors(weights, DType::F32, &Device::Cpu);
+        let model = model::Whisper::load(&weights, config.clone()).map_err(|error| WhisperError::File(error.to_string()))?;
+        Ok(Self {
+            model,
+            config,
+            filters,
+            pieces,
+            languages: language::spoken(languages),
+        })
+    }
+
+    /// The words said in `sound`, of which the first 30 seconds are heard. Empty when there were none.
+    pub fn words(&mut self, sound: &Sound) -> Result<String, WhisperError> {
+        self.write_down(&at_rate(sound, SAMPLE_RATE))
+            .map_err(|error| WhisperError::Failed(error.to_string()))
+    }
+
+    fn write_down(&mut self, samples: &[f32]) -> candle_core::Result<String> {
+        let samples = &samples[..samples.len().min(CHUNK_LENGTH * SAMPLE_RATE)];
+        let seconds = samples.len().div_ceil(SAMPLE_RATE);
+        let most = (seconds * FASTEST).min(self.config.max_target_positions / 2);
+        for look in [(seconds + QUIET_AFTER).clamp(SHORTEST_LOOK, CHUNK_LENGTH), CHUNK_LENGTH] {
+            let seen = self.look(samples, look)?;
+            if let Some(written) = self.write(&seen, most)? {
+                return Ok(said(&written));
+            }
+            // It went round in circles. Shown all it is made for, it seldom does.
+        }
+        Ok(String::new())
+    }
+
+    /// Writes down what is in the sound, in at most this many pieces. Nothing when that was not enough.
+    fn write(&mut self, seen: &Tensor, most: usize) -> candle_core::Result<Option<String>> {
+        let first = softmax(&self.after(&[START], seen, true)?, D::Minus1)?.to_vec1::<f32>()?;
+        if first[NOTHING_SAID as usize] > LIKELY_NOTHING {
+            return Ok(Some(String::new()));
+        }
+        let language = self
+            .languages
+            .iter()
+            .map(|number| START + 1 + number)
+            .max_by(|&a, &b| first[a as usize].total_cmp(&first[b as usize]))
+            .unwrap_or(START + 1);
+
+        let mut written = vec![START, language, WRITE_DOWN, NO_TIMES];
+        let mut words = Vec::new();
+        for _ in 0..=most {
+            // Of the marks, only the end is for the model to write here.
+            let next = self.after(&written, seen, false)?.i(..=END as usize)?;
+            let piece = next.argmax(D::Minus1)?.to_scalar::<u32>()?;
+            if piece == END {
+                return Ok(Some(String::from_utf8_lossy(&words).into_owned()));
+            }
+            written.push(piece);
+            words.extend_from_slice(&self.pieces[piece as usize]);
+        }
+        Ok(None)
+    }
+
+    /// What the model makes of the first `seconds` of the sound.
+    fn look(&mut self, samples: &[f32], seconds: usize) -> candle_core::Result<Tensor> {
+        let looks = audio::pcm_to_mel(&self.config, samples, &self.filters);
+        let shape = (1, self.config.num_mel_bins, looks.len() / self.config.num_mel_bins);
+        let looks = Tensor::from_vec(looks, shape, &Device::Cpu)?.narrow(2, 0, seconds * LOOKS)?;
+        self.model.encoder.forward(&looks, true)
+    }
+
+    /// How likely each piece and mark is to come after those `written`.
+    fn after(&mut self, written: &[u32], seen: &Tensor, new_sound: bool) -> candle_core::Result<Tensor> {
+        let written = Tensor::new(written, &Device::Cpu)?.unsqueeze(0)?;
+        let thought = self.model.decoder.forward(&written, seen, new_sound)?;
+        let last = thought.dim(1)? - 1;
+        self.model.decoder.final_linear(&thought.i((.., last..))?)?.i((0, 0))
+    }
+}
+
+/// The sound at `rate` samples a second, from -1 to 1.
+fn at_rate(sound: &Sound, rate: usize) -> Vec<f32> {
+    let samples = sound.samples();
+    let sample = |at: usize| samples.get(at).map_or(0.0, |&sample| f32::from(sample) / f32::from(i16::MAX));
+    let step = f64::from(sound.rate()) / rate as f64;
+    (0..(samples.len() as f64 / step) as usize)
+        .map(|moment| {
+            let place = moment as f64 * step;
+            let before = place as usize;
+            let past = (place - before as f64) as f32;
+            sample(before) * (1.0 - past) + sample(before + 1) * past
+        })
+        .collect()
+}
+
+/// Only what was said. The model also writes what it heard besides, as in `(door closes)` or
+/// `[Music]`, and that must never be taken for something a person asked for.
+fn said(written: &str) -> String {
+    let mut inside = false;
+    let said: String = written
+        .chars()
+        .filter(|letter| match letter {
+            '(' | '[' => {
+                inside = true;
+                false
+            }
+            ')' | ']' => {
+                inside = false;
+                false
+            }
+            _ => !inside && !matches!(letter, '♪' | '*'),
+        })
+        .collect();
+    if !said.contains(char::is_alphanumeric) {
+        return String::new();
+    }
+    said.split_whitespace().collect::<Vec<_>>().join(" ")
+}
+
+#[cfg(test)]
+mod tests {
+    use super::*;
+
+    #[test]
+    fn what_was_heard_besides_words_is_left_out() {
+        assert_eq!(said(" (crickets chirping)"), "");
+        assert_eq!(said(" [Music] Scroll down."), "Scroll down.");
+        assert_eq!(said(" ♪♪ ..."), "");
+        assert_eq!(said(" Open Notepad."), "Open Notepad.");
+        assert_eq!(said(" नीचे जाओ"), "नीचे जाओ");
+    }
+
+    #[test]
+    fn sound_is_brought_to_the_rate_the_model_hears() {
+        let heard = at_rate(&Sound::new(22_050, vec![i16::MAX; 22_050]), SAMPLE_RATE);
+
+        assert_eq!(heard.len(), SAMPLE_RATE);
+        assert!(heard[..SAMPLE_RATE - 1].iter().all(|&sample| (sample - 1.0).abs() < 0.001));
+    }
+
+    #[test]
+    fn sound_already_at_that_rate_is_left_as_it_is() {
+        let heard = at_rate(&Sound::new(16_000, vec![0, i16::MAX, -i16::MAX]), SAMPLE_RATE);
+
+        assert_eq!(heard, [0.0, 1.0, -1.0]);
+    }
+}

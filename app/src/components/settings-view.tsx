@@ -208,7 +208,7 @@ export function SettingsView({ desktop, onDone }: { desktop: Desktop; /** Back t
       <p id="settings-note" role={error ? "alert" : undefined} className={`mt-2.5 px-2 text-[12px] leading-snug select-text ${error ? "text-danger" : "text-muted-foreground"}`}>
         {error ||
           (subscription
-            ? "Goals and pictures of your screen go to OpenAI through Codex, and count toward what your plan allows. Voice needs OpenRouter or OpenAI."
+            ? "Goals and pictures of your screen go to OpenAI through Codex, and count toward what your plan allows. What you say is written down on this computer."
             : "The key is kept on this computer and sent only to the provider.")}
       </p>
       {/* What was spent was spent on keys. A subscription adds nothing to it. */}

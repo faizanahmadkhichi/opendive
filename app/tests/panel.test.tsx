@@ -668,6 +668,93 @@ describe("Panel", () => {
       expect(heard()).toEqual(["listen", "listen"]);
     });
 
+    describe("when the voice file is not on this computer", () => {
+      const offer = () => document.querySelector('[aria-label="Voice download"]');
+
+      it("asks before anything is downloaded, and keeps the microphone closed", async () => {
+        desktop.noVoice = true;
+        await start();
+        expect(offer()).toBeNull();
+
+        await click(microphone());
+
+        expect(offer()!.textContent).toContain("one download of 60 MB, from huggingface.co");
+        expect(microphone().getAttribute("aria-pressed")).toBe("false");
+        expect(note().textContent).toBe(DRY_RUN);
+        expect(desktop.sent("getVoice")).toEqual([]);
+
+        await click(button("Not now"));
+
+        expect(offer()).toBeNull();
+        expect(desktop.sent("getVoice")).toEqual([]);
+      });
+
+      it("shows how far the download is, and does not open the microphone by itself after it", async () => {
+        desktop.noVoice = true;
+        await start();
+        await click(microphone());
+
+        await click(button("Download"));
+        await tell({ kind: "fetching", percent: 42 });
+
+        expect(offer()!.textContent).toContain("Downloading voice: 42%");
+        // The microphone has nothing to do until it is here.
+        await click(microphone());
+        expect(heard()).toEqual(["listen"]);
+
+        await act(async () => desktop.voiceCame());
+
+        expect(offer()).toBeNull();
+        expect(steps()).toEqual(["Voice is ready. Press the microphone to talk."]);
+        expect(heard()).toEqual(["listen"]);
+
+        await click(microphone());
+        expect(microphone().getAttribute("aria-pressed")).toBe("true");
+      });
+
+      it("can be cancelled, and started again", async () => {
+        desktop.noVoice = true;
+        await start();
+        await click(microphone());
+        await click(button("Download"));
+
+        await click(button("Cancel"));
+        // A part that was on its way.
+        await tell({ kind: "fetching", percent: 50 });
+
+        expect(desktop.sent("cancelVoice")).toEqual(["cancelVoice"]);
+        expect(offer()).toBeNull();
+        expect(steps()).toEqual([]);
+
+        await click(microphone());
+        expect(button("Download")).toBeDefined();
+      });
+
+      it("says why the download did not finish", async () => {
+        desktop.noVoice = true;
+        await start();
+        await click(microphone());
+        await click(button("Download"));
+
+        await act(async () => desktop.voiceFailed("The voice download did not finish: no connection"));
+
+        expect(offer()).toBeNull();
+        expect(note().textContent).toBe("The voice download did not finish: no connection");
+      });
+
+      it("leaves the box to be written in while it downloads", async () => {
+        desktop.noVoice = true;
+        await start();
+        await click(microphone());
+        await click(button("Download"));
+
+        await type(field(), "turn on dark mode");
+        await click(button("Run"));
+
+        expect(desktop.sent("send")).toEqual(["send turn on dark mode"]);
+      });
+    });
+
     it("shows why the words could not be written down, and goes on listening", async () => {
       await start();
       await click(microphone());
@@ -912,7 +999,7 @@ describe("Panel", () => {
         expect([...settings()!.querySelectorAll("label")].map((label) => label.textContent?.trim())).toEqual(["Model"]);
         expect(status().textContent).toBe("Codex is signed in with ChatGPT. No key is needed.");
         expect(settingsNote().textContent).toContain("go to OpenAI through Codex");
-        expect(settingsNote().textContent).toContain("Voice needs OpenRouter or OpenAI.");
+        expect(settingsNote().textContent).toContain("What you say is written down on this computer.");
       });
 
       it("asks Codex only once its provider is chosen, and cannot be saved until it answers", async () => {
