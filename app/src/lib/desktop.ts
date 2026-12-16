@@ -98,6 +98,8 @@ export type Progress =
   | { kind: "problem"; line: string; message: string }
   /** The person has taken the mouse. Nothing is done until they have let go of it. */
   | { kind: "waiting" }
+  /** The next step is risky. It is left until `approve` is called with this id, or something else is said, which is a no. */
+  | { kind: "approval"; id: number; question: string }
   /** An answer was paid for: what it cost, and everything spent so far. */
   | { kind: "spent"; spent: Spent; total: Spent }
   /** Someone asked the run to stop, with the button or the Esc key. It ends before its next command. */
@@ -149,6 +151,8 @@ export interface Desktop {
    * when no goal is worked on, as when it ended in that moment: the words went nowhere.
    */
   steer(line: string): Promise<boolean>;
+  /** Says yes to the one risky step that was asked about with this id. */
+  approve(id: number): Promise<void>;
   /** Ends the goal being worked on, before its next command. */
   stop(): Promise<void>;
   /**
@@ -162,6 +166,8 @@ export interface Desktop {
   getVoice(): Promise<boolean>;
   /** Ends the download of the voice file. */
   cancelVoice(): Promise<void>;
+  /** Opens the folder the log is in. Rejects with why it could not. */
+  openLogs(): Promise<void>;
   /** Closes the microphone. */
   stopListening(): Promise<void>;
   /** Calls `handler` as things happen. Returns how to stop listening. */
@@ -179,5 +185,5 @@ export type Subscribe = (handler: (step: Step) => void) => () => void;
 export function messageOf(error: unknown): string {
   if (typeof error === "string" && error) return error;
   if (error instanceof Error && error.message) return error.message;
-  return "Something went wrong.";
+  return "It failed without saying why. The log in the settings may tell.";
 }

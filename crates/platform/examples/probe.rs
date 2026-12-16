@@ -7,6 +7,7 @@
 //! cargo run -p opendive-platform --example probe -- act "move 640 360"      # dry-run
 //! cargo run -p opendive-platform --example probe -- drive "click 640 360"   # really clicks
 //! cargo run -p opendive-platform --example probe -- controls [seconds]      # of the window in front
+//! cargo run -p opendive-platform --example probe -- weigh "key alt+f4" [seconds]   # whether it is asked about
 //! cargo run -p opendive-platform --example probe -- apps                    # what `open` can start
 //! cargo run -p opendive-platform --example probe -- hear speech.wav [seconds]
 //! ```
@@ -73,6 +74,22 @@ fn run(args: &[&str]) -> Result<(), String> {
             let took = started.elapsed();
             print!("{controls}");
             println!("{} controls in {} ms", controls.lines().count(), took.as_millis());
+        }
+        ["weigh", line, rest @ ..] => {
+            let seconds: u64 = rest
+                .first()
+                .map_or(Ok(0), |seconds| seconds.parse())
+                .map_err(|_| "The seconds must be a number.")?;
+            thread::sleep(Duration::from_secs(seconds));
+            session.set_mode(Mode::Drive);
+            session.look(FRAME_WIDTH).map_err(|error| error.to_string())?;
+            session.list_controls();
+            for _ in 0..5 {
+                let started = Instant::now();
+                let danger = session.weigh(line).map_err(|error| error.to_string())?;
+                let took = started.elapsed();
+                println!("{:?} in {took:?}", danger.map(|danger| (danger.risk, danger.question)));
+            }
         }
         [mode @ ("act" | "drive"), line] => {
             session.set_mode(if *mode == "drive" { Mode::Drive } else { Mode::DryRun });

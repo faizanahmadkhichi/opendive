@@ -7,6 +7,7 @@
 #![cfg_attr(not(debug_assertions), windows_subsystem = "windows")]
 
 mod commands;
+mod log;
 mod overlay;
 mod panel;
 mod stop_key;
@@ -48,13 +49,16 @@ fn main() {
             commands::look,
             commands::send,
             commands::steer,
+            commands::approve,
             commands::stop,
             commands::listen,
             commands::get_voice,
             commands::cancel_voice,
-            commands::stop_listening
+            commands::stop_listening,
+            commands::open_logs
         ])
         .setup(|app| {
+            commands::start_log(app.handle());
             overlay::open(app.handle())?;
             summon::start(app.handle());
             // The app is as good without its icon: the panel and the shortcut are still there.

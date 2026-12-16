@@ -12,7 +12,7 @@ describe("messageOf", () => {
 
   it("is a plain sentence for anything else", () => {
     for (const odd of ["", undefined, null, 42, {}, new Error("")]) {
-      expect(messageOf(odd)).toBe("Something went wrong.");
+      expect(messageOf(odd)).toBe("It failed without saying why. The log in the settings may tell.");
     }
   });
 });

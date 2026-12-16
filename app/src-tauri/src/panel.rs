@@ -77,7 +77,7 @@ fn switch(app: &AppHandle, just_left: bool) {
 pub fn show(app: &AppHandle) {
     let Some(panel) = app.get_webview_window(PANEL) else { return };
     if commands::working(app) {
-        return raise(app, &panel);
+        return raise(app);
     }
     // A window that cannot be shown leaves nothing better to do here than go on.
     let _ = panel.show();
@@ -97,7 +97,7 @@ pub fn unhide(app: &AppHandle) {
     if let Some(panel) = app.get_webview_window(PANEL)
         && !panel.is_visible().unwrap_or(true)
     {
-        raise(app, &panel);
+        raise(app);
     }
 }
 
@@ -106,7 +106,9 @@ pub fn left(app: &AppHandle) {
     *app.state::<Place>().left.lock().unwrap_or_else(PoisonError::into_inner) = Some(Instant::now());
 }
 
-fn raise(app: &AppHandle, panel: &WebviewWindow) {
+/// Brings the panel in front of every window, without taking the keyboard.
+pub fn raise(app: &AppHandle) {
+    let Some(panel) = app.get_webview_window(PANEL) else { return };
     app.state::<Place>().raised.store(true, Ordering::Relaxed);
     // A window that cannot have the keyboard does not take it by being shown.
     let _ = panel.set_focusable(false);

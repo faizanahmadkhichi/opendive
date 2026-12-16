@@ -3,7 +3,8 @@
 
 use std::fmt::{self, Write};
 
-use crate::geometry::{Bounds, Display, FrameMap};
+use crate::gate::{Front, Target};
+use crate::geometry::{Bounds, Display, FrameMap, Point};
 
 /// The most controls in one list. A page can have thousands, and a model reads every line.
 pub const MAX_CONTROLS: usize = 150;
@@ -69,9 +70,22 @@ pub trait Controls {
     /// One control of the last list as it is now. Nothing when it is gone, or when something else
     /// is in front of it.
     fn again(&mut self, number: u32) -> Option<Control>;
+
+    /// What is at a place of the desktop, in the display's units.
+    fn under(&mut self, at: Point) -> Option<Target>;
+
+    /// What has the keyboard, unless it is opendive itself.
+    fn focused(&mut self) -> Option<Target>;
+
+    /// The window the person works in: opendive's own is never it.
+    fn front(&mut self) -> Option<Front>;
+
+    /// Gives the keyboard back to that window when opendive has it, because the person answered there.
+    /// Whether opendive no longer has it.
+    fn give_back(&mut self) -> bool;
 }
 
-/// No controls at all, for a system where they are not read yet.
+/// No controls at all.
 #[derive(Debug, Clone, Copy, Default)]
 pub struct NoControls;
 
@@ -82,6 +96,22 @@ impl Controls for NoControls {
 
     fn again(&mut self, _: u32) -> Option<Control> {
         None
+    }
+
+    fn under(&mut self, _: Point) -> Option<Target> {
+        None
+    }
+
+    fn focused(&mut self) -> Option<Target> {
+        None
+    }
+
+    fn front(&mut self) -> Option<Front> {
+        None
+    }
+
+    fn give_back(&mut self) -> bool {
+        true
     }
 }
 

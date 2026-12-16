@@ -162,6 +162,11 @@ export class FakeDesktop implements Desktop {
     return Promise.resolve(this.goal !== null);
   }
 
+  approve(id: number): Promise<void> {
+    this.requests.push(`approve ${id}`);
+    return Promise.resolve();
+  }
+
   stop(): Promise<void> {
     this.requests.push("stop");
     this.tell({ kind: "stopping" });
@@ -184,6 +189,11 @@ export class FakeDesktop implements Desktop {
   cancelVoice(): Promise<void> {
     this.requests.push("cancelVoice");
     return Promise.resolve();
+  }
+
+  openLogs(): Promise<void> {
+    this.requests.push("openLogs");
+    return this.refusal ? Promise.reject(this.refusal) : Promise.resolve();
   }
 
   /** The voice file is here. Wrap it in `act`. */

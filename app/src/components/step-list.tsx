@@ -19,11 +19,11 @@ const ICONS: Record<Command["kind"], typeof Check> = {
 
 /**
  * One line of the list, with a number of its own so two of the same can be told apart: a step,
- * a note about the run, such as a line that was skipped or that the run was stopped, what the
+ * a question asked before a risky step, a note about the run, such as a line that was skipped or that the run was stopped, what the
  * person asked for, at the start or while it was worked on, or what a goal cost.
  */
 export type Entry = { id: number } & EntryBody;
-export type EntryBody = { kind: "step"; step: Step } | { kind: "note"; text: string; about?: string } | { kind: "said"; text: string } | { kind: "spent"; text: string };
+export type EntryBody = { kind: "step"; step: Step } | { kind: "asked"; text: string } | { kind: "note"; text: string; about?: string } | { kind: "said"; text: string } | { kind: "spent"; text: string };
 
 /**
  * Everything that happened so far, oldest first. The newest stays in view. While the goal waits,
@@ -58,6 +58,8 @@ function EntryLine({ entry }: { entry: Entry }) {
   switch (entry.kind) {
     case "step":
       return <StepLine step={entry.step} />;
+    case "asked":
+      return <AskedLine text={entry.text} />;
     case "said":
       return <SaidLine text={entry.text} />;
     case "note":
@@ -87,6 +89,16 @@ function StepLine({ step }: { step: Step }) {
   );
 }
 
+/** What is about to happen, whole: it is what the person says yes to. */
+function AskedLine({ text }: { text: string }) {
+  return (
+    <>
+      <CircleHelp size={14} className="mt-0.5 shrink-0 self-start text-warning" />
+      <span className="min-w-0 flex-1 font-medium break-words select-text">{text}</span>
+    </>
+  );
+}
+
 /** The person's own words, whole: they are what the steps under them are for. */
 function SaidLine({ text }: { text: string }) {
   return (
@@ -109,9 +121,10 @@ function SpentLine({ text }: { text: string }) {
 function NoteLine({ text, about }: { text: string; about?: string }) {
   return (
     <>
-      <CircleSlash size={14} className="shrink-0 text-ink-quiet" />
-      <span title={about} className="min-w-0 flex-1 truncate text-muted-foreground">
-        {text}
+      <CircleSlash size={14} className={clsx("shrink-0 text-ink-quiet", about && "mt-0.5 self-start")} />
+      <span className="min-w-0 flex-1 text-muted-foreground">
+        <span className="block truncate">{text}</span>
+        {about && <span className="block text-[11.5px] leading-snug break-words text-ink-quiet select-text">{about}</span>}
       </span>
     </>
   );

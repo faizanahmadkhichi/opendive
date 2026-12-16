@@ -15,7 +15,7 @@ For Windows and macOS, with any provider and any model.
 - [x] Say it or write it
 - [x] Clicks, types, scrolls and drags
 - [x] Opens apps, folders and websites by name
-- [x] Told to ask before it sends, buys, deletes or installs
+- [x] Waits for your Yes before it sends, buys, deletes, installs or closes something
 - [x] Change your mind while it works
 - [x] Waits while you move the mouse
 - [x] Dry-run, to only see where it would act
@@ -29,7 +29,13 @@ For Windows and macOS, with any provider and any model.
 
 ![Told to clear the downloads, opendive asks whether to delete 214 files for good, and clicks Clear only after Yes is pressed](docs/ask.gif)
 
-A model can be wrong, also about when to ask. Watch what it does.
+In Drive, opendive checks each step of a goal just before it is done, and a risky one waits until you press **Yes**. A
+Yes is for that one step, and a spoken one is not taken.
+
+The check goes by English names: of the button, the field, the window and the app. It misses a button without a name or
+in another language, and an address that does something just by being opened. On macOS it cannot see what is under a
+click, or that a field is for a password. The model is told to ask as well, so one step may be asked about twice. Both
+can be wrong: watch what it does.
 
 ## Install it
 
@@ -58,7 +64,7 @@ pnpm --dir app tauri dev
 - Only the mouse makes it wait. Typing on the keyboard is not noticed yet.
 - Hiding the window ends nothing. Closing it quits opendive.
 - A goal ends when the model says it is done, after 25 turns, or when you stop it.
-- You can write a [command](#commands) yourself. Click **Look at the screen**, then a place on the picture:
+- You can write a [command](#commands) yourself, which is done without asking. Click **Look at the screen**, then a place on the picture:
 
 <p>
   <img src="docs/aim.gif" width="48%" alt="A click on the picture of the screen writes a click command, and dry-run shows where it would act">
@@ -89,6 +95,9 @@ The shortcut is changed there too.
 - Of the microphone, only what was said is used, not the quiet between. A loud noise may be taken for speech. No sound is kept.
 - A command you write yourself is sent nowhere, unless it is an `open` that finds nothing: that becomes a goal.
 - Your key is kept in a file on your computer and sent only to its provider. **Forget** deletes it.
+- A log of each goal stays on your computer. The settings open its folder. It has the start of the goal, the model, the
+  kinds of steps with their times, what you allowed, and why something failed. Keys, what was typed and the names on
+  your screen are left out, but a provider's own error message is kept.
 - At its start, opendive asks opendive.chat for the newest version, and says so when there is one. It downloads nothing
   by itself.
 

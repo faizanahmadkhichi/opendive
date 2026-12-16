@@ -5,6 +5,7 @@ use crate::desktop::{DesktopError, Input, Screen};
 use crate::error::Error;
 use crate::executor::{Executor, Mode, Step};
 use crate::frame::Frame;
+use crate::gate::Danger;
 use crate::geometry::{FrameMap, Point};
 
 /// The widest picture of the screen that is looked at. Commands point at its pixels.
@@ -70,6 +71,19 @@ impl<S: Screen, I: Input> Session<S, I> {
     pub fn plan(&self, line: &str) -> Result<Step, Error> {
         let command: Command = line.parse()?;
         self.executor.plan(&command, self.map.as_ref())
+    }
+
+    /// What is risky about a command line as things are now, or nothing when the person need not be
+    /// asked. Never anything in dry-run, which touches nothing.
+    pub fn weigh(&mut self, line: &str) -> Result<Option<Danger>, Error> {
+        let command: Command = line.parse()?;
+        self.executor.weigh(&command, self.map.as_ref())
+    }
+
+    /// Gives the keyboard back to the window it was in before the person answered in opendive's. Whether
+    /// opendive no longer has it.
+    pub fn give_back(&mut self) -> bool {
+        self.executor.give_back()
     }
 
     /// Carries a command line out, or in dry-run only says where it would act.

@@ -296,14 +296,13 @@ describe("Panel", () => {
       expect(field().value).toBe("");
     });
 
-    it("lists a line that was skipped, with why behind it", async () => {
+    it("lists a line that was skipped, with why under it", async () => {
       await start();
       await run("open the settings");
 
       await tell({ kind: "problem", line: "press enter", message: '"press" is not a command.' });
 
-      expect(steps()).toEqual(["Skipped: press enter"]);
-      expect(drawn.box.querySelector('ol[aria-label="Steps"] [title]')!.getAttribute("title")).toBe('"press" is not a command.');
+      expect(steps()).toEqual(['Skipped: press enter"press" is not a command.']);
     });
 
     it("shows why the goal failed and puts it back in the box", async () => {
@@ -440,6 +439,69 @@ describe("Panel", () => {
         await finish({ reason: "stopped" });
 
         expect(steps()).toEqual(["open the settings", "Stopped"]);
+      });
+    });
+
+    describe("when a step is risky", () => {
+      const answers = () => drawn.box.querySelector('[role="group"][aria-label="Answer"]');
+      const askFirst = async () => {
+        await start();
+        await run("write to Dana");
+        await tell({ kind: "asking", turn: 1, esc: true });
+        await tell({ kind: "approval", id: 7, question: "Click “Send” in Mail?" });
+      };
+
+      it("says what is about to happen, and that it waits", async () => {
+        await askFirst();
+
+        expect(steps()).toEqual(["write to Dana", "Click “Send” in Mail?", "Waiting for your approval"]);
+        expect(answers()).not.toBeNull();
+        expect(desktop.sent("approve")).toEqual([]);
+      });
+
+      it("lets that one step go ahead with Yes", async () => {
+        await askFirst();
+        await click(button("Yes"));
+
+        expect(desktop.sent("approve")).toEqual(["approve 7"]);
+        expect(desktop.sent("steer")).toEqual([]);
+        expect(steps()).toEqual(["write to Dana", "Click “Send” in Mail?", "Yes"]);
+        expect(answers()).toBeNull();
+
+        await tell({ kind: "approval", id: 8, question: "Click “Send” in Mail?" });
+        expect(answers()).not.toBeNull();
+        expect(desktop.sent("approve")).toEqual(["approve 7"]);
+      });
+
+      it("takes No, or anything else that is written, as a no", async () => {
+        await askFirst();
+        await click(button("No"));
+        expect(desktop.sent("steer")).toEqual(["steer No"]);
+        expect(answers()).toBeNull();
+
+        await tell({ kind: "approval", id: 8, question: "Click “Send” in Mail?" });
+        await run("yes, but add Sam first");
+        expect(desktop.sent("steer")).toEqual(["steer No", "steer yes, but add Sam first"]);
+        expect(desktop.sent("approve")).toEqual([]);
+      });
+
+      it("takes a yes that is written, and leaves one that is only heard", async () => {
+        await askFirst();
+        await click(button("Talk"));
+        await act(async () => desktop.say("Yes."));
+        expect(desktop.sent("approve")).toEqual([]);
+        expect(desktop.sent("steer")).toEqual([]);
+        expect(note().textContent).toBe("Press Yes to allow it.");
+
+        await run("yes");
+        expect(desktop.sent("approve")).toEqual(["approve 7"]);
+        expect(field().value).toBe("");
+      });
+
+      it("offers nothing once it is stopping", async () => {
+        await askFirst();
+        await tell({ kind: "stopping" });
+        expect(answers()).toBeNull();
       });
     });
 
@@ -828,6 +890,18 @@ describe("Panel", () => {
       await open();
 
       expect(settings()!.textContent).toContain("Spent through opendive on this computer: $1.0234 and 1,200 tokens.");
+    });
+
+    it("opens the folder of the log, or says why it could not", async () => {
+      await start();
+      await open();
+
+      await click(button("Open"));
+      expect(desktop.sent("openLogs")).toEqual(["openLogs"]);
+
+      desktop.refusal = "The folder could not be opened.";
+      await click(button("Open"));
+      expect(settings()!.textContent).toContain("The folder could not be opened.");
     });
 
     it("starts empty when nothing is saved, and cannot be saved without a key", async () => {
