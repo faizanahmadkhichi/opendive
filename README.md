@@ -26,8 +26,6 @@ For Windows and macOS, with any provider and any model.
 
 ![Told to clear the downloads, opendive asks whether to delete 214 files for good, and clicks Clear only after Yes is pressed](docs/ask.gif)
 
-It has been run on Windows only. The macOS code compiles from the same source but has not been tried.
-
 ## Install it
 
 The installer is free on [opendive.chat](https://opendive.chat), without an account. Building
@@ -36,8 +34,7 @@ opendive from source, as below, is free too.
 The installers are not signed yet, so your computer warns you before it opens one.
 
 - **Windows**: run the `.msi`. If Windows says it protected your PC, click **More info**, then **Run anyway**.
-- **macOS, untested**: nobody has run opendive on a Mac yet. Open the `.dmg`, drag opendive to Applications and
-  try to open it. When macOS refuses, go to System Settings > Privacy & Security, scroll down and click
+- **macOS**: open the `.dmg`, drag opendive to Applications and try to open it. When macOS refuses, go to System Settings > Privacy & Security, scroll down and click
   **Open Anyway**. The button is there for about an hour after you tried.
 
 ## Run it

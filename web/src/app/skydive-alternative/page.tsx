@@ -19,7 +19,7 @@ export const metadata = companyPageMetadata({
 });
 
 const ROWS: { what: string; opendive: string; skydive: string }[] = [
-  { what: "Runs on", opendive: "Windows. The macOS code builds, but is untried", skydive: "Mac. Windows is “soon”" },
+  { what: "Runs on", opendive: "Windows and macOS", skydive: "Mac. Windows is “soon”" },
   { what: "To get it", opendive: FREE_FOR_NOW ? "Free, as an installer or from source" : `Free from source, or $${INSTALLER_PRICE.yearly} a year, or $${INSTALLER_PRICE.lifetime} once`, skydive: "ChatGPT Pro, from $100 a month, or Business Premium" },
   { what: "Model use", opendive: "You pay your provider, at their price", skydive: "Inside the plan, shared with Work and Codex" },
   { what: "Model", opendive: "Any that can read a picture", skydive: "OpenAI's, with no choice of model" },
@@ -48,7 +48,7 @@ export default function SkydiveAlternativePage() {
                 Without the <span className="halftone">$100 plan</span>.
               </span>
             </h1>
-            <p className="mx-auto mt-6 max-w-md text-[17px] leading-relaxed text-muted-foreground">Bring your own key, pick your model, and pay for what you use. Open source, and on Windows today.</p>
+            <p className="mx-auto mt-6 max-w-md text-[17px] leading-relaxed text-muted-foreground">Bring your own key, pick your model, and pay for what you use. Open source, for Windows and macOS.</p>
             <div className="mt-8 flex justify-center gap-2.5">
               <Link href="/#pricing" className="btn btn-ink">
                 Get it
