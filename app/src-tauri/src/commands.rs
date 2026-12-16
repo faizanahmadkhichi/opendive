@@ -49,10 +49,6 @@ const CHATGPT: &str = "ChatGPT";
 /// What writes down something that was said, or says why it could not.
 type Writer = Box<dyn FnMut(&Sound) -> Result<String, String> + Send>;
 
-/// Why the microphone stays closed with Ollama, which runs no model that writes speech down.
-const NO_VOICE_YET: &str =
-    "Voice is not available with Ollama yet, so write your goal. Choose OpenRouter or OpenAI in the settings to talk.";
-
 type Desktop = Session<SystemScreen, SystemInput>;
 
 /// The one session of the app: this computer's screen, mouse and keyboard.
@@ -492,7 +488,7 @@ pub fn approve(desk: State<'_, Desk>, id: u64) {
 /// Opens the microphone, which stays open until `stop_listening`. Each thing said into it is
 /// written down as soon as the person pauses, and told to the panel: nothing is pressed. Only
 /// what was said goes to the model's provider, never the quiet between, and none of it is kept.
-/// With a ChatGPT subscription it goes nowhere: it is written down on this computer, as said in one
+/// Where the connection has no speech it goes nowhere: it is written down on this computer, as said in one
 /// of `languages`, which are those of the computer.
 ///
 /// It is refused when what it hears could not be written down, so nobody speaks for nothing. False
@@ -575,28 +571,41 @@ pub fn cancel_voice(desk: State<'_, Desk>) {
     }
 }
 
-/// What writes down what is said: the provider's speech model or, with a ChatGPT subscription,
-/// which has none, the one on this computer. A key lying elsewhere is not used for it without being
-/// asked. Nothing when the one on this computer has not been downloaded.
+/// What writes down what is said: the provider's speech model or, where there is none, the one on this
+/// computer. A key lying elsewhere is not used for it without being asked. Nothing when the one on
+/// this computer is needed and has not been downloaded.
 fn writer(app: &AppHandle, languages: &[String]) -> Result<Option<Writer>, String> {
     let saved = saved(app);
-    match saved.as_ref().map(|settings| settings.provider) {
-        // A file that cannot be read is as good as none: downloading it again mends it.
-        Some(Provider::ChatGpt) => {
-            return Ok(Whisper::open(&voice_file(app)?, languages)
-                .ok()
-                .map(|mut whisper| -> Writer { Box::new(move |sound| whisper.words(sound).map_err(|error| error.to_string())) }));
-        }
-        Some(Provider::Ollama) => return Err(NO_VOICE_YET.to_owned()),
-        _ => {}
+    if let Some(Provider::ChatGpt | Provider::Ollama) = saved.as_ref().map(|settings| settings.provider) {
+        return own_writer(app, languages);
     }
     let unheard = |error: ModelError| failed("writing down speech", &error.into());
     let counted = app.clone();
-    let model = SpeechModel::over_http(config(saved.as_ref())?)
-        .map_err(unheard)?
-        .with_spent(move |spent| count(&counted, spent));
-    model.check().map_err(unheard)?;
-    Ok(Some(Box::new(move |sound| model.words(sound).map_err(unheard))))
+    let model = SpeechModel::over_http(config(saved.as_ref())?).and_then(|model| model.check().map(|()| model));
+    match model {
+        Ok(model) => {
+            let model = model.with_spent(move |spent| count(&counted, spent));
+            Ok(Some(Box::new(move |sound| model.words(sound).map_err(unheard))))
+        }
+        // A server of the person's own that has no speech, or none that was named.
+        Err(ModelError::NoVoice(_) | ModelError::NotSetUp(_)) => own_writer(app, languages),
+        Err(error) => Err(unheard(error)),
+    }
+}
+
+/// The speech model on this computer. Nothing when it has not been downloaded.
+fn own_writer(app: &AppHandle, languages: &[String]) -> Result<Option<Writer>, String> {
+    // A file that cannot be read is as good as none: downloading it again mends it.
+    let whisper = Whisper::open(&voice_file(app)?, languages).ok();
+    Ok(whisper.map(|mut whisper| -> Writer {
+        Box::new(move |sound| {
+            whisper.words(sound).map_err(|error| {
+                let error = error.to_string();
+                log::write(&format!("writing down speech failed: {}", words::reason(&error)));
+                error
+            })
+        })
+    }))
 }
 
 /// Where the voice file is kept: beside what else belongs to this computer alone, because it is large.

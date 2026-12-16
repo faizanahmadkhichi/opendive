@@ -26,7 +26,7 @@ For Windows and macOS, with any provider and any model.
 - [x] OpenRouter and OpenAI keys
 - [x] Ollama, on your own computer
 - [x] Any server with the same chat API
-- [x] Voice written down on your computer, with a ChatGPT subscription
+- [x] Voice written down on your computer, where the connection has none
 
 ![Told to clear the downloads, opendive asks whether to delete 214 files for good, and clicks Clear only after Yes is pressed](docs/ask.gif)
 
@@ -74,7 +74,7 @@ pnpm --dir app tauri dev
 ## Give it a model
 
 Press **Add a model**, or later the model's name, and choose a connection. The model must be able to read a picture.
-The shortcut is changed there too.
+The gear at the top has this too, with the shortcut and the log.
 
 <p>
   <img src="docs/connect.gif" width="48%" alt="In the settings, OpenRouter asks for a key, ChatGPT and Ollama need none, and Server asks for an address">
@@ -87,8 +87,8 @@ The shortcut is changed there too.
 | --- | --- | --- | --- |
 | ChatGPT subscription | None | To OpenAI, through Codex | Written down on your computer |
 | OpenRouter or OpenAI | Yours | To that provider | To that provider |
-| Ollama | None | Stay on your computer | Not available yet |
-| Server | If it wants one | To its address | To its address, if it takes speech |
+| Ollama | None | Stay on your computer | Written down on your computer |
+| Server | If it wants one | To its address | To its address, if it takes speech. If not, written down on your computer |
 
 - Each turn sends your goal, what was done so far and a picture of your main display.
 - On Windows it also sends the names and places of the controls in the front window, such as buttons, fields and list
@@ -111,11 +111,14 @@ The shortcut is changed there too.
   codex login
   ```
 
-  The first time you press the microphone, opendive asks before it downloads a 60 MB speech model from huggingface.co.
 - **OpenRouter or OpenAI**: paste your key.
 - **Ollama**: pick a model. Only those on your computer that can read a picture are listed, such as `qwen3-vl:4b`.
 - **Server**: write its address, such as `http://localhost:1234/v1`, and the name of a model. It must start with
-  `https://`, unless it is on this computer. The microphone needs `audio/transcriptions` with the model `whisper-1`.
+  `https://`, unless it is on this computer. For its own speech it needs
+  `audio/transcriptions` with the model `whisper-1`.
+
+Where your computer writes down what you say, opendive asks before it downloads a 60 MB speech model from
+huggingface.co, the first time you press the microphone.
 
 Instead of the settings, you can copy `.env.example` to `.env` and fill it in. It is read only while nothing is saved
 in the settings.

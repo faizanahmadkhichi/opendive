@@ -892,18 +892,6 @@ describe("Panel", () => {
       expect(settings()!.textContent).toContain("Spent through opendive on this computer: $1.0234 and 1,200 tokens.");
     });
 
-    it("opens the folder of the log, or says why it could not", async () => {
-      await start();
-      await open();
-
-      await click(button("Open"));
-      expect(desktop.sent("openLogs")).toEqual(["openLogs"]);
-
-      desktop.refusal = "The folder could not be opened.";
-      await click(button("Open"));
-      expect(settings()!.textContent).toContain("The folder could not be opened.");
-    });
-
     it("starts empty when nothing is saved, and cannot be saved without a key", async () => {
       desktop.modelName = "";
       await start();
@@ -1067,7 +1055,7 @@ describe("Panel", () => {
       };
       const status = () => settings()!.querySelector('[role="status"]')!;
 
-      it("asks for no key, and says who the pictures go to and that voice needs another provider", async () => {
+      it("asks for no key, and says where the pictures and the voice go", async () => {
         desktop.codex = READY;
 
         await choose();
@@ -1167,7 +1155,7 @@ describe("Panel", () => {
         expect([...settings()!.querySelectorAll("label")].map((label) => label.textContent?.trim())).toEqual(["Model"]);
         expect([...models().options].map((option) => option.textContent)).toEqual(["sees:4b", "sees:8b"]);
         expect(settingsNote().textContent).toContain("stay on this computer");
-        expect(settingsNote().textContent).toContain("Voice is not available with Ollama yet.");
+        expect(settingsNote().textContent).toContain("What you say is written down on this computer.");
 
         await pick(models(), "sees:8b");
         await save();
@@ -1293,9 +1281,59 @@ describe("Panel", () => {
     });
   });
 
+  describe("with the settings", () => {
+    const page = () => drawn.box.querySelector('section[aria-label$="ettings"]')?.getAttribute("aria-label");
+
+    it("opens them from the gear, which shuts them again", async () => {
+      await start();
+
+      await click(button("Settings"));
+      expect(page()).toBe("Settings");
+      expect(button("Model").textContent).toContain("test-model");
+
+      await click(button("Settings"));
+      expect(page()).toBeUndefined();
+    });
+
+    it("goes back from the model to where it was opened from", async () => {
+      await start();
+      await click(button("Settings"));
+      await click(button("Model"));
+      expect(page()).toBe("Model settings");
+
+      await click(button("Back"));
+      expect(page()).toBe("Settings");
+      await click(button("Back"));
+      expect(page()).toBeUndefined();
+
+      await click(drawn.box.querySelector("[data-model]")!);
+      await click(button("Back"));
+      expect(page()).toBeUndefined();
+    });
+
+    it("opens the folder of the log, or says why it could not", async () => {
+      await start();
+      await click(button("Settings"));
+
+      await click(button("Open"));
+      expect(desktop.sent("openLogs")).toEqual(["openLogs"]);
+
+      desktop.refusal = "The folder could not be opened.";
+      await click(button("Open"));
+      expect(drawn.box.querySelector('[role="alert"]')!.textContent).toBe("The folder could not be opened.");
+    });
+
+    it("cannot be opened while a goal is worked on", async () => {
+      await start();
+      await run("open the settings");
+
+      expect(button("Settings").disabled).toBe(true);
+    });
+  });
+
   describe("shown from the shortcut or the tray", () => {
     const opened = (opening: "box" | "settings") => act(async () => desktop.open(opening));
-    const settings = () => drawn.box.querySelector('section[aria-label="Model settings"]');
+    const settings = () => drawn.box.querySelector('section[aria-label="Settings"]');
 
     it("puts the cursor in the box, and keeps what was written there", async () => {
       await start();

@@ -1,11 +1,11 @@
-import { ArrowUpRight, Minus, X } from "lucide-react";
+import { ArrowUpRight, Minus, Settings, X } from "lucide-react";
 import { Logo } from "@/components/logo";
 
 /**
  * The window's own top edge: it has no system title bar. Drag it to move the window. When a newer
  * version is out it says so: pressing that opens the account page, where the installer is.
  */
-export function TitleBar({ newer, onUpdate, onMinimize, onClose }: { newer: string; onUpdate: () => void; onMinimize: () => void; onClose: () => void }) {
+export function TitleBar({ newer, onUpdate, onSettings, onMinimize, onClose }: { newer: string; onUpdate: () => void; /** Null while they cannot be changed. */ onSettings: (() => void) | null; onMinimize: () => void; onClose: () => void }) {
   return (
     <header data-tauri-drag-region className="flex h-12 shrink-0 items-center gap-2 pr-2 pl-4">
       <span className="pointer-events-none flex items-center gap-2">
@@ -23,6 +23,9 @@ export function TitleBar({ newer, onUpdate, onMinimize, onClose }: { newer: stri
           Version {newer} is out <ArrowUpRight size={13} aria-hidden />
         </button>
       )}
+      <WindowButton label="Settings" onClick={onSettings}>
+        <Settings size={14} />
+      </WindowButton>
       <WindowButton label="Minimize" onClick={onMinimize}>
         <Minus size={15} />
       </WindowButton>
@@ -33,14 +36,15 @@ export function TitleBar({ newer, onUpdate, onMinimize, onClose }: { newer: stri
   );
 }
 
-function WindowButton({ label, danger, onClick, children }: { label: string; danger?: boolean; onClick: () => void; children: React.ReactNode }) {
+function WindowButton({ label, danger, onClick, children }: { label: string; danger?: boolean; onClick: (() => void) | null; children: React.ReactNode }) {
   return (
     <button
       type="button"
       aria-label={label}
       title={label}
-      onClick={onClick}
-      className={`grid size-8 place-items-center rounded-lg text-muted-foreground transition-colors ${danger ? "hover:bg-danger-soft hover:text-danger" : "hover:bg-muted hover:text-foreground"}`}
+      disabled={!onClick}
+      onClick={onClick ?? undefined}
+      className={`grid size-8 place-items-center rounded-lg text-muted-foreground transition-colors disabled:pointer-events-none disabled:opacity-40 ${danger ? "hover:bg-danger-soft hover:text-danger" : "hover:bg-muted hover:text-foreground"}`}
     >
       {children}
     </button>

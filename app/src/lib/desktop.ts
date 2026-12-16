@@ -158,8 +158,8 @@ export interface Desktop {
   /**
    * Opens the microphone, which listens until `stopListening`. Each thing said arrives through
    * onProgress once the person pauses. Rejects with why it could not be opened. Resolves false, and
-   * stays closed, when the voice file must be downloaded first: what is said to a ChatGPT
-   * subscription is written down on this computer.
+   * stays closed, when the voice file must be downloaded first: what is said is
+   * written down on this computer when the connection has nothing that does it.
    */
   listen(): Promise<boolean>;
   /** Downloads the voice file, with how far it is through onProgress. Resolves false when it was cancelled. */

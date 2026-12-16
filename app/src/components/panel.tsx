@@ -2,6 +2,7 @@ import { useCallback, useEffect, useRef, useState } from "react";
 import { Answer } from "@/components/answer";
 import { CommandBox } from "@/components/command-box";
 import { ScreenView } from "@/components/screen-view";
+import { ModelSettings } from "@/components/model-settings";
 import { SettingsView } from "@/components/settings-view";
 import { StepList, type Entry, type EntryBody } from "@/components/step-list";
 import { TitleBar } from "@/components/title-bar";
@@ -53,8 +54,10 @@ export function Panel({ desktop }: { desktop: Desktop }) {
   const [voice, setVoice] = useState<Voice>("off");
   // The voice file is missing: the person is asked whether to download it, or it is how far that is.
   const [offer, setOffer] = useState<"asked" | number | null>(null);
-  // The settings of the model are shown in place of everything under the title bar.
-  const [settingsOpen, setSettingsOpen] = useState(false);
+  // What is shown in place of everything under the title bar: the last of these. Back leaves the one before it.
+  const [pages, setPages] = useState<("settings" | "model")[]>([]);
+  const page = pages.at(-1);
+  const settingsOpen = page !== undefined;
   // The version that came after this one, when the website says one did.
   const [newer, setNewer] = useState("");
   // The microphone being opened, so that it is not closed before it is open.
@@ -353,13 +356,15 @@ export function Panel({ desktop }: { desktop: Desktop }) {
     () =>
       desktop.onOpen((opening) => {
         if (opening === "box") box.current?.focus();
-        else if (!busy) setSettingsOpen(true);
+        else if (!busy) setPages(["settings"]);
       }),
     [desktop, busy],
   );
 
-  function closeSettings(changed: boolean) {
-    setSettingsOpen(false);
+  const back = () => setPages((pages) => pages.slice(0, -1));
+
+  function leaveModel(changed: boolean) {
+    back();
     if (!changed) return;
     // Whatever went wrong before was said about the old setup.
     setError("");
@@ -375,8 +380,9 @@ export function Panel({ desktop }: { desktop: Desktop }) {
 
   return (
     <main className="flex h-full flex-col">
-      <TitleBar newer={newer} onUpdate={() => void desktop.getUpdate().catch((failure: unknown) => setError(messageOf(failure)))} onMinimize={desktop.minimize} onClose={desktop.close} />
-      {settingsOpen && <SettingsView desktop={desktop} onDone={closeSettings} />}
+      <TitleBar newer={newer} onUpdate={() => void desktop.getUpdate().catch((failure: unknown) => setError(messageOf(failure)))} onSettings={busy ? null : () => setPages(settingsOpen ? [] : ["settings"])} onMinimize={desktop.minimize} onClose={desktop.close} />
+      {page === "settings" && <SettingsView desktop={desktop} model={model} onModel={() => setPages(["settings", "model"])} onBack={back} />}
+      {page === "model" && <ModelSettings desktop={desktop} onDone={leaveModel} />}
       <div className={settingsOpen ? "hidden" : "flex min-h-0 flex-1 flex-col px-3 pb-3"}>
         <ScreenView shot={shot} looking={looking} aim={aim} onLook={look} onPick={pick} />
         <div className="min-h-0 flex-1 overflow-y-auto py-1">
@@ -402,7 +408,7 @@ export function Panel({ desktop }: { desktop: Desktop }) {
           onRun={() => void (approval !== null && isYes(line) ? approve(approval) : working ? steer(line.trim()) : run(line.trim()))}
           onStop={() => void desktop.stop()}
           onTalk={pressTalk}
-          onModel={() => setSettingsOpen(true)}
+          onModel={() => setPages(["model"])}
         />
       </div>
     </main>

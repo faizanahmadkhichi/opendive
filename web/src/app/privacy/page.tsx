@@ -33,16 +33,16 @@ export default function PrivacyPage() {
           <strong>OpenRouter or OpenAI key.</strong> To that provider, with your key. The sound of what you say goes there too, to be written down. OpenRouter passes what it gets on to the company that runs the model.
         </li>
         <li>
-          <strong>Ollama.</strong> Nowhere: it stays on your computer. There is no voice with Ollama yet.
+          <strong>Ollama.</strong> Nowhere: it stays on your computer. What you say is written down there too, after the same download.
         </li>
         <li>
-          <strong>A server of your own.</strong> To the address you gave, with the key if you gave one. The sound of what you say goes there too, if the server takes speech. If it runs on your computer, the app sends it nowhere else.
+          <strong>A server of your own.</strong> To the address you gave, with the key if you gave one. The sound of what you say goes there too, if the server takes speech. If not, your own computer writes it down, after the same download. If it runs on your computer, the app sends it nowhere else.
         </li>
       </ul>
       <p>While the microphone is on, the quiet between what you say is left out, but a loud noise may be taken for speech. The app keeps no sound.</p>
       <p>A command you write yourself, such as a click at a place, is carried out on your computer and sent nowhere. Only an &quot;open&quot; that finds nothing to open is then sent as something you asked for.</p>
       <p>Your settings, your key and the total you spent are kept in files on your computer. The key is sent only to the provider or server it is for. What each provider does with what it receives is in its own terms and privacy policy.</p>
-      <p>Version 0.1.3 and older send no names of controls, and have no voice with a ChatGPT subscription.</p>
+      <p>Version 0.1.3 and older send no names of controls, and have no voice with a ChatGPT subscription. Version 0.1.4 and older have none with Ollama, or with a server that takes no speech.</p>
       <p>When the app starts, it asks this website which version is the newest, to tell you when one is out. Nothing is sent with the question: not who you are, and not which version you have. As with any request, the company that hosts this website receives your IP address.</p>
 
       <h2>This website</h2>

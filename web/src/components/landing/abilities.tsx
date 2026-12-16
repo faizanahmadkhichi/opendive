@@ -236,8 +236,8 @@ const CONNECTIONS: { name: string; key: Fact; screen: Fact; voice: Fact }[] = [
   { name: "ChatGPT", key: { text: "None. Your plan, through Codex" }, screen: { text: "Goes to OpenAI" }, voice: { text: "Written down on your computer", here: true } },
   { name: "OpenRouter", key: { text: "Yours" }, screen: { text: "Goes to OpenRouter" }, voice: { text: "Goes to OpenRouter" } },
   { name: "OpenAI", key: { text: "Yours" }, screen: { text: "Goes to OpenAI" }, voice: { text: "Goes to OpenAI" } },
-  { name: "Ollama", key: { text: "None" }, screen: { text: "Stays on your computer", here: true }, voice: { text: "Not yet: you write" } },
-  { name: "Your server", key: { text: "Only if it wants one" }, screen: { text: "Goes to your server" }, voice: { text: "Goes there, if it takes speech" } },
+  { name: "Ollama", key: { text: "None" }, screen: { text: "Stays on your computer", here: true }, voice: { text: "Written down on your computer", here: true } },
+  { name: "Your server", key: { text: "Only if it wants one" }, screen: { text: "Goes to your server" }, voice: { text: "Goes there, or stays on your computer" } },
 ];
 
 /** Pick a connection: whether it needs a key, and where the screen and the voice go. */
