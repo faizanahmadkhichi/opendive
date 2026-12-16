@@ -13,6 +13,7 @@ use crate::controls::{Control, Controls};
 use crate::desktop::{DesktopError, Input, Screen};
 use crate::frame::Frame;
 use crate::geometry::{Display, Point, Size};
+use crate::launch::{App, Launcher, Thing, Window};
 use crate::model::{Ask, Model, ModelError, Turn};
 
 /// One thing a [`FakeInput`] was asked to do.
@@ -188,6 +189,72 @@ impl Controls for FakeControls {
 
     fn again(&mut self, number: u32) -> Option<Control> {
         self.list().into_iter().find(|control| control.number == number)
+    }
+}
+
+/// A computer with the apps it is given, by name. It starts nothing: it keeps what was opened.
+#[derive(Debug, Clone, Default)]
+pub struct FakeLauncher {
+    apps: Vec<App>,
+    opened: Arc<Mutex<Vec<Thing>>>,
+    /// How many more looks at the front find the old window, after something was opened.
+    slow: Arc<AtomicUsize>,
+    broken: Arc<AtomicBool>,
+}
+
+impl FakeLauncher {
+    pub fn new<const N: usize>(names: [&str; N]) -> Self {
+        let app = |name: &str| App {
+            name: name.to_owned(),
+            id: format!("id of {name}"),
+            file: false,
+        };
+        Self {
+            apps: names.into_iter().map(app).collect(),
+            ..Self::default()
+        }
+    }
+
+    /// What is opened takes this many looks to come to the front.
+    pub fn slow(self, looks: usize) -> Self {
+        self.slow.store(looks, Ordering::SeqCst);
+        self
+    }
+
+    /// From now on nothing can be opened, as when the system refuses it.
+    pub fn break_it(&self) {
+        self.broken.store(true, Ordering::SeqCst);
+    }
+
+    /// Everything it opened, in order.
+    pub fn opened(&self) -> Vec<Thing> {
+        self.opened.lock().expect("the record of opened things").clone()
+    }
+}
+
+impl Launcher for FakeLauncher {
+    fn apps(&mut self) -> Vec<App> {
+        self.apps.clone()
+    }
+
+    fn open(&mut self, thing: &Thing) -> Result<(), String> {
+        if self.broken.load(Ordering::SeqCst) {
+            return Err("the fake is broken".into());
+        }
+        self.opened.lock().expect("the record of opened things").push(thing.clone());
+        Ok(())
+    }
+
+    fn front(&mut self) -> Option<Window> {
+        let mut opened = self.opened().len();
+        if opened > 0 && self.slow.load(Ordering::SeqCst) > 0 {
+            self.slow.fetch_sub(1, Ordering::SeqCst);
+            opened -= 1;
+        }
+        Some(Window {
+            id: u32::try_from(opened).expect("a small number"),
+            title: String::new(),
+        })
     }
 }
 

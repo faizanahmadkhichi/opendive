@@ -1,9 +1,9 @@
 use std::sync::{Arc, Mutex};
 use std::time::Duration;
 
-use opendive_core::executor::MAX_WAIT;
-use opendive_core::fakes::{FakeInput, Sent};
-use opendive_core::{Button, Command, DesktopError, Display, Error, Executor, FrameMap, Key, Mode, Point, Size};
+use opendive_core::executor::{MAX_WAIT, OPEN_GLANCE, OPEN_LIMIT};
+use opendive_core::fakes::{FakeInput, FakeLauncher, Sent};
+use opendive_core::{Button, Command, DesktopError, Display, Error, Executor, FrameMap, Key, Mode, Point, Size, Thing};
 
 /// A 960×540 frame of a 1920×1080 display.
 const MAP: FrameMap = FrameMap {
@@ -218,4 +218,82 @@ fn input_the_system_refuses_is_an_error() {
 
     assert_eq!(error, Error::Desktop(DesktopError::Input("the fake is broken".into())));
     assert_eq!(error.to_string(), "The mouse or keyboard could not be used: the fake is broken");
+}
+
+/// An executor that can open things, and how long it has waited for them.
+fn opening(launcher: &FakeLauncher) -> (Executor<FakeInput>, Arc<Mutex<Duration>>) {
+    let waited = Arc::new(Mutex::new(Duration::ZERO));
+    let record = waited.clone();
+    let mut executor = Executor::new(FakeInput::new())
+        .with_launcher(launcher.clone())
+        .with_pause(move |time| *record.lock().unwrap() += time);
+    executor.set_mode(Mode::Drive);
+    (executor, waited)
+}
+
+#[test]
+fn an_app_is_opened_by_what_the_computer_calls_it_and_never_by_the_text() {
+    let launcher = FakeLauncher::new(["Google Chrome"]);
+    let (mut executor, _) = opening(&launcher);
+
+    let step = executor.run(&command("open chrome"), None).unwrap();
+
+    assert!(step.performed);
+    assert_eq!(step.opens.as_deref(), Some("the app \"Google Chrome\""));
+    let [Thing::App(app)] = &launcher.opened()[..] else {
+        panic!("one app was to be opened");
+    };
+    assert_eq!(app.id, "id of Google Chrome");
+}
+
+#[test]
+fn opening_waits_until_the_window_is_in_front() {
+    let launcher = FakeLauncher::new(["Notepad"]).slow(7);
+    let (mut executor, waited) = opening(&launcher);
+
+    executor.run(&command("open notepad"), None).unwrap();
+
+    assert_eq!(*waited.lock().unwrap(), OPEN_GLANCE * 8);
+}
+
+#[test]
+fn opening_does_not_wait_for_ever_and_a_late_window_is_no_failure() {
+    let launcher = FakeLauncher::new(["Notepad"]).slow(usize::MAX);
+    let (mut executor, waited) = opening(&launcher);
+
+    let step = executor.run(&command("open notepad"), None).unwrap();
+
+    assert!(step.performed);
+    assert_eq!(*waited.lock().unwrap(), OPEN_LIMIT);
+}
+
+#[test]
+fn dry_run_looks_up_what_would_be_opened_and_opens_nothing() {
+    let launcher = FakeLauncher::new(["Notepad"]);
+    let (mut executor, _) = opening(&launcher);
+    executor.set_mode(Mode::DryRun);
+
+    let step = executor.run(&command("open notepad"), None).unwrap();
+
+    assert_eq!(step.opens.as_deref(), Some("the app \"Notepad\""));
+    assert!(!step.performed);
+    assert!(matches!(executor.run(&command("open word"), None), Err(Error::Open(_))));
+    assert_eq!(launcher.opened(), []);
+}
+
+#[test]
+fn what_is_refused_or_cannot_be_opened_is_an_error_to_go_on_from() {
+    let launcher = FakeLauncher::new(["Notepad"]);
+    let (mut executor, _) = opening(&launcher);
+
+    for line in ["open file:///C:/x.exe", "open notepad & calc", "open calc.exe"] {
+        assert!(matches!(executor.run(&command(line), None), Err(Error::Open(_))), "{line}");
+    }
+    assert_eq!(launcher.opened(), []);
+
+    launcher.break_it();
+    assert_eq!(
+        executor.run(&command("open notepad"), None).unwrap_err().to_string(),
+        "the app \"Notepad\" could not be opened: the fake is broken"
+    );
 }
