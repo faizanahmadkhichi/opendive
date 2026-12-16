@@ -18,7 +18,7 @@ export const HOME_QUESTIONS: Question[] = [
   },
   {
     q: "Can I talk to it?",
-    a: "Yes. Press the microphone once and talk: what you say is sent when you pause, also while it works and when it asks you something. It listens until you press again, so close it when you talk to someone else. With a ChatGPT subscription or Ollama, your own computer writes down what you say, after one download of 60 MB. With a key, your provider does. A server of your own does if it takes speech, and your computer if not.",
+    a: "Yes. Press the microphone once and talk: what you say is sent when you pause, also while it works and when it asks you something. It listens until you press again, so close it when you talk to someone else. With a ChatGPT subscription or Ollama, your own computer writes down what you say, after one download of 60 MB, the Whisper speech model. With a key, your provider does. A server of your own does if it takes speech, and your computer if not.",
   },
   {
     q: "Can I step in while it works?",

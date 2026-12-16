@@ -740,7 +740,7 @@ describe("Panel", () => {
 
         await click(microphone());
 
-        expect(offer()!.textContent).toContain("one download of 60 MB, from huggingface.co");
+        expect(offer()!.textContent).toContain("Whisper speech model, 60 MB.");
         expect(microphone().getAttribute("aria-pressed")).toBe("false");
         expect(note().textContent).toBe(DRY_RUN);
         expect(desktop.sent("getVoice")).toEqual([]);
@@ -759,7 +759,7 @@ describe("Panel", () => {
         await click(button("Download"));
         await tell({ kind: "fetching", percent: 42 });
 
-        expect(offer()!.textContent).toContain("Downloading voice: 42%");
+        expect(offer()!.textContent).toContain("Downloading Whisper: 42%");
         // The microphone has nothing to do until it is here.
         await click(microphone());
         expect(heard()).toEqual(["listen"]);
@@ -790,7 +790,7 @@ describe("Panel", () => {
 
         await click(microphone());
         await click(button("Download"));
-        expect(offer()!.textContent).toContain("Downloading voice: 0%");
+        expect(offer()!.textContent).toContain("Downloading Whisper: 0%");
       });
 
       it("says why the download did not finish", async () => {

@@ -117,8 +117,8 @@ The gear at the top has this too, with the shortcut and the log.
   `https://`, unless it is on this computer. For its own speech it needs
   `audio/transcriptions` with the model `whisper-1`.
 
-Where your computer writes down what you say, opendive asks before it downloads a 60 MB speech model from
-huggingface.co, the first time you press the microphone.
+Where your computer writes down what you say, it uses Whisper, OpenAI's open speech model. The first time you press the
+microphone, opendive asks before it downloads it: 60 MB, from huggingface.co.
 
 Instead of the settings, you can copy `.env.example` to `.env` and fill it in. It is read only while nothing is saved
 in the settings.
