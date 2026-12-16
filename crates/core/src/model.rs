@@ -41,6 +41,17 @@ pub enum ModelError {
     Refused { status: u16, message: String },
     #[error("The model's answer could not be read: {0}")]
     Unreadable(String),
+    /// Holds the server's own words.
+    #[error("This model cannot read pictures, so it cannot see your screen. Choose another. The server said: {0}")]
+    Sightless(String),
+    #[error("The model sent back an empty reply. Try again, or choose another model.")]
+    Blank,
+    /// Holds the server's own words.
+    #[error("Voice does not work with this server, so write your goal. The server said: {0}")]
+    NoVoice(String),
+    /// Holds the start of what it wrote.
+    #[error("The model did not answer with commands. Choose another model. It wrote: {0}")]
+    NotCommands(String),
     #[error("ChatGPT could not answer through Codex: {0}")]
     Codex(String),
     #[error("The model was stopped before it answered.")]

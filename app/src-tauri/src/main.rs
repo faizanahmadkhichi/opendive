@@ -36,6 +36,7 @@ fn main() {
             commands::set_mode,
             commands::model,
             commands::codex_state,
+            commands::ollama_state,
             commands::settings,
             commands::save_settings,
             commands::forget_settings,

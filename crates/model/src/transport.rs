@@ -1,13 +1,25 @@
 //! The network: one request out, one answer back. Tests use [`crate::fakes::FakeTransport`].
 
+use std::io::ErrorKind;
 use std::time::Duration;
 
 use opendive_core::ModelError;
 use serde_json::Value;
-use ureq::Agent;
+use ureq::http::Response;
+use ureq::{Agent, Body, Error};
+use url::Url;
+
+use crate::address;
 
 /// The longest one request may take. A model that reasons can take a while.
 const TIMEOUT: Duration = Duration::from_secs(120);
+
+/// The longest a server on this computer may take: it may have to load the model first, and may
+/// have no graphics card to run it on.
+const LOCAL_TIMEOUT: Duration = Duration::from_secs(300);
+
+/// The longest a question that no model has to think about may take.
+const QUICK_TIMEOUT: Duration = Duration::from_secs(5);
 
 /// The most of a server's answer quoted in an error.
 const QUOTED: usize = 300;
@@ -71,35 +83,65 @@ pub trait Transport {
     /// Sends `body`, which is written the way `content_type` names. `Err` is why no answer came,
     /// in words for a person.
     fn post(&self, url: &str, key: Option<&str>, content_type: &str, body: &[u8]) -> Result<Answer, String>;
+
+    /// Asks for what is at `url`, which should be there at once.
+    fn get(&self, url: &str) -> Result<Answer, String>;
 }
 
 /// The real network.
 #[derive(Debug, Clone)]
 pub struct HttpTransport {
     agent: Agent,
+    /// For servers on this computer: what goes to them must not pass through a proxy elsewhere.
+    local: Agent,
 }
 
 impl Default for HttpTransport {
     fn default() -> Self {
-        let agent = Agent::config_builder()
-            // An error from the server has a message in its body, so it is read like any answer.
-            .http_status_as_error(false)
-            .timeout_global(Some(TIMEOUT))
-            .build()
-            .into();
-        Self { agent }
+        // An error from the server has a message in its body, so it is read like any answer.
+        let agent = || Agent::config_builder().http_status_as_error(false);
+        Self {
+            agent: agent().timeout_global(Some(TIMEOUT)).build().into(),
+            local: agent().timeout_global(Some(LOCAL_TIMEOUT)).proxy(None).build().into(),
+        }
+    }
+}
+
+impl HttpTransport {
+    fn agent(&self, url: &str) -> &Agent {
+        if address::is_local(url) { &self.local } else { &self.agent }
+    }
+}
+
+/// Why no answer came from `url`, in words for a person.
+fn reason(error: &Error, url: &str) -> String {
+    let server = Url::parse(url).map_or_else(|_| url.to_owned(), |url| url.origin().ascii_serialization());
+    match error {
+        Error::Io(cause) if cause.kind() == ErrorKind::ConnectionRefused => format!("nothing is running at {server}."),
+        Error::ConnectionFailed => format!("nothing is running at {server}."),
+        Error::Timeout(_) => format!("{server} took too long to answer."),
+        error => error.to_string(),
     }
 }
 
 impl Transport for HttpTransport {
     fn post(&self, url: &str, key: Option<&str>, content_type: &str, body: &[u8]) -> Result<Answer, String> {
-        let mut request = self.agent.post(url).header("Content-Type", content_type);
+        let mut request = self.agent(url).post(url).header("Content-Type", content_type);
         if let Some(key) = key {
             request = request.header("Authorization", format!("Bearer {key}"));
         }
-        let mut response = request.send(body).map_err(|error| error.to_string())?;
-        let status = response.status().as_u16();
-        let body = response.body_mut().read_to_string().map_err(|error| error.to_string())?;
-        Ok(Answer { status, body })
+        read(request.send(body), url)
     }
+
+    fn get(&self, url: &str) -> Result<Answer, String> {
+        let request = self.agent(url).get(url).config().timeout_global(Some(QUICK_TIMEOUT)).build();
+        read(request.call(), url)
+    }
+}
+
+fn read(response: Result<Response<Body>, Error>, url: &str) -> Result<Answer, String> {
+    let mut response = response.map_err(|error| reason(&error, url))?;
+    let status = response.status().as_u16();
+    let body = response.body_mut().read_to_string().map_err(|error| reason(&error, url))?;
+    Ok(Answer { status, body })
 }

@@ -67,8 +67,8 @@ impl<T: Transport> Model for ChatModel<T> {
             .transport
             .post(&self.config.url, self.config.key(), JSON, body.as_bytes())
             .map_err(ModelError::Unreachable)?;
-        let body = answer.json()?;
-        if let Some(spent) = Spent::on(&body) {
+        let body = answer.json().map_err(sightless)?;
+        if let Some(spent) = Spent::on(&body, self.config.provider) {
             (self.on_spent)(spent);
         }
         reply_text(&body).ok_or_else(|| answer.unreadable())
@@ -76,17 +76,42 @@ impl<T: Transport> Model for ChatModel<T> {
 }
 
 /// The picture as an image URL, which holds the picture itself.
-pub(crate) fn picture_url(picture: &Frame) -> Result<String, ModelError> {
-    let jpeg = picture
-        .jpeg(PICTURE_QUALITY)
-        .map_err(|error| ModelError::Unreadable(error.to_string()))?;
-    Ok(format!("data:image/jpeg;base64,{}", STANDARD.encode(jpeg)))
+pub(crate) fn picture_url(frame: &Frame) -> Result<String, ModelError> {
+    Ok(format!("data:image/jpeg;base64,{}", picture(frame)?))
 }
 
-/// The text of the first choice: a plain string, or the text parts of a list joined.
+/// The picture as a JPEG, written in base64.
+pub(crate) fn picture(frame: &Frame) -> Result<String, ModelError> {
+    let jpeg = frame
+        .jpeg(PICTURE_QUALITY)
+        .map_err(|error| ModelError::Unreadable(error.to_string()))?;
+    Ok(STANDARD.encode(jpeg))
+}
+
+/// What a refusal means when it is the picture that was refused. Servers have no code for it, only
+/// words of their own, so those are kept beside it.
+pub(crate) fn sightless(error: ModelError) -> ModelError {
+    let ModelError::Refused { message, .. } = &error else {
+        return error;
+    };
+    let words = message.to_lowercase();
+    let picture = ["image", "vision", "multimodal", "mmproj"].iter().any(|word| words.contains(word));
+    let unable = ["support", "not a multimodal", "at most 0", "missing data", "mmproj"]
+        .iter()
+        .any(|word| words.contains(word));
+    if picture && unable {
+        ModelError::Sightless(message.clone())
+    } else {
+        error
+    }
+}
+
+/// The text of the first choice: a plain string, or the text parts of a list joined. A model that
+/// spent its whole answer on thinking leaves nothing there, which is an empty reply.
 fn reply_text(body: &Value) -> Option<String> {
-    let content = body.get("choices")?.get(0)?.get("message")?.get("content")?;
-    match content {
+    let message = body.get("choices")?.get(0)?.get("message")?;
+    match message.get("content").unwrap_or(&Value::Null) {
+        Value::Null => Some(String::new()),
         Value::String(text) => Some(text.clone()),
         Value::Array(parts) => {
             let texts: Vec<&str> = parts.iter().filter_map(|part| part.get("text")?.as_str()).collect();

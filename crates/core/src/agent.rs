@@ -12,7 +12,7 @@ use crate::desktop::{Input, Screen};
 use crate::error::Error;
 use crate::executor::{Mode, Step};
 use crate::geometry::Point;
-use crate::model::{Ask, Model, Turn};
+use crate::model::{Ask, Model, ModelError, Turn};
 use crate::prompt::{MAX_LINES, command_lines};
 use crate::session::{FRAME_WIDTH, Session};
 
@@ -21,6 +21,13 @@ pub const MAX_TURNS: usize = 25;
 
 /// How long the screen is left to change after a turn's commands, before it is looked at again.
 pub const SETTLE: Duration = Duration::from_millis(700);
+
+/// How many turns in a row may bring no command at all before the run ends. A model can slip once;
+/// one that keeps at it does not know how to answer.
+pub const MAX_LOST: usize = 3;
+
+/// The most of a reply quoted when it was no command.
+const QUOTED: usize = 120;
 
 /// How often a run that waits for the person looks whether it can go on.
 pub const GLANCE: Duration = Duration::from_millis(250);
@@ -213,6 +220,8 @@ impl<M: Model> Agent<M> {
         // Where the run last put the pointer. Nowhere until it has, and again once the person
         // has moved it.
         let mut left: Option<Point> = None;
+        // How many turns in a row brought no command.
+        let mut lost = 0;
         for turn in 1..=self.max_turns {
             // The picture is taken once the person's hand is off the mouse.
             self.give_way(session, &mut left, &mut on)?;
@@ -233,6 +242,17 @@ impl<M: Model> Agent<M> {
                 return Ok(Ending::Stopped);
             }
             let reply = reply?;
+
+            match no_command(&reply) {
+                None => lost = 0,
+                Some(error) => {
+                    lost += 1;
+                    // Dry-run has only this turn to say it in.
+                    if lost == MAX_LOST || session.mode() == Mode::DryRun {
+                        return Err(error.into());
+                    }
+                }
+            }
 
             let mut results = Vec::new();
             let mut said = Vec::new();
@@ -301,6 +321,10 @@ impl<M: Model> Agent<M> {
                 return Ok(Ending::Shown);
             }
             if results.is_empty() {
+                on(Event::Problem {
+                    line: "an empty reply",
+                    message: "The model wrote nothing.",
+                });
                 results.push("(the reply had no command in it)".to_owned());
             }
             // And what was said while the last command was carried out.
@@ -357,6 +381,17 @@ impl<M> Agent<M> {
         }
         Ok(true)
     }
+}
+
+/// What is wrong with a reply that does not begin with a command, or nothing when it does.
+fn no_command(reply: &str) -> Option<ModelError> {
+    let Some(first) = command_lines(reply).next() else {
+        return Some(ModelError::Blank);
+    };
+    first.parse::<Command>().err().map(|_| {
+        let end = first.char_indices().nth(QUOTED);
+        ModelError::NotCommands(end.map_or_else(|| first.to_owned(), |(end, _)| format!("{}…", &first[..end])))
+    })
 }
 
 /// Whether the line only says something to the person, and does nothing to the screen.

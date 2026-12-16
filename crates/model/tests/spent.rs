@@ -12,6 +12,10 @@ fn config() -> Config {
 
 /// What is reported when the model answers with this `usage`, and whether its reply was read.
 fn spent_on(answer: &str) -> (Vec<Spent>, bool) {
+    spent_with(config(), answer)
+}
+
+fn spent_with(config: Config, answer: &str) -> (Vec<Spent>, bool) {
     let size = Size::new(4, 4);
     let display = Display {
         id: 1,
@@ -22,7 +26,7 @@ fn spent_on(answer: &str) -> (Vec<Spent>, bool) {
     let picture = Frame::new(display, size, vec![128; 4 * 4 * 4]).unwrap();
     let record = Arc::new(Mutex::new(Vec::new()));
     let kept = record.clone();
-    let reply = ChatModel::new(config(), FakeTransport::answering(200, answer))
+    let reply = ChatModel::new(config, FakeTransport::answering(200, answer))
         .with_spent(move |spent| kept.lock().unwrap().push(spent))
         .next(&Ask {
             goal: "open the settings",
@@ -145,4 +149,18 @@ fn a_total_that_is_missing_or_cannot_be_read_starts_from_nothing() {
     fs::write(&file, "not json").unwrap();
 
     assert_eq!(Spent::read(&file), Spent::default());
+}
+
+#[test]
+fn a_server_of_ones_own_costs_nothing_unless_it_names_a_price() {
+    let local = || {
+        let vars = [("OPENDIVE_BASE_URL", "http://localhost:1234/v1"), ("OPENDIVE_MODEL", "local-model")];
+        Config::from_env(|name| vars.iter().find(|(key, _)| *key == name).map(|(_, value)| (*value).to_owned())).unwrap()
+    };
+
+    assert_eq!(spent_with(local(), &answer(r#"{"total_tokens":1200}"#)).0, []);
+    assert_eq!(
+        spent_with(local(), &answer(r#"{"total_tokens":1200,"cost":0.5}"#)).0,
+        [dollars(0.5)]
+    );
 }
