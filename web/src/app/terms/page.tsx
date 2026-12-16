@@ -11,7 +11,7 @@ export const metadata = companyPageMetadata(COMPANY_PAGES.terms);
 export default function TermsPage() {
   if (!COMPANY) notFound();
   return (
-    <TextPage title={COMPANY_PAGES.terms.title} intro="The agreement between you and us." updated="December 15, 2026">
+    <TextPage title={COMPANY_PAGES.terms.title} intro="The agreement between you and us." updated="December 16, 2026">
       <p>These terms are between you and {COMPANY.name}. They cover this website and the opendive installer{FREE_FOR_NOW ? "" : " we sell"}.</p>
 
       <h2>The source code</h2>
@@ -39,7 +39,7 @@ export default function TermsPage() {
       </p>
 
       <h2>The model is not included</h2>
-      <p>You bring your own key from a model provider, and pay that provider for what you use. Its terms apply to that part.</p>
+      <p>You bring your own: a ChatGPT subscription, a key from a model provider, or a model you run yourself. What it costs is between you and its provider, and the provider&apos;s terms apply to that part.</p>
 
       <h2>It uses your real mouse and keyboard</h2>
       <p>A model decides what to click and type, and it can be wrong. It may click the wrong thing, send something or delete something.</p>

@@ -5,7 +5,7 @@ import { OpeningSteps } from "@/components/opening-steps";
 import { SystemMark } from "@/components/system-mark";
 import { SYSTEMS, type System } from "@/lib/installers";
 
-const FEATURES = ["Free, no account or card", "No build tools", "Your own key and model"];
+const FEATURES = ["Free, no account or card", "No build tools", "Your ChatGPT plan or your own key"];
 
 /** The way to the installer while it is free (FREE_FOR_NOW in src/lib/pricing.ts), in place of the plans. */
 export function FreeInstaller() {
