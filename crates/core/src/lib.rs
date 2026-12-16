@@ -6,6 +6,7 @@
 
 pub mod agent;
 pub mod command;
+pub mod controls;
 pub mod desktop;
 pub mod error;
 pub mod executor;
@@ -19,12 +20,13 @@ pub mod session;
 pub mod sound;
 
 pub use agent::{Agent, Ending, Event, Said, Stop};
-pub use command::{Button, Command, Key, ParseError, Written};
+pub use command::{Button, Command, Key, ParseError, Place, Written};
+pub use controls::{Control, Controls};
 pub use desktop::{DesktopError, Input, Screen};
 pub use error::Error;
 pub use executor::{Executor, Mode, Step};
 pub use frame::Frame;
-pub use geometry::{Display, FrameMap, OutsideFrame, Point, Size, Spot};
+pub use geometry::{Bounds, Display, FrameMap, OutsideFrame, Point, Size, Spot};
 pub use model::{Ask, Model, ModelError, Turn};
 pub use phrases::Phrases;
 pub use session::{FRAME_WIDTH, Session};

@@ -221,9 +221,11 @@ impl<M: Model> Agent<M> {
             }
             on(Event::Asking { turn });
             let picture = session.look(FRAME_WIDTH)?;
+            let controls = session.list_controls();
             let reply = self.model.next(&Ask {
                 goal,
                 picture: &picture,
+                controls: &controls,
                 past: &past,
             })?;
 
@@ -266,7 +268,9 @@ impl<M: Model> Agent<M> {
                             // The lines after it were written without knowing the answer.
                             break;
                         }
-                        results.push(format!("{line} (carried out)"));
+                        // Next turn the numbers are of another list, so the control is named too.
+                        let on = step.control.map(|control| format!(" on the {control}")).unwrap_or_default();
+                        results.push(format!("{line} (carried out{on})"));
                     }
                     // The computer itself failed: another turn would fail the same way.
                     Err(error @ Error::Desktop(_)) => return Err(error),

@@ -4,7 +4,8 @@ use std::time::Duration;
 
 use serde::{Deserialize, Serialize};
 
-use crate::command::Command;
+use crate::command::{Command, Place};
+use crate::controls::{self, Control, Controls, NoControls};
 use crate::desktop::Input;
 use crate::error::Error;
 use crate::geometry::{FrameMap, Point, Spot};
@@ -29,6 +30,9 @@ pub struct Step {
     pub at: Option<Point>,
     /// The same place for the overlay.
     pub spot: Option<Spot>,
+    /// The control it acts on, such as `button "Save"`, when the command names one by number.
+    #[serde(skip)]
+    pub control: Option<String>,
     /// False in dry-run: nothing was moved, clicked or typed.
     pub performed: bool,
 }
@@ -40,6 +44,9 @@ pub struct Executor<I> {
     input: I,
     mode: Mode,
     pause: Box<dyn FnMut(Duration) + Send>,
+    controls: Box<dyn Controls + Send>,
+    /// The controls last listed: the ones a command's numbers are of.
+    listed: Vec<Control>,
 }
 
 impl<I: Input> Executor<I> {
@@ -49,7 +56,15 @@ impl<I: Input> Executor<I> {
             input,
             mode: Mode::default(),
             pause: Box::new(std::thread::sleep),
+            controls: Box::new(NoControls),
+            listed: Vec::new(),
         }
+    }
+
+    /// Reads controls with this. Without it there are none, and commands point at pixels only.
+    pub fn with_controls(mut self, controls: impl Controls + Send + 'static) -> Self {
+        self.controls = Box::new(controls);
+        self
     }
 
     /// Replaces how `wait` passes the time. Tests record the wait instead of sleeping.
@@ -71,22 +86,44 @@ impl<I: Input> Executor<I> {
         Ok(self.input.pointer()?)
     }
 
+    /// Lists the controls of the window in front for a model, one a line, each with its place on the
+    /// frame. Numbers in the commands that follow are of this list.
+    pub fn list_controls(&mut self, map: &FrameMap) -> String {
+        self.listed = controls::pick(self.controls.list(), &map.display);
+        controls::table(&self.listed, map)
+    }
+
+    /// Drops the last list: the screen has been looked at again, so its numbers mean nothing now.
+    pub fn forget_controls(&mut self) {
+        self.listed.clear();
+    }
+
     /// Where a command would act, without acting. `map` is the frame the command's place is on.
     pub fn plan(&self, command: &Command, map: Option<&FrameMap>) -> Result<Step, Error> {
         let (at, spot) = match command.at() {
             Some(place) => {
                 let map = map.ok_or(Error::NoFrame)?;
-                (Some(map.to_screen(place)?), Some(map.spot(place)?))
+                let at = self.locate(place, map)?;
+                let pixel = match place {
+                    Place::Pixel(pixel) => pixel,
+                    Place::Control { .. } => map.to_frame(at),
+                };
+                (Some(at), Some(map.spot(pixel)?))
             }
             None => (None, None),
         };
+        let control = match command.at() {
+            Some(Place::Control { control }) => Some(self.listed(control)?.to_string()),
+            _ => None,
+        };
         // Both ends of a drag are on the picture before anything moves.
-        drag_end(command, map)?;
+        self.drag_end(command, map)?;
         Ok(Step {
             line: command.to_string(),
             command: command.clone(),
             at,
             spot,
+            control,
             performed: false,
         })
     }
@@ -97,6 +134,7 @@ impl<I: Input> Executor<I> {
         if self.mode == Mode::DryRun {
             return Ok(step);
         }
+        self.check(command)?;
         if let Some(at) = step.at {
             self.input.move_to(at)?;
         }
@@ -108,7 +146,7 @@ impl<I: Input> Executor<I> {
                 }
             }
             Command::Drag { .. } => {
-                if let (Some(from), Some(to)) = (step.at, drag_end(command, map)?) {
+                if let (Some(from), Some(to)) = (step.at, self.drag_end(command, map)?) {
                     self.input.drag(from, to)?;
                 }
             }
@@ -120,12 +158,46 @@ impl<I: Input> Executor<I> {
         step.performed = true;
         Ok(step)
     }
-}
 
-/// Where a drag ends on the screen. Nothing for a command that is not a drag.
-fn drag_end(command: &Command, map: Option<&FrameMap>) -> Result<Option<Point>, Error> {
-    match command {
-        Command::Drag { to, .. } => Ok(Some(map.ok_or(Error::NoFrame)?.to_screen(*to)?)),
-        _ => Ok(None),
+    /// Reads the controls a command names again, and refuses the command when one is no longer as
+    /// it was listed: a click would land on whatever is there now.
+    fn check(&mut self, command: &Command) -> Result<(), Error> {
+        let end = match command {
+            Command::Drag { to, .. } => Some(*to),
+            _ => None,
+        };
+        for place in command.at().into_iter().chain(end) {
+            if let Place::Control { control } = place {
+                let now = self.controls.again(control);
+                let listed = self.listed(control)?;
+                if !now.is_some_and(|now| listed.still(&now)) {
+                    return Err(Error::Stale(listed.to_string()));
+                }
+            }
+        }
+        Ok(())
+    }
+
+    fn listed(&self, number: u32) -> Result<&Control, Error> {
+        self.listed
+            .iter()
+            .find(|control| control.number == number)
+            .ok_or(Error::NotListed(number))
+    }
+
+    /// Where a place is on the screen.
+    fn locate(&self, place: Place, map: &FrameMap) -> Result<Point, Error> {
+        match place {
+            Place::Pixel(at) => Ok(map.to_screen(at)?),
+            Place::Control { control } => Ok(self.listed(control)?.bounds.middle()),
+        }
+    }
+
+    /// Where a drag ends on the screen. Nothing for a command that is not a drag.
+    fn drag_end(&self, command: &Command, map: Option<&FrameMap>) -> Result<Option<Point>, Error> {
+        match command {
+            Command::Drag { to, .. } => self.locate(*to, map.ok_or(Error::NoFrame)?).map(Some),
+            _ => Ok(None),
+        }
     }
 }

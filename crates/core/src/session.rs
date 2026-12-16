@@ -48,7 +48,17 @@ impl<S: Screen, I: Input> Session<S, I> {
             frame: frame.size(),
             display: frame.display(),
         });
+        self.executor.forget_controls();
         Ok(frame)
+    }
+
+    /// The controls of the window in front, one a line, with their places on the last picture.
+    /// Commands that follow can name them by number. Empty when they cannot be read.
+    pub fn list_controls(&mut self) -> String {
+        match &self.map {
+            Some(map) => self.executor.list_controls(map),
+            None => String::new(),
+        }
     }
 
     /// Where the pointer is now, in the display's units.

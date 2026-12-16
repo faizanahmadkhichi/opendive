@@ -14,6 +14,9 @@ pub struct Ask<'a> {
     pub goal: &'a str,
     /// The screen as it is now. Commands point at its pixels.
     pub picture: &'a Frame,
+    /// The controls of the window in front, one a line, that commands can name by number. Empty
+    /// when they could not be read.
+    pub controls: &'a str,
     /// The turns before this one, oldest first.
     pub past: &'a [Turn],
 }
