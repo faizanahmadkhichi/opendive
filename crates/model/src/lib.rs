@@ -15,6 +15,7 @@ pub mod codex;
 mod config;
 pub mod fakes;
 mod settings;
+pub mod shortcut;
 mod speech;
 mod spent;
 mod transport;

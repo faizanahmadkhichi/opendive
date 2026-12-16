@@ -21,9 +21,10 @@ const NOTHING_SAID: u32 = 50362;
 const NO_TIMES: u32 = 50363;
 
 /// What the model is told was said before, so that it expects things to do on a computer. Without it,
-/// "scroll down" came out of a real microphone as "fold down".
+/// "scroll down" came out of a real microphone as "fold down". The model may repeat it, so it is only
+/// words, and nothing in it can be done.
 const HINT: &str =
-    " Open the calendar app. Click the Send button. Type a message. Press Enter. Go to the next tab. Change a setting in Windows.";
+    " Words about a computer: scroll, click, type, press, open, close, button, window, tab, folder, file, app, Windows settings.";
 
 /// How many pieces and marks such a model has.
 const VOCABULARY: usize = 51865;
@@ -52,7 +53,7 @@ pub struct Whisper {
     pieces: Vec<Vec<u8>>,
     /// The numbers of the languages that may be spoken.
     languages: Vec<u32>,
-    /// What every answer starts from: the hint, where there is one, and `START`.
+    /// What the words are written after: the hint, where there is one, and `START`.
     opening: Vec<u32>,
 }
 
@@ -112,7 +113,8 @@ impl Whisper {
 
     /// Writes down what is in the sound, in at most this many pieces. Nothing when that was not enough.
     fn write(&mut self, seen: &Tensor, most: usize) -> candle_core::Result<Option<String>> {
-        let first = softmax(&self.after(&self.opening.clone(), seen, true)?, D::Minus1)?.to_vec1::<f32>()?;
+        let first = softmax(&self.after(&[START], seen, true)?, D::Minus1)?.to_vec1::<f32>()?;
+        // This is asked without the hint: with it, the model takes any noise for words.
         if first[NOTHING_SAID as usize] > LIKELY_NOTHING {
             return Ok(Some(String::new()));
         }

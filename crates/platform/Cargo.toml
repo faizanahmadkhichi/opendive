@@ -9,13 +9,18 @@ publish.workspace = true
 
 [dependencies]
 cpal = "0.18"
+dirs = "7"
 enigo = "0.6"
+# Without this feature it opens things on Windows through a PowerShell of its own.
+open = { version = "5", features = ["shellexecute-on-windows"] }
 opendive-core.workspace = true
 xcap = "0.10"
 
 [target.'cfg(windows)'.dependencies]
 # 0.26 moves to a newer `windows` crate than the one xcap and enigo already bring.
 uiautomation = { version = "0.25", default-features = false, features = ["input"] } # It does not build without "input".
+windows = { version = "0.62", features = ["ApplicationModel_Core", "Management_Deployment"] }
+winreg = "0.56"
 
 [lints]
 workspace = true

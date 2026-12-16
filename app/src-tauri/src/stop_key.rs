@@ -3,24 +3,10 @@
 //! The key is held only while a goal is worked on. The rest of the time Esc belongs to whatever
 //! program is in front.
 
-use tauri::plugin::TauriPlugin;
-use tauri::{AppHandle, Wry};
-use tauri_plugin_global_shortcut::{Code, GlobalShortcutExt, Shortcut, ShortcutState};
+use tauri::AppHandle;
+use tauri_plugin_global_shortcut::{Code, GlobalShortcutExt, Shortcut};
 
-use crate::commands;
-
-/// The part of the app that hears the key. Add it once, when the app is built.
-pub fn plugin() -> TauriPlugin<Wry> {
-    tauri_plugin_global_shortcut::Builder::new()
-        .with_handler(|app, _key, event| {
-            if event.state() == ShortcutState::Pressed {
-                commands::ask_to_stop(app);
-            }
-        })
-        .build()
-}
-
-fn key() -> Shortcut {
+pub fn key() -> Shortcut {
     Shortcut::new(None, Code::Escape)
 }
 

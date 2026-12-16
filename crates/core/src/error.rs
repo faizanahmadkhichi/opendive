@@ -5,6 +5,7 @@ use thiserror::Error;
 use crate::command::ParseError;
 use crate::desktop::DesktopError;
 use crate::geometry::OutsideFrame;
+use crate::launch::OpenError;
 use crate::model::ModelError;
 
 #[derive(Debug, Clone, PartialEq, Eq, Error)]
@@ -20,6 +21,8 @@ pub enum Error {
     /// Nothing was done: the control may no longer be what the model meant.
     #[error("the {0} is not as it was listed: it is gone, covered or disabled, or has moved or changed. Look at the screen again.")]
     Stale(String),
+    #[error(transparent)]
+    Open(#[from] OpenError),
     #[error(transparent)]
     Desktop(#[from] DesktopError),
     #[error(transparent)]

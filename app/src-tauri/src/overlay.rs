@@ -21,6 +21,8 @@ pub fn open(app: &AppHandle) -> tauri::Result<()> {
         .skip_taskbar(true)
         .resizable(false)
         .focused(false)
+        // When the window in front goes away the system picks another for the keyboard. Never this one.
+        .focusable(false)
         .content_protected(hidden_from_captures)
         // Shown once it is in place, so it never flashes as a small window.
         .visible(false)

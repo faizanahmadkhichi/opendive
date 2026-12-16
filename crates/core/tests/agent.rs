@@ -2,9 +2,9 @@ use std::sync::{Arc, Mutex};
 use std::time::Duration;
 
 use opendive_core::agent::{AT_REST, GLANCE, SETTLE};
-use opendive_core::fakes::{FakeInput, FakeModel, FakeScreen, Sent};
+use opendive_core::fakes::{FakeInput, FakeLauncher, FakeModel, FakeScreen, Sent};
 use opendive_core::{
-    Agent, Button, Command, DesktopError, Ending, Error, Event, Executor, Mode, ModelError, Point, Said, Session, Size, Stop,
+    Agent, Button, Command, DesktopError, Ending, Error, Event, Executor, Mode, ModelError, Point, Said, Session, Size, Stop, Thing,
 };
 
 /// A screen the size of the picture a model is shown, so a pixel of one is a pixel of the other.
@@ -713,4 +713,37 @@ fn an_ending_is_sent_to_the_app_with_its_reason() {
     assert_eq!(serde_json::to_string(&done).unwrap(), r#"{"reason":"done","summary":"Opened."}"#);
     assert_eq!(serde_json::to_string(&Ending::OutOfTurns).unwrap(), r#"{"reason":"out-of-turns"}"#);
     assert_eq!(serde_json::to_string(&Ending::Shown).unwrap(), r#"{"reason":"shown"}"#);
+}
+
+#[test]
+fn the_screen_is_looked_at_after_something_was_opened_before_anything_else_is_done() {
+    let (screen, input, launcher) = (screen(), FakeInput::new(), FakeLauncher::new(["Notepad"]));
+    let model = FakeModel::replying(["open notepad\ntype \"hello\"", "done \"Opened it.\""]);
+    let executor = Executor::new(input.clone()).with_launcher(launcher.clone()).with_pause(|_| {});
+    let mut session = Session::new(screen, executor);
+    session.set_mode(Mode::Drive);
+
+    run(&mut agent(&model), &mut session).0.unwrap();
+
+    assert_eq!(launcher.opened().len(), 1);
+    assert_eq!(input.sent(), []);
+    assert_eq!(model.asked()[1].past[0].results, ["open notepad (opened the app \"Notepad\")"]);
+}
+
+#[test]
+fn a_name_that_is_not_installed_goes_back_to_the_model() {
+    let launcher = FakeLauncher::new(["Notepad"]);
+    let model = FakeModel::replying(["open gmail", "open https://mail.google.com", "done \"Opened it.\""]);
+    let executor = Executor::new(FakeInput::new()).with_launcher(launcher.clone()).with_pause(|_| {});
+    let mut session = Session::new(screen(), executor);
+    session.set_mode(Mode::Drive);
+
+    let (ending, _) = run(&mut agent(&model), &mut session);
+
+    assert!(matches!(ending, Ok(Ending::Done { .. })));
+    assert_eq!(
+        model.asked()[1].past[0].results,
+        ["open gmail (not carried out: no app called \"gmail\" is installed, and it is not an address.)"]
+    );
+    assert_eq!(launcher.opened(), [Thing::Address("https://mail.google.com".into())]);
 }

@@ -310,7 +310,7 @@ export function Panel({ desktop }: { desktop: Desktop }) {
   // Ctrl+Space, anywhere in the window, is the microphone button.
   useEffect(() => {
     const down = (event: KeyboardEvent) => {
-      if (event.code !== "Space" || !event.ctrlKey) return;
+      if (event.code !== "Space" || !event.ctrlKey || event.shiftKey || event.altKey || event.metaKey) return;
       event.preventDefault();
       // A key that is held says so again and again: it is one press.
       if (!event.repeat) pressTalk();
@@ -318,6 +318,16 @@ export function Panel({ desktop }: { desktop: Desktop }) {
     window.addEventListener("keydown", down);
     return () => window.removeEventListener("keydown", down);
   }, [pressTalk]);
+
+  // The shortcut or the tray has shown the panel. The settings stay shut under a goal, as they do in the panel.
+  useEffect(
+    () =>
+      desktop.onOpen((opening) => {
+        if (opening === "box") box.current?.focus();
+        else if (!busy) setSettingsOpen(true);
+      }),
+    [desktop, busy],
+  );
 
   function closeSettings(changed: boolean) {
     setSettingsOpen(false);

@@ -9,6 +9,7 @@ use serde::{Deserialize, Serialize};
 use thiserror::Error;
 
 use crate::geometry::Point;
+use crate::launch::tidy;
 
 #[derive(Debug, Clone, Copy, PartialEq, Eq, Default, Serialize, Deserialize)]
 #[serde(rename_all = "lowercase")]
@@ -246,6 +247,10 @@ pub enum Command {
     Wait {
         ms: u64,
     },
+    /// Starts an app, or opens a folder or an address. [`crate::launch`] says which is meant.
+    Open {
+        name: String,
+    },
     /// A question for the person, before something that is hard to undo.
     Ask {
         question: String,
@@ -259,7 +264,7 @@ pub enum Command {
 pub enum ParseError {
     #[error("Write a command, such as: click 640 360")]
     Empty,
-    #[error("\"{0}\" is not a command. Use move, click, double, drag, scroll, type, key, wait, ask or done.")]
+    #[error("\"{0}\" is not a command. Use move, click, double, drag, scroll, type, key, open, wait, ask or done.")]
     Unknown(String),
     #[error("Write it as: {0}")]
     Usage(&'static str),
@@ -272,12 +277,13 @@ const DRAG: &str = "drag X1 Y1 X2 Y2";
 const SCROLL: &str = "scroll X Y DX DY";
 const TYPE: &str = "type \"text\"";
 const KEY: &str = "key [ctrl+][shift+][alt+][win+]KEY";
+const OPEN: &str = "open NAME or ADDRESS";
 const WAIT: &str = "wait MS";
 const ASK: &str = "ask \"question\"";
 const DONE: &str = "done \"summary\"";
 
 /// Every command as it is written, in the order a model is told about them.
-pub const USAGES: [&str; 10] = [MOVE, CLICK, DOUBLE, DRAG, SCROLL, TYPE, KEY, WAIT, ASK, DONE];
+pub const USAGES: [&str; 11] = [MOVE, CLICK, DOUBLE, DRAG, SCROLL, TYPE, KEY, OPEN, WAIT, ASK, DONE];
 
 /// What a line written by a person is.
 #[derive(Debug, Clone, PartialEq, Eq)]
@@ -326,7 +332,7 @@ impl Command {
     pub fn at(&self) -> Option<Place> {
         match self {
             Self::Move { at } | Self::Click { at, .. } | Self::Scroll { at, .. } | Self::Drag { from: at, .. } => Some(*at),
-            Self::Type { .. } | Self::Key { .. } | Self::Wait { .. } | Self::Ask { .. } | Self::Done { .. } => None,
+            Self::Type { .. } | Self::Key { .. } | Self::Open { .. } | Self::Wait { .. } | Self::Ask { .. } | Self::Done { .. } => None,
         }
     }
 }
@@ -373,6 +379,11 @@ impl FromStr for Command {
             "key" => match words[..] {
                 [combo] => keys(combo),
                 _ => Err(ParseError::Usage(KEY)),
+            },
+            // Speech written down starts with a capital: `Open Word.`
+            "open" | "Open" => match tidy(rest) {
+                "" => Err(ParseError::Usage(OPEN)),
+                name => Ok(Self::Open { name: name.to_owned() }),
             },
             "wait" => match words[..] {
                 [ms] => Ok(Self::Wait {
@@ -498,6 +509,7 @@ impl fmt::Display for Command {
                 let names: Vec<String> = keys.iter().map(Key::to_string).collect();
                 write!(f, "key {}", names.join("+"))
             }
+            Self::Open { name } => write!(f, "open {name}"),
             Self::Wait { ms } => write!(f, "wait {ms}"),
             Self::Ask { question } => write!(f, "ask {}", quote(question)),
             Self::Done { summary } => write!(f, "done {}", quote(summary)),
