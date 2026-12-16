@@ -1,4 +1,4 @@
-import type { Command, Desktop, Ending, Mode, Progress, ProviderName, Settings, Shot, Spent, Step } from "@/lib/desktop";
+import type { CodexState, Command, Desktop, Ending, Mode, Progress, ProviderName, Settings, Shot, Spent, Step } from "@/lib/desktop";
 
 /** A 1×1 picture, so tests never hold a real screenshot. */
 const PIXEL = "data:image/gif;base64,R0lGODlhAQABAAAAACH5BAEKAAEALAAAAAABAAEAAAICTAEAOw==";
@@ -28,6 +28,8 @@ export class FakeDesktop implements Desktop {
   /** The setup saved in the app, and the key that goes with it. */
   saved: Settings | null = null;
   savedKey = "";
+  /** What Codex says of itself. Nothing while it has not answered. */
+  codex: CodexState | null = { state: "missing" };
   /** The version that came after this one. Empty when this is the newest. */
   newer = "";
   /** Everything spent so far. */
@@ -73,12 +75,23 @@ export class FakeDesktop implements Desktop {
   saveSettings({ provider, key, model }: { provider: ProviderName; key: string; model: string }): Promise<void> {
     this.requests.push(`saveSettings ${provider}`);
     if (this.noSaving) return Promise.reject(this.noSaving);
+    if (provider === "chatgpt") {
+      this.savedKey = "";
+      this.saved = { provider, model, keyEnd: "" };
+      this.modelName = model || "ChatGPT";
+      return Promise.resolve();
+    }
     const kept = this.saved?.provider === provider ? this.savedKey : "";
     this.savedKey = key.trim() || kept;
     if (!this.savedKey) return Promise.reject("Paste your key first.");
     this.saved = { provider, model: model.trim(), keyEnd: this.savedKey.slice(-4) };
     this.modelName = model.trim() || `usual-${provider}-model`;
     return Promise.resolve();
+  }
+
+  codexState(): Promise<CodexState> {
+    this.requests.push("codexState");
+    return this.codex ? Promise.resolve(this.codex) : new Promise(() => {});
   }
 
   forgetSettings(): Promise<void> {
