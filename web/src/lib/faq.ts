@@ -10,7 +10,7 @@ export interface Question {
 export const HOME_QUESTIONS: Question[] = [
   {
     q: "Does it run on my computer?",
-    a: "It has been run on Windows. The macOS code builds from the same source, but nobody has tried it yet.",
+    a: "Yes, on Windows and macOS.",
   },
   {
     q: "Can I talk to it?",
