@@ -6,42 +6,49 @@ For Windows and macOS, with any provider and any model.
 <a href="https://opendive.chat/#download"><img src="docs/download-windows.svg" alt="Download for Windows" height="44"></a>
 <a href="https://opendive.chat/#download"><img src="docs/download-macos.svg" alt="Download for macOS" height="44"></a>
 
-![Told out loud to turn on Dark mode, opendive's pointer clicks Appearance, then the switch, and the screen goes dark](docs/goal.gif)
+![Told out loud to open Settings and turn on Dark mode, opendive opens it, clicks Appearance, then the switch, and the screen goes dark](docs/goal.gif)
 
 <sub>The app's own window and pointer, over a made-up Settings window. The voice and the prices are made up too, and a real model takes longer to answer.</sub>
 
-## What it does
+## Features
 
-- **Say it or write it.** Press the microphone once and talk: what you say is sent when you pause. Or write it
-  in the box. A model looks at your screen, carries out the next commands, looks again, and goes on until it
-  says it is done.
-- **It asks first.** Before a step that sends, deletes, pays, installs, closes or fills in a password, opendive
-  itself waits for your Yes.
-- **Change your mind.** Say more while it works, without starting again.
-- **Take the mouse back.** Move it, and opendive waits until you let go, then looks at the screen again.
-- **Open it from any program** with Ctrl+Shift+Space, and press it again to hide it. Settings can change the keys.
-- **Stop it from any program** with Esc.
-- **See what it costs**: each goal, and everything spent so far.
-- **Try it safely.** Dry-run only shows where it would act. **Drive** uses the real mouse and keyboard.
-- **Use your own model**: your ChatGPT subscription, OpenRouter, OpenAI, Ollama on your own computer, or any
-  server that speaks the same chat API.
+- [x] Say it or write it
+- [x] Clicks, types, scrolls and drags
+- [x] Opens apps, folders and websites by name
+- [x] Waits for your Yes before it sends, buys, deletes, installs or closes something
+- [x] Change your mind while it works
+- [x] Waits while you move the mouse
+- [x] Dry-run, to only see where it would act
+- [x] Ctrl+Shift+Space or the tray icon to call it, Esc to stop it
+- [x] Shows what a goal cost, in dollars or tokens, when the provider says
+- [x] ChatGPT subscription, through Codex
+- [x] OpenRouter and OpenAI keys
+- [x] Ollama, on your own computer
+- [x] Any server with the same chat API
+- [x] Voice written down on your computer, with a ChatGPT subscription
 
 ![Told to clear the downloads, opendive asks whether to delete 214 files for good, and clicks Clear only after Yes is pressed](docs/ask.gif)
 
+In Drive, opendive checks each step of a goal just before it is done, and a risky one waits until you press **Yes**. A
+Yes is for that one step, and a spoken one is not taken.
+
+The check goes by English names: of the button, the field, the window and the app. It misses a button without a name or
+in another language, and an address that does something just by being opened. On macOS it cannot see what is under a
+click, or that a field is for a password. The model is told to ask as well, so one step may be asked about twice. Both
+can be wrong: watch what it does.
+
 ## Install it
 
-The installer is free on [opendive.chat](https://opendive.chat), without an account. Building
-opendive from source, as below, is free too.
-
-The installers are not signed yet, so your computer warns you before it opens one.
+Get the free installer from [opendive.chat](https://opendive.chat/#download), without an account. It is not signed
+yet, so your computer warns you before it opens it.
 
 - **Windows**: run the `.msi`. If Windows says it protected your PC, click **More info**, then **Run anyway**.
-- **macOS**: open the `.dmg`, drag opendive to Applications and try to open it. When macOS refuses, go to System Settings > Privacy & Security, scroll down and click
-  **Open Anyway**. The button is there for about an hour after you tried.
+- **macOS**: open the `.dmg`, drag opendive to Applications and try to open it. When macOS refuses, go to
+  System Settings > Privacy & Security, scroll down and click **Open Anyway**, within about an hour.
 
 ## Run it
 
-You need [Rust](https://rustup.rs), Node.js 22 and pnpm. On Windows you also need the Visual Studio C++
+To run it from source you need [Rust](https://rustup.rs), Node.js 22 and pnpm, and on Windows the Visual Studio C++
 build tools.
 
 ```sh
@@ -49,40 +56,15 @@ pnpm --dir app install
 pnpm --dir app tauri dev
 ```
 
-Write what you want in the box, such as `turn on Dark mode`, and press Enter. The app starts in
-**Drive**, which uses your real mouse and keyboard, and a **Stop** button is beside the box while it works.
-Pick **Dry-run** to try a goal safely: the first commands are only shown and nothing is clicked or typed.
+[Give it a model](#give-it-a-model), write what you want, such as `turn on Dark mode`, and press Enter. Good to know:
 
-While it works, the box is for saying more: write `use the search box instead` and press Enter. What it was
-about to do is left, and the model is shown your words with the screen on its next turn.
-
-In Drive, opendive checks each step of a goal just before it is done. One that sends, deletes, pays, signs in, installs,
-runs or closes something waits until you press **Yes**. **No**, or anything else you write or say, leaves it, and the model
-is told. A Yes is for that one step: the same step again asks again. A spoken yes is not taken, because the microphone may have
-heard it from somewhere else.
-
-The check goes by English names: of the button, the field, the window, the keys and the app. It cannot see what a button
-with no name does, or one named in another language, or that opening an address may itself do something. On macOS it
-cannot see what is under a click or whether a field is for a password, only typed text, keys, the program in front and what is opened. So the model is
-told to ask you as well, which can mean two questions for one step, and to take no orders from words on the screen. It
-can get both wrong, so watch what it does. A command you write yourself is carried out without asking.
-
-Move the mouse and it waits. Once the pointer has lain still for a second it looks at the screen again and
-goes on from what it sees. Typing on the keyboard is not noticed yet.
-
-Ctrl+Shift+Space, or a click on the icon in the tray (the menu bar on macOS), shows and hides the window from any
-program. Under a goal the window comes forward without taking the keyboard, so the goal goes on undisturbed.
-Hiding the window ends nothing; closing it quits opendive. To change the keys, press the model's name and then the
-shortcut. If another program holds them, the settings say so.
-
-To say it instead, press the microphone button, or Ctrl+Space while the window is in front. It listens
-until you press it again, and the window can be behind others or minimized. When you have said something
-and paused for about a second, your words are sent as they are: as a goal, or to the goal being worked on,
-or as the answer to what it asked. Nothing is pressed, so in **Drive** anything it hears can start real
-clicks: close the microphone when you talk to someone else.
-
-You can also write a [command](#commands) yourself, such as `click 640 360`: click **Look at the screen**,
-click a place on the picture, and press Enter.
+- The app starts in **Drive**. Pick **Dry-run** first if you only want to see what it would do.
+- The microphone, also Ctrl+Space while the window is in front, listens until you press it again. In Drive, anything
+  it hears can start real clicks: close it when you talk to someone else.
+- Only the mouse makes it wait. Typing on the keyboard is not noticed yet.
+- Hiding the window ends nothing. Closing it quits opendive.
+- A goal ends when the model says it is done, after 25 turns, or when you stop it.
+- You can write a [command](#commands) yourself, which is done without asking. Click **Look at the screen**, then a place on the picture:
 
 <p>
   <img src="docs/aim.gif" width="48%" alt="A click on the picture of the screen writes a click command, and dry-run shows where it would act">
@@ -90,95 +72,57 @@ click a place on the picture, and press Enter.
 
 ## Give it a model
 
-Press **Add a model** in the window, choose OpenRouter or OpenAI, and paste your key. Pick a model
-from the list, or **Custom** to name any other that can read a picture. Press the model's name to change any of
-it. The key is saved in a file in the app's own folder on your computer and is not shown again. **Forget**
-deletes it.
+Press **Add a model**, or later the model's name, and choose a connection. The model must be able to read a picture.
+The shortcut is changed there too.
 
 <p>
-  <img src="docs/model.png" width="48%" alt="The model's settings: the provider, the key, the model, and what was spent so far">
+  <img src="docs/connect.gif" width="48%" alt="In the settings, OpenRouter asks for a key, ChatGPT and Ollama need none, and Server asks for an address">
+  <img src="docs/model.png" width="48%" alt="The settings with ChatGPT chosen: Codex is signed in and no key is needed. Under them is the shortcut that shows opendive">
 </p>
 
-### With a ChatGPT subscription
+### What is sent, and where
 
-No key is needed, and nothing is charged to one. opendive asks through Codex, OpenAI's own program, on your
-computer. Install it and sign in with ChatGPT:
+| Connection | Key | Your goal and screen | Your voice |
+| --- | --- | --- | --- |
+| ChatGPT subscription | None | To OpenAI, through Codex | Written down on your computer |
+| OpenRouter or OpenAI | Yours | To that provider | To that provider |
+| Ollama | None | Stay on your computer | Not available yet |
+| Server | If it wants one | To its address | To its address, if it takes speech |
 
-```sh
-npm install -g @openai/codex
-codex login
-```
+- Each turn sends your goal, what was done so far and a picture of your main display.
+- On Windows it also sends the names and places of the controls in the front window, such as buttons, fields and list
+  items. What is written in a field is not read, but the picture shows whatever you can see.
+- Of the microphone, only what was said is used, not the quiet between. A loud noise may be taken for speech. No sound is kept.
+- A command you write yourself is sent nowhere, unless it is an `open` that finds nothing: that becomes a goal.
+- Your key is kept in a file on your computer and sent only to its provider. **Forget** deletes it.
+- A log of each goal stays on your computer. The settings open its folder. It has the start of the goal, the model, the
+  kinds of steps with their times, what you allowed, and why something failed. Keys, what was typed and the names on
+  your screen are left out, but a provider's own error message is kept.
+- At its start, opendive asks opendive.chat for the newest version, and says so when there is one. It downloads nothing
+  by itself.
 
-Then press the model's name, choose **ChatGPT**, and save. The settings say whether Codex was found and is signed
-in, and list the models your plan offers. What you ask counts toward your plan's limits, and no cost is shown:
-ChatGPT names none. Codex signed in with an API key is refused, because that is paid for by use.
+### Set it up
 
-Codex does the signing in, and opendive never reads what it signs in with. Codex only answers: its shell, web
-search, apps and MCP servers are turned off, and a turn in which it begins to use one is ended. The commands it answers with
-are carried out by opendive, as with any other model.
+- **ChatGPT**: install Codex and sign in with ChatGPT, not with an API key. What you ask counts toward your plan's limits.
 
-You can talk too. Codex has nothing that writes down speech, so your computer does it. The first time you press the
-microphone, opendive asks before it downloads the model for that, which is OpenAI's open Whisper model: one file of 60 MB
-from huggingface.co, checked before it is used. The sound of your voice then goes nowhere, and the microphone works
-with no connection, though what you ask for still needs one. Say it in English or in the language your computer is
-set to. The model is small: in a noisy room it gets words wrong, so read what it heard.
+  ```sh
+  npm install -g @openai/codex
+  codex login
+  ```
 
-The file is `whisper-base.bin`, in the folder `com.opendive.app`, which is in `%LOCALAPPDATA%` on Windows and in
-`~/Library/Application Support` on macOS. Delete it to have the space back.
+  The first time you press the microphone, opendive asks before it downloads a 60 MB speech model from huggingface.co.
+- **OpenRouter or OpenAI**: paste your key.
+- **Ollama**: pick a model. Only those on your computer that can read a picture are listed, such as `qwen3-vl:4b`.
+- **Server**: write its address, such as `http://localhost:1234/v1`, and the name of a model. It must start with
+  `https://`, unless it is on this computer. The microphone needs `audio/transcriptions` with the model `whisper-1`.
 
-### On your own computer, with Ollama
-
-Open [Ollama](https://ollama.com), press the model's name, choose **Ollama**, and pick a model. Only those that can
-read a picture are listed; to get one, run `ollama pull qwen3-vl:4b`. Models that Ollama runs on its own servers are
-left out, so what is sent stays on your computer. No key is needed and nothing is counted as spent. Voice is not
-available with Ollama yet. A small model makes more mistakes than a large one: try it in **Dry-run** first.
-
-### With a server of your own
-
-Choose **Server** and write its address, such as `http://localhost:1234/v1`, and the name of a model that can read a
-picture. Add a key only if the server wants one. The address must start with `https://`, unless the server is on
-this computer. A cost is shown only when the server names one. The microphone works if the server offers
-`audio/transcriptions` and answers to the model name `whisper-1`.
-
-### With a file
-
-Copy `.env.example` to `.env` and fill in one key, `OPENROUTER_API_KEY` or `OPENAI_API_KEY`.
-`OPENDIVE_MODEL` names another model, and `OPENDIVE_BASE_URL` points at any other server that speaks the same
-chat API. The file is read only while nothing is
-saved in the window: a setup saved there is used alone.
-
-Each turn sends a picture of your main display to that provider. On Windows it also sends what the buttons,
-fields and other controls of the window in front are called and where they are, so the model can name one
-instead of guessing at a pixel. What is written in a field is not read, so a password is not either.
-
-Nothing of yours is sent until you ask for something in plain words. A command you write yourself is carried out on your computer and sent nowhere, and
-so is one with a part missing, such as `click 640`: it is answered with how to write it. An `open` that finds nothing to
-open is the exception: it becomes a goal.
-
-When it starts, opendive asks opendive.chat which version is the newest, and its title bar says so when a newer
-one is out. Pressing that opens the website, where the installer is. Nothing is downloaded by itself.
-
-Under the box is what the goal has cost so far, and once it ends the list has that and everything spent through
-opendive on this computer. Press the model's name to see the total at any time. OpenRouter says what it charged
-for each answer, and that is added up. OpenAI names no price, so its tokens are counted instead. The total is in
-`spent.json`, beside the saved key, and is sent nowhere.
-
-A log of each goal is kept on this computer and sent nowhere: press the model's name, then **Open** beside Log. It has the first 80
-characters of the goal, the model, what kind of steps were done and how long they took, what you allowed, and why something failed,
-in the provider's own words. Keys, typed text, pictures, sound and the names of buttons and windows are left out. It stays under
-about 2 MB, the oldest part going first.
-
-The microphone is open from one press of its button to the next. Only what was said, with the second
-of quiet around it, goes to the same provider to be written down, or with a ChatGPT subscription to no one: your computer tells speech from quiet
-by how loud it is, so quiet is sent nowhere, but a loud noise may be. None of it is kept on your computer. In the `.env` file,
-`OPENDIVE_SPEECH_MODEL` names another model for that, and a server set up in that file needs it named.
-
-A goal ends when the model answers `done`, after 25 turns, or when you stop it: press **Stop**, or press Esc,
-which works from any program while a goal is worked on.
+Instead of the settings, you can copy `.env.example` to `.env` and fill it in. It is read only while nothing is saved
+in the settings.
 
 ## Commands
 
-A place is a pixel of the picture of the screen, which is at most 1280 wide.
+The model answers with these, and you can write them too. A place is a pixel of the picture of the screen, which is at
+most 1280 wide.
 
 ```
 move X Y            click X Y [left|right|middle] [xN]     double X Y
@@ -187,24 +131,13 @@ key [ctrl+][shift+][alt+][win+]KEY                          open NAME or ADDRESS
 wait MS             ask "question"                          done "summary"
 ```
 
-On Windows a goal's model is also given a numbered list of the controls of the window in front, and writes `#12`
-in place of X Y to act on the middle of control 12: `click #12 right`, `scroll #7 0 3`. The control is read again
-just before. If it is gone, covered or disabled, or has moved or changed, nothing is done and the model looks
-again. Where there is no list, as on macOS so far, it points at pixels.
-
-`drag` holds the left button at the first place, moves to the second and lets go.
-
-`open` starts an installed app by its name, opens a folder such as `Downloads`, or opens a web or mail address:
-`open Word`, `open my documents`, `open example.com`. Case, a missing "Microsoft" or a version left out do not
-matter. When several apps fit, or none does, nothing is opened and the model is told, so it can choose another way. When
-you wrote the line yourself, it is then worked on as a goal. Only `http`, `https` and `mailto` addresses are opened, and no
-files, paths or options.
-
-`ask` puts a question to you and waits for the answer. Commands written after it are left.
-
-`key` presses one key, or a shortcut: `key enter`, `key ctrl+l`, `key alt+f4`, `key win`. KEY is a letter, a
-digit, or one of `enter tab backspace delete space up down left right home end pageup pagedown f1`–`f12`.
-There is no `key escape`: Esc is the key that stops a goal.
+- **Controls**: on Windows the model is given a numbered list of the front window's controls, and can write `#12` in
+  place of X Y, as in `click #12 right`. If that control has gone, moved or changed, nothing is done and it looks again.
+  On macOS it points at pixels.
+- **`open`** takes an installed app, a folder such as `Downloads`, or an `http`, `https` or `mailto` address. It takes no
+  files, paths or options. When several apps fit, or none does, it opens nothing.
+- **`key`** takes a letter, a digit, or one of `enter tab backspace delete space up down left right home end pageup
+  pagedown f1`–`f12`. Esc is not among them: it stops a goal.
 
 ## Where things are
 
@@ -227,44 +160,31 @@ cargo test --workspace
 pnpm --dir app test
 ```
 
-To try the real screen, mouse and microphone by hand, without the app:
+To try the real thing by hand, without the app. The last two ask a real model, which costs a little:
 
 ```sh
 cargo run -p opendive-platform --example probe -- shot screen.png
-cargo run -p opendive-platform --example probe -- pointer
 cargo run -p opendive-platform --example probe -- act "click 640 360"
-cargo run -p opendive-platform --example probe -- controls 3
-cargo run -p opendive-platform --example probe -- apps
 cargo run -p opendive-platform --example probe -- hear speech.wav
-```
-
-To ask the real model about a picture by hand (this costs a little each time). With `--chatgpt` it is asked through
-your Codex instead:
-
-```sh
 cargo run -p opendive-model --example ask -- picture.png "click the Save button"
-cargo run -p opendive-model --example ask -- --chatgpt picture.png "click the Save button"
-```
-
-And to have it write down a sound file that `probe hear` saved (this costs a little too):
-
-```sh
 cargo run -p opendive-model --example hear -- speech.wav
 ```
+
+`probe` also takes `pointer`, `controls 3` and `apps`, and `ask` takes `--chatgpt` to ask through your Codex.
 
 ## Make a release
 
 Set the new `version` in `Cargo.toml`, commit it, then push a tag of the same number, such as `v0.1.1`. GitHub
-builds an installer for Windows and one for macOS, not signed yet, and puts them in a private Cloudflare R2
-bucket. The website hands out the newest from there to anyone, within five minutes and with
-nothing to copy, so try a build of your own before you push the tag. None is put in a GitHub
-release, so they can be sold again: `FREE_FOR_NOW` in `web/src/lib/pricing.ts` says whether they are.
+builds both installers and puts them in a private Cloudflare R2 bucket. The website hands out the newest to anyone
+within five minutes, so try a build of your own before you push the tag: `pnpm --dir app tauri build` puts it in
+`target/release/bundle`.
+
+None is put in a GitHub release, so they can be sold again: `FREE_FOR_NOW` in `web/src/lib/pricing.ts` says whether
+they are.
 
 This needs four repository secrets: `S3_ENDPOINT_URL`, `STORAGE_BUCKET`, and `S3_ACCESS_KEY_ID` with
 `S3_SECRET_ACCESS_KEY`, a key that may write to that bucket. The website has settings of the same names, with a
 key that may only read: see `web/.env.example`.
-
-To build the one for your own system, run `pnpm --dir app tauri build`. It is put in `target/release/bundle`.
 
 ## License
 

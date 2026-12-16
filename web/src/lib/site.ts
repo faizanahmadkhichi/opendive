@@ -14,4 +14,4 @@ export const COFFEE_URL = "https://buymeacoffee.com/sourabhsinz";
 /** How to run it: the part of the README that says so. */
 export const RUN_URL = `${REPO_URL}#run-it`;
 
-export const DESCRIPTION = "An open-source alternative to OpenAI's Skydive. Say it or write it: it looks at your screen, clicks and types, and looks again until it is done.";
+export const DESCRIPTION = "An open-source alternative to OpenAI's Skydive. Say it or write it: it looks at your screen, opens apps, clicks, types and scrolls, and looks again until it is done.";
