@@ -1,6 +1,6 @@
 use opendive_core::{Ask, Display, Frame, Model, ModelError, Point, Size, Turn};
 use opendive_model::fakes::FakeTransport;
-use opendive_model::{ChatModel, Config};
+use opendive_model::{ChatModel, Config, HttpTransport, Transport};
 
 fn config() -> Config {
     let vars = [("OPENAI_API_KEY", "sk-test"), ("OPENDIVE_MODEL", "test-model")];
@@ -154,4 +154,44 @@ fn a_long_answer_is_cut_short_in_the_error() {
 
     assert!(error.ends_with('…'));
     assert!(error.chars().count() < 400, "{}", error.chars().count());
+}
+
+#[test]
+fn a_reply_with_nothing_in_it_is_empty_and_not_unreadable() {
+    for message in [r#"{"content":""}"#, r#"{"content":null,"reasoning_content":"Let me think"}"#, "{}"] {
+        let answer = format!(r#"{{"choices":[{{"message":{message}}}]}}"#);
+        assert_eq!(ask(&FakeTransport::answering(200, &answer)).unwrap(), "", "{message}");
+    }
+}
+
+#[test]
+fn a_model_that_cannot_read_pictures_is_named_as_that() {
+    for words in [
+        "image input is not supported - hint: if this is unexpected, you may need to provide the mmproj",
+        "Model does not support images. Please use a model that does.",
+        "No endpoints found that support image input",
+        "local-model is not a multimodal model",
+        "At most 0 image(s) may be provided in one prompt.",
+    ] {
+        let error = ask(&FakeTransport::answering(400, &format!(r#"{{"error":{{"message":"{words}"}}}}"#))).unwrap_err();
+        assert_eq!(error, ModelError::Sightless(words.into()));
+    }
+}
+
+#[test]
+fn another_refusal_about_a_picture_is_not_taken_for_that() {
+    let error = ask(&FakeTransport::answering(400, r#"{"error":"The image is too large."}"#)).unwrap_err();
+
+    assert!(matches!(error, ModelError::Refused { .. }));
+}
+
+#[test]
+fn a_server_that_is_not_running_is_named_by_its_address() {
+    // A port that was free a moment ago: nothing listens there, and nothing is sent anywhere else.
+    let port = std::net::TcpListener::bind("127.0.0.1:0").unwrap().local_addr().unwrap().port();
+    let server = format!("http://127.0.0.1:{port}");
+
+    let reason = HttpTransport::default().get(&format!("{server}/v1/models")).unwrap_err();
+
+    assert_eq!(reason, format!("nothing is running at {server}."));
 }

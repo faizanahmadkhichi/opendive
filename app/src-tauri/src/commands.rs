@@ -12,7 +12,7 @@ use base64::engine::general_purpose::STANDARD;
 use opendive_core::{
     Agent, Command, Display, Ending, Event, Executor, FRAME_WIDTH, Mode, Model, Phrases, Said, Session, Size, Step, Stop, Written,
 };
-use opendive_model::{ChatModel, CodexModel, Config, Provider, Settings, SpeechModel, Spent, codex, update};
+use opendive_model::{ChatModel, CodexModel, Config, OllamaModel, Provider, Settings, SpeechModel, Spent, codex, ollama, update};
 use opendive_platform::{Listening, SystemControls, SystemInput, SystemScreen};
 use serde::Serialize;
 use tauri::{AppHandle, Emitter, Manager, State, UserAttentionType};
@@ -45,6 +45,10 @@ const CHATGPT: &str = "ChatGPT";
 /// Why the microphone stays closed with a ChatGPT subscription: Codex has nothing that writes
 /// speech down, and a key lying elsewhere is not used for it without being asked.
 const NO_VOICE: &str = "Voice needs an API key: ChatGPT only takes goals you type. Choose OpenRouter or OpenAI in the settings to talk.";
+
+/// The same for Ollama, which runs no model that writes speech down.
+const NO_VOICE_YET: &str =
+    "Voice is not available with Ollama yet, so write your goal. Choose OpenRouter or OpenAI in the settings to talk.";
 
 type Desktop = Session<SystemScreen, SystemInput>;
 
@@ -158,14 +162,17 @@ pub struct Saved {
     /// Empty for the provider's usual model.
     model: String,
     key_end: String,
+    /// Empty for all but a server of the person's own.
+    address: String,
 }
 
 /// The model that goals are sent to, or why none is set up.
 #[tauri::command]
 pub fn model(app: AppHandle) -> Result<String, String> {
-    match chatgpt(&app) {
-        Some(settings) => Ok(settings.model.unwrap_or_else(|| CHATGPT.to_owned())),
-        None => config(&app).map(|config| config.model),
+    match saved(&app) {
+        Some(settings) if settings.provider == Provider::ChatGpt => Ok(settings.model.unwrap_or_else(|| CHATGPT.to_owned())),
+        Some(settings) if settings.provider == Provider::Ollama => Ok(settings.model.unwrap_or_default()),
+        saved => config(saved.as_ref()).map(|config| config.model),
     }
 }
 
@@ -176,6 +183,12 @@ pub fn codex_state() -> codex::State {
     codex::state()
 }
 
+/// Whether goals can be sent to the Ollama on this computer, and with which models.
+#[tauri::command(async)]
+pub fn ollama_state() -> ollama::State {
+    ollama::state()
+}
+
 /// The setup saved in the app, or nothing when none was.
 #[tauri::command]
 pub fn settings(app: AppHandle) -> Option<Saved> {
@@ -184,15 +197,16 @@ pub fn settings(app: AppHandle) -> Option<Saved> {
         provider: settings.provider,
         model: settings.model.clone().unwrap_or_default(),
         key_end: settings.key_end().to_owned(),
+        address: settings.address.clone().unwrap_or_default(),
     })
 }
 
-/// Saves the setup chosen in the app. An empty key keeps the one already saved.
+/// Saves the setup chosen in the app. An empty key keeps the one already saved. The address is
+/// only for a server of the person's own.
 #[tauri::command]
-pub fn save_settings(app: AppHandle, provider: Provider, key: String, model: String) -> Result<(), String> {
+pub fn save_settings(app: AppHandle, provider: Provider, key: String, model: String, address: String) -> Result<(), String> {
     let file = settings_file(&app)?;
-    Settings::changed(Settings::read(&file).as_ref(), provider, &key, &model)
-        .ok_or("Paste your key first.")?
+    Settings::changed(Settings::read(&file).as_ref(), provider, &key, &model, &address)?
         .save(&file)
         .map_err(|error| format!("The settings could not be saved: {error}"))
 }
@@ -255,16 +269,11 @@ fn saved(app: &AppHandle) -> Option<Settings> {
     Settings::read(&settings_file(app).ok()?)
 }
 
-/// The setup saved in the app, when it is a ChatGPT subscription.
-fn chatgpt(app: &AppHandle) -> Option<Settings> {
-    saved(app).filter(|settings| settings.provider == Provider::ChatGpt)
-}
-
-/// The setup goals are sent with when there is a key: what was saved in the app or, with nothing saved, the
-/// environment, which a `.env` file fills.
-fn config(app: &AppHandle) -> Result<Config, String> {
-    match saved(app) {
-        Some(settings) => Config::from_settings(&settings),
+/// The setup for a server that takes the chat API: what was saved in the app or, with nothing saved,
+/// the environment, which a `.env` file fills.
+fn config(saved: Option<&Settings>) -> Result<Config, String> {
+    match saved {
+        Some(settings) => Config::from_settings(settings),
         None => Config::from_process(),
     }
     .map_err(|error| error.to_string())
@@ -306,12 +315,16 @@ pub fn send(app: AppHandle, desk: State<'_, Desk>, line: String) -> Result<Optio
         Written::Goal => {}
     }
 
-    let model: Box<dyn Model> = match chatgpt(&app) {
-        // Nothing is counted as spent: a subscription has no price for one answer.
-        Some(settings) => Box::new(CodexModel::installed(settings.model).with_stop(desk.stop.clone())),
-        None => {
+    let model: Box<dyn Model> = match saved(&app) {
+        // Nothing is counted as spent: a subscription has no price for one answer, and a model on
+        // this computer has none at all.
+        Some(settings) if settings.provider == Provider::ChatGpt => {
+            Box::new(CodexModel::installed(settings.model).with_stop(desk.stop.clone()))
+        }
+        Some(settings) if settings.provider == Provider::Ollama => Box::new(OllamaModel::installed(settings.model.unwrap_or_default())),
+        saved => {
             let counted = app.clone();
-            Box::new(ChatModel::over_http(config(&app)?).with_spent(move |spent| count(&counted, spent)))
+            Box::new(ChatModel::over_http(config(saved.as_ref())?).with_spent(move |spent| count(&counted, spent)))
         }
     };
     // Esc stops the run from anywhere, for as long as the run lasts.
@@ -396,13 +409,18 @@ pub fn stop_listening(desk: State<'_, Desk>) {
 }
 
 fn speech_model(app: &AppHandle) -> Result<SpeechModel, String> {
-    if chatgpt(app).is_some() {
-        return Err(NO_VOICE.to_owned());
+    let saved = saved(app);
+    match saved.as_ref().map(|settings| settings.provider) {
+        Some(Provider::ChatGpt) => return Err(NO_VOICE.to_owned()),
+        Some(Provider::Ollama) => return Err(NO_VOICE_YET.to_owned()),
+        _ => {}
     }
     let counted = app.clone();
-    SpeechModel::over_http(config(app)?)
-        .map(|model| model.with_spent(move |spent| count(&counted, spent)))
-        .map_err(|error| error.to_string())
+    let model = SpeechModel::over_http(config(saved.as_ref())?)
+        .map_err(|error| error.to_string())?
+        .with_spent(move |spent| count(&counted, spent));
+    model.check().map_err(|error| error.to_string())?;
+    Ok(model)
 }
 
 /// Ends the goal being worked on, before its next command.

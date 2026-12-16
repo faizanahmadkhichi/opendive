@@ -139,3 +139,44 @@ fn an_answer_with_no_text_in_it_cannot_be_read() {
 
     assert_eq!(error.to_string(), "The model's answer could not be read: {\"words\":[]}");
 }
+
+/// Tries a server of the person's own, set up with a speech model.
+fn check(transport: &FakeTransport) -> Result<(), ModelError> {
+    let local = config(&[
+        ("OPENDIVE_BASE_URL", "http://localhost:1234/v1"),
+        ("OPENDIVE_MODEL", "local-model"),
+        ("OPENDIVE_SPEECH_MODEL", "local-speech"),
+    ]);
+    SpeechModel::new(local, transport.clone())?.check()
+}
+
+#[test]
+fn a_server_of_ones_own_is_tried_with_quiet_before_anyone_speaks() {
+    let transport = FakeTransport::answering(200, r#"{"text":""}"#);
+
+    assert_eq!(check(&transport), Ok(()));
+
+    let posted = transport.posted();
+    assert_eq!(posted[0].url, "http://localhost:1234/v1/audio/transcriptions");
+    assert!(holds(&posted[0].bytes, &sound().wav()));
+}
+
+#[test]
+fn a_server_with_no_speech_is_said_to_have_none() {
+    for (status, body) in [(404, r#"{"error":"Not found"}"#), (200, r#"{"error":"Not found"}"#)] {
+        let error = check(&FakeTransport::answering(status, body)).unwrap_err();
+        assert_eq!(error, ModelError::NoVoice("Not found".into()));
+    }
+}
+
+#[test]
+fn a_known_provider_is_not_tried_first() {
+    let transport = FakeTransport::default();
+
+    SpeechModel::new(config(&[("OPENAI_API_KEY", "sk-test")]), transport.clone())
+        .unwrap()
+        .check()
+        .unwrap();
+
+    assert_eq!(transport.posted(), []);
+}

@@ -3,7 +3,7 @@
 import { invoke } from "@tauri-apps/api/core";
 import { listen } from "@tauri-apps/api/event";
 import { getCurrentWindow } from "@tauri-apps/api/window";
-import type { CodexState, Desktop, Ending, Mode, Progress, Settings, Shot, Spent, Step, Subscribe } from "@/lib/desktop";
+import type { CodexState, Desktop, Ending, Mode, OllamaState, Progress, Settings, Shot, Spent, Step, Subscribe } from "@/lib/desktop";
 
 export const tauriDesktop: Desktop = {
   mode: () => invoke<Mode>("mode"),
@@ -12,6 +12,7 @@ export const tauriDesktop: Desktop = {
   settings: () => invoke<Settings | null>("settings"),
   saveSettings: (change) => invoke("save_settings", change),
   codexState: () => invoke<CodexState>("codex_state"),
+  ollamaState: () => invoke<OllamaState>("ollama_state"),
   forgetSettings: () => invoke("forget_settings"),
   spent: () => invoke<Spent>("spent"),
   update: () => invoke<string | null>("update"),

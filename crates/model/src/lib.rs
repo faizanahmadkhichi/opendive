@@ -6,14 +6,17 @@
 //! tests never use it.
 //!
 //! The other way to a model is a ChatGPT subscription, through the person's own Codex: [`codex`].
+//! And models can run on this computer, through the person's own Ollama: [`ollama`].
 //!
 //! The one other thing asked over the network is whether a newer version of the app is out:
 //! [`update`].
 
+mod address;
 mod chat;
 pub mod codex;
 mod config;
 pub mod fakes;
+pub mod ollama;
 mod settings;
 mod speech;
 mod spent;
@@ -23,6 +26,7 @@ pub mod update;
 pub use chat::ChatModel;
 pub use codex::CodexModel;
 pub use config::{Config, Provider};
+pub use ollama::OllamaModel;
 pub use settings::Settings;
 pub use speech::SpeechModel;
 pub use spent::{OnSpent, Spent};

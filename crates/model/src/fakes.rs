@@ -11,7 +11,8 @@ use serde_json::{Value, json};
 use crate::codex::Wire;
 use crate::transport::{Answer, JSON, Transport};
 
-/// One request a [`FakeTransport`] was asked to send.
+/// One request a [`FakeTransport`] was asked to send. One that only asks for what is at an address
+/// has no body.
 #[derive(Debug, Clone, PartialEq)]
 pub struct Posted {
     pub url: String,
@@ -67,13 +68,30 @@ impl Transport for FakeTransport {
         } else {
             Value::Null
         };
-        self.posted.lock().expect("the record of requests").push(Posted {
+        self.answer(Posted {
             url: url.to_owned(),
             key: key.map(str::to_owned),
             content_type: content_type.to_owned(),
             body: read,
             bytes: body.to_vec(),
-        });
+        })
+    }
+
+    fn get(&self, url: &str) -> Result<Answer, String> {
+        self.answer(Posted {
+            url: url.to_owned(),
+            key: None,
+            content_type: String::new(),
+            body: Value::Null,
+            bytes: Vec::new(),
+        })
+    }
+}
+
+impl FakeTransport {
+    /// Keeps the request, and gives the next answer.
+    fn answer(&self, posted: Posted) -> Result<Answer, String> {
+        self.posted.lock().expect("the record of requests").push(posted);
         self.answers
             .lock()
             .expect("the answers")

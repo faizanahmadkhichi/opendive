@@ -758,7 +758,7 @@ describe("Panel", () => {
     });
 
     it("shows what is saved, and of the key only how it ends", async () => {
-      desktop.saved = { provider: "openai", model: "some-model", keyEnd: "6789" };
+      desktop.saved = { provider: "openai", model: "some-model", keyEnd: "6789", address: "" };
       await start();
 
       await open();
@@ -785,7 +785,7 @@ describe("Panel", () => {
 
       expect(desktop.sent("saveSettings")).toEqual(["saveSettings openai"]);
       expect(desktop.savedKey).toBe("sk-test-0123456789");
-      expect(desktop.saved).toEqual({ provider: "openai", model: "some-model", keyEnd: "6789" });
+      expect(desktop.saved).toEqual({ provider: "openai", model: "some-model", keyEnd: "6789", address: "" });
       expect(settings()).toBeNull();
       expect(drawn.box.querySelector("[data-model]")!.textContent).toBe("some-model");
     });
@@ -802,7 +802,7 @@ describe("Panel", () => {
     });
 
     it("changes the model alone, keeping the key that is saved", async () => {
-      desktop.saved = { provider: "openai", model: "", keyEnd: "6789" };
+      desktop.saved = { provider: "openai", model: "", keyEnd: "6789", address: "" };
       desktop.savedKey = "sk-test-0123456789";
       await start();
       await open();
@@ -815,7 +815,7 @@ describe("Panel", () => {
     });
 
     it("shows a saved model that is in the list as picked there", async () => {
-      desktop.saved = { provider: "openrouter", model: "anthropic/claude-opus-5.5", keyEnd: "6789" };
+      desktop.saved = { provider: "openrouter", model: "anthropic/claude-opus-5.5", keyEnd: "6789", address: "" };
       await start();
 
       await open();
@@ -825,7 +825,7 @@ describe("Panel", () => {
     });
 
     it("cannot be saved with a custom model that has no name", async () => {
-      desktop.saved = { provider: "openai", model: "", keyEnd: "6789" };
+      desktop.saved = { provider: "openai", model: "", keyEnd: "6789", address: "" };
       await start();
       await open();
 
@@ -837,7 +837,7 @@ describe("Panel", () => {
     });
 
     it("does not carry a model from one provider to the other", async () => {
-      desktop.saved = { provider: "openai", model: "gpt-6.3-astra", keyEnd: "6789" };
+      desktop.saved = { provider: "openai", model: "gpt-6.3-astra", keyEnd: "6789", address: "" };
       await start();
       await open();
 
@@ -849,7 +849,7 @@ describe("Panel", () => {
     });
 
     it("asks for a key again when the provider is changed", async () => {
-      desktop.saved = { provider: "openai", model: "", keyEnd: "6789" };
+      desktop.saved = { provider: "openai", model: "", keyEnd: "6789", address: "" };
       desktop.savedKey = "sk-test-0123456789";
       await start();
       await open();
@@ -863,7 +863,7 @@ describe("Panel", () => {
     });
 
     it("forgets what is saved, and says a model is to be added", async () => {
-      desktop.saved = { provider: "openai", model: "", keyEnd: "6789" };
+      desktop.saved = { provider: "openai", model: "", keyEnd: "6789", address: "" };
       desktop.savedKey = "sk-test-0123456789";
       await start();
       await open();
@@ -962,13 +962,13 @@ describe("Panel", () => {
         await pick(models(), "second");
         await save();
 
-        expect(desktop.saved).toEqual({ provider: "chatgpt", model: "second", keyEnd: "" });
+        expect(desktop.saved).toEqual({ provider: "chatgpt", model: "second", keyEnd: "", address: "" });
         expect(drawn.box.querySelector("[data-model]")!.textContent).toBe("second");
       });
 
       it("goes back to the usual model when the plan no longer offers the saved one", async () => {
         desktop.codex = READY;
-        desktop.saved = { provider: "chatgpt", model: "gone", keyEnd: "" };
+        desktop.saved = { provider: "chatgpt", model: "gone", keyEnd: "", address: "" };
         await start();
         await open();
         expect(models().value).toBe("");
@@ -986,6 +986,104 @@ describe("Panel", () => {
         await choose();
 
         expect(settings()!.textContent).not.toContain("Spent");
+      });
+    });
+
+    describe("for Ollama", () => {
+      const choose = async () => {
+        await start();
+        await open();
+        await click(provider("Ollama"));
+      };
+      const status = () => settings()!.querySelector('[role="status"]')!;
+      const READY = { state: "ready" as const, models: [{ value: "sees:4b", label: "sees:4b" }, { value: "sees:8b", label: "sees:8b" }] };
+
+      it("asks for no key and saves the model picked", async () => {
+        desktop.ollama = READY;
+        await choose();
+        expect([...settings()!.querySelectorAll("label")].map((label) => label.textContent?.trim())).toEqual(["Model"]);
+        expect([...models().options].map((option) => option.textContent)).toEqual(["sees:4b", "sees:8b"]);
+        expect(settingsNote().textContent).toContain("stay on this computer");
+        expect(settingsNote().textContent).toContain("Voice is not available with Ollama yet.");
+
+        await pick(models(), "sees:8b");
+        await save();
+
+        expect(desktop.saved).toEqual({ provider: "ollama", model: "sees:8b", keyEnd: "", address: "" });
+        expect(drawn.box.querySelector("[data-model]")!.textContent).toBe("sees:8b");
+      });
+
+      it("saves the first model by name when none was picked, or the saved one is gone", async () => {
+        desktop.ollama = READY;
+        desktop.saved = { provider: "ollama", model: "gone:4b", keyEnd: "", address: "" };
+        await start();
+        await open();
+
+        await save();
+
+        expect(desktop.saved.model).toBe("sees:4b");
+      });
+
+      it("says what to do when it is not ready, and looks again when asked", async () => {
+        await choose();
+        expect(status().textContent).toContain("Ollama is not running.");
+        expect(button("Save").disabled).toBe(true);
+
+        desktop.ollama = { state: "no-models" };
+        await click(button("Check again"));
+        expect(status().textContent).toContain("ollama pull");
+        expect(button("Save").disabled).toBe(true);
+
+        desktop.ollama = READY;
+        await click(button("Check again"));
+        expect(button("Check again")).toBeUndefined();
+        expect(button("Save").disabled).toBe(false);
+      });
+    });
+
+    describe("for a server of one's own", () => {
+      const ADDRESS = "http://localhost:1234/v1";
+
+      it("needs an address and a model, and no key", async () => {
+        await start();
+        await open();
+        await click(provider("Server"));
+        expect(labelled("Key").placeholder).toBe("Only if it wants one");
+        expect(button("Save").disabled).toBe(true);
+
+        await type(labelled("Address"), ADDRESS);
+        expect(button("Save").disabled).toBe(true);
+        await type(labelled("Model"), "local-model");
+        await save();
+
+        expect(desktop.saved).toEqual({ provider: "server", model: "local-model", keyEnd: "", address: ADDRESS });
+        expect(drawn.box.querySelector("[data-model]")!.textContent).toBe("local-model");
+      });
+
+      it("shows what is saved, and its key only for its own address", async () => {
+        desktop.saved = { provider: "server", model: "local-model", keyEnd: "6789", address: ADDRESS };
+        await start();
+        await open();
+        expect(labelled("Address").value).toBe(ADDRESS);
+        expect(labelled("Model").value).toBe("local-model");
+        expect(labelled("Key").placeholder).toBe("Saved, ends in 6789");
+
+        await type(labelled("Address"), "https://elsewhere.example.com/v1");
+
+        expect(labelled("Key").placeholder).toBe("Only if it wants one");
+      });
+
+      it("does not show what was spent on keys, and does not give its model to another provider", async () => {
+        desktop.total = { dollars: 1.0234, tokens: 0 };
+        desktop.saved = { provider: "server", model: "local-model", keyEnd: "", address: ADDRESS };
+        await start();
+        await open();
+        expect(settings()!.textContent).not.toContain("Spent");
+
+        await click(provider("OpenRouter"));
+
+        expect(settings()!.textContent).toContain("Spent");
+        expect(models().value).toBe("");
       });
     });
 

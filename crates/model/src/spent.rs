@@ -8,6 +8,8 @@ use std::path::Path;
 use serde::{Deserialize, Serialize};
 use serde_json::Value;
 
+use crate::config::Provider;
+
 /// Called with what each answer cost, as it arrives.
 pub type OnSpent = Box<dyn Fn(Spent) + Send>;
 
@@ -29,10 +31,14 @@ impl AddAssign for Spent {
 }
 
 impl Spent {
-    /// What an answer says it cost. Nothing when it does not say, or cost nothing.
-    pub(crate) fn on(answer: &Value) -> Option<Self> {
+    /// What an answer of `provider` says it cost. Nothing when it does not say, or cost nothing.
+    pub(crate) fn on(answer: &Value, provider: Provider) -> Option<Self> {
         let usage = answer.get("usage")?;
-        let tokens = usage.get("total_tokens").and_then(Value::as_u64).unwrap_or(0);
+        let tokens = match provider {
+            // Tokens of a server of the person's own are not charged for, unless it names a price.
+            Provider::Other => 0,
+            _ => usage.get("total_tokens").and_then(Value::as_u64).unwrap_or(0),
+        };
         let spent = match money(usage.get("cost")) {
             None => Self { dollars: 0.0, tokens },
             // With a key of the person's own behind OpenRouter's, `cost` is only OpenRouter's

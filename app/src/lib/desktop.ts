@@ -41,8 +41,11 @@ export type Shot = { frame: Size; display: Display; preview: string; tookMs: num
 /** How a goal ended: the model said so, dry-run showed its first turn, someone stopped it, or its turns ran out. */
 export type Ending = { reason: "done"; summary: string } | { reason: "shown" } | { reason: "stopped" } | { reason: "out-of-turns" };
 
-/** The providers the app can be set up for from its own settings. "chatgpt" is a ChatGPT subscription, which has no key. */
-export type ProviderName = "openrouter" | "openai" | "chatgpt";
+/**
+ * The providers the app can be set up for from its own settings. "chatgpt" is a ChatGPT subscription and "ollama"
+ * the models on this computer, which have no key. "server" is any other server that speaks the same chat API.
+ */
+export type ProviderName = "openrouter" | "openai" | "chatgpt" | "ollama" | "server";
 
 /** A model to choose: what it is called in a request, and what a person calls it. */
 export type Offered = { value: string; label: string };
@@ -59,8 +62,14 @@ export type CodexState =
   | { state: "ready"; models: Offered[] }
   | { state: "failed"; message: string };
 
-/** The setup saved in the app. The key itself never comes back: only how it ends, or "" for a short one. `model` is "" for the usual one. */
-export type Settings = { provider: ProviderName; model: string; keyEnd: string };
+/** Whether goals can be sent to Ollama: it is not running, it has no model that reads pictures, or it is ready, with those it has. */
+export type OllamaState = { state: "missing" } | { state: "no-models" } | { state: "ready"; models: Offered[] } | { state: "failed"; message: string };
+
+/**
+ * The setup saved in the app. The key itself never comes back: only how it ends, or "" for a short one or none.
+ * `model` is "" for the usual one, and `address` is "" for all but "server".
+ */
+export type Settings = { provider: ProviderName; model: string; keyEnd: string; address: string };
 
 /** Money the provider says it charged, in US dollars, and the tokens of answers that came without a price. */
 export type Spent = { dollars: number; tokens: number };
@@ -97,10 +106,12 @@ export interface Desktop {
   model(): Promise<string>;
   /** The setup saved in the app, or null when none was. */
   settings(): Promise<Settings | null>;
-  /** Saves a setup. An empty key keeps the one saved for that provider. Rejects with why it was not saved. */
-  saveSettings(change: { provider: ProviderName; key: string; model: string }): Promise<void>;
+  /** Saves a setup. An empty key keeps the one saved for that provider and address. Rejects with why it was not saved. */
+  saveSettings(change: { provider: ProviderName; key: string; model: string; address: string }): Promise<void>;
   /** Asks the Codex on this computer who is signed in. It takes a moment, and sends nothing to a model. */
   codexState(): Promise<CodexState>;
+  /** Asks the Ollama on this computer which of its models read pictures. Nothing is sent to a model. */
+  ollamaState(): Promise<OllamaState>;
   /** Deletes the saved setup, key and all. */
   forgetSettings(): Promise<void>;
   /** Everything spent through the app on this computer. */

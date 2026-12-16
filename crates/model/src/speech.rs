@@ -6,13 +6,17 @@
 use opendive_core::{ModelError, Sound};
 use serde_json::Value;
 
-use crate::config::{Config, SPEECH_MODEL};
+use crate::config::{Config, Provider, SPEECH_MODEL};
 use crate::spent::{OnSpent, Spent};
 use crate::transport::{HttpTransport, Transport};
 
 /// The line between the parts of the form. It only has to be something the parts never hold,
 /// and sound does not spell out this many letters by chance.
 const BOUNDARY: &str = "opendive-part-7f3a9c41d2e84b06a5c1e97d";
+
+/// The quiet a server is tried with: half a second of it, in samples, and how many make a second.
+const QUIET: usize = 8_000;
+const QUIET_RATE: u32 = 16_000;
 
 pub struct SpeechModel<T = HttpTransport> {
     config: Config,
@@ -49,6 +53,19 @@ impl<T: Transport> SpeechModel<T> {
         self
     }
 
+    /// Tries a server of the person's own with a moment of quiet: many have chat and no speech, and
+    /// nobody should speak to one for nothing. The known providers are not asked.
+    pub fn check(&self) -> Result<(), ModelError> {
+        if self.config.provider != Provider::Other {
+            return Ok(());
+        }
+        match self.words(&Sound::from_microphone(QUIET_RATE, 1, &[0.0; QUIET])) {
+            Ok(_) => Ok(()),
+            Err(ModelError::Refused { message, .. } | ModelError::Unreadable(message)) => Err(ModelError::NoVoice(message)),
+            Err(error) => Err(error),
+        }
+    }
+
     /// The words said in `sound`. Empty when the model heard none.
     pub fn words(&self, sound: &Sound) -> Result<String, ModelError> {
         let answer = self
@@ -61,7 +78,7 @@ impl<T: Transport> SpeechModel<T> {
             )
             .map_err(ModelError::Unreachable)?;
         let body = answer.json()?;
-        if let Some(spent) = Spent::on(&body) {
+        if let Some(spent) = Spent::on(&body, self.config.provider) {
             (self.on_spent)(spent);
         }
         body.get("text")
