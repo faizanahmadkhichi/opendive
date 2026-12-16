@@ -1,7 +1,7 @@
 "use client";
 
 import clsx from "clsx";
-import { AppWindow, ArrowRight, Check, CornerDownRight, Grab, Keyboard, KeyRound, type LucideIcon, Mic, Monitor, Mouse, MousePointerClick } from "lucide-react";
+import { AppWindow, ArrowRight, Check, CornerDownRight, Grab, Keyboard, type LucideIcon, Mic, Mouse, MousePointerClick } from "lucide-react";
 import { useState } from "react";
 import { Logo } from "@/components/logo";
 
@@ -159,54 +159,5 @@ function Line({ icon: Icon, tone, place = 0, done = false, children }: { icon: L
       <span className="min-w-0 flex-1">{children}</span>
       {done && <span className="text-[11px] text-success">Done</span>}
     </li>
-  );
-}
-
-/** What a connection needs, or where something goes with it. `here`: it stays on the person's own computer. */
-type Fact = { text: string; here?: boolean };
-
-/** The connections of the app, as its settings name them. The privacy page says the same in full. */
-const CONNECTIONS: { name: string; key: Fact; screen: Fact; voice: Fact }[] = [
-  { name: "ChatGPT", key: { text: "None. Your plan, through Codex" }, screen: { text: "Goes to OpenAI" }, voice: { text: "Written down on your computer", here: true } },
-  { name: "OpenRouter", key: { text: "Yours" }, screen: { text: "Goes to OpenRouter" }, voice: { text: "Goes to OpenRouter" } },
-  { name: "OpenAI", key: { text: "Yours" }, screen: { text: "Goes to OpenAI" }, voice: { text: "Goes to OpenAI" } },
-  { name: "Ollama", key: { text: "None" }, screen: { text: "Stays on your computer", here: true }, voice: { text: "Written down on your computer", here: true } },
-  { name: "Your server", key: { text: "Only if it wants one" }, screen: { text: "Goes to your server" }, voice: { text: "Goes there, or stays on your computer" } },
-];
-
-/** Pick a connection: whether it needs a key, and where the screen and the voice go. */
-export function Connections() {
-  const [picked, setPicked] = useState(CONNECTIONS[0]);
-  const facts: { what: string; icon: LucideIcon; fact: Fact }[] = [
-    { what: "Key", icon: KeyRound, fact: picked.key },
-    { what: "Your screen", icon: Monitor, fact: picked.screen },
-    { what: "Your voice", icon: Mic, fact: picked.voice },
-  ];
-  return (
-    <div className="mt-10">
-      <div role="group" aria-label="Connection" className="flex flex-wrap justify-center gap-1.5">
-        {CONNECTIONS.map((each) => (
-          <button
-            key={each.name}
-            type="button"
-            aria-pressed={each === picked}
-            onClick={() => setPicked(each)}
-            className={clsx("h-9 rounded-full px-4 text-[13px] font-medium transition-colors", each === picked ? "bg-ink text-ink-foreground" : "bg-muted text-muted-foreground hover:text-foreground")}
-          >
-            {each.name}
-          </button>
-        ))}
-      </div>
-      <dl aria-live="polite" className="mt-6 grid gap-3 sm:grid-cols-3">
-        {facts.map(({ what, icon: Icon, fact }) => (
-          <div key={what} className="lit rounded-[20px] bg-surface p-5 ring-1 ring-black/[0.07] sm:p-6 dark:ring-white/[0.08]">
-            <dt className="flex items-center gap-2 text-[13px] text-muted-foreground">
-              <Icon size={14} /> {what}
-            </dt>
-            <dd className={clsx("mt-2 text-[15px] font-medium sm:mt-6", fact.here && "text-success")}>{fact.text}</dd>
-          </div>
-        ))}
-      </dl>
-    </div>
   );
 }

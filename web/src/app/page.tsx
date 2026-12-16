@@ -1,7 +1,7 @@
 import type { Metadata } from "next";
 import { ArrowRight, Coffee } from "lucide-react";
 import { GithubMark } from "@/components/github-mark";
-import { Abilities, Connections } from "@/components/landing/abilities";
+import { Abilities } from "@/components/landing/abilities";
 import { Demo } from "@/components/landing/demo";
 import { Dive } from "@/components/landing/dive";
 import { Faq } from "@/components/landing/faq";
@@ -78,11 +78,6 @@ export default function HomePage() {
         <Sheet id="abilities">
           <Title first="It does the work." second="You just ask." />
           <Abilities />
-        </Sheet>
-
-        <Sheet>
-          <Title first="Bring your own model." second="Know where things go." />
-          <Connections />
         </Sheet>
 
         <Sheet id="faq">
