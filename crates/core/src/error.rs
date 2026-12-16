@@ -15,6 +15,11 @@ pub enum Error {
     OutsideFrame(#[from] OutsideFrame),
     #[error("Look at the screen first: this command points at a place on it.")]
     NoFrame,
+    #[error("#{0} is not in the list of controls. Use a number from the list, or a place on the picture.")]
+    NotListed(u32),
+    /// Nothing was done: the control may no longer be what the model meant.
+    #[error("the {0} is not as it was listed: it is gone, covered or disabled, or has moved or changed. Look at the screen again.")]
+    Stale(String),
     #[error(transparent)]
     Desktop(#[from] DesktopError),
     #[error(transparent)]

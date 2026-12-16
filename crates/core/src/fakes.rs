@@ -9,6 +9,7 @@ use std::sync::atomic::{AtomicBool, AtomicUsize, Ordering};
 use std::sync::{Arc, Mutex};
 
 use crate::command::{Button, Key};
+use crate::controls::{Control, Controls};
 use crate::desktop::{DesktopError, Input, Screen};
 use crate::frame::Frame;
 use crate::geometry::{Display, Point, Size};
@@ -163,12 +164,40 @@ impl Screen for FakeScreen {
     }
 }
 
+/// A window with the controls it is given. A clone changes the same window.
+#[derive(Debug, Clone, Default)]
+pub struct FakeControls(Arc<Mutex<Vec<Control>>>);
+
+impl FakeControls {
+    pub fn new(controls: Vec<Control>) -> Self {
+        let fake = Self::default();
+        fake.become_now(controls);
+        fake
+    }
+
+    /// From now on these are the controls of the window.
+    pub fn become_now(&self, controls: Vec<Control>) {
+        *self.0.lock().expect("the controls") = controls;
+    }
+}
+
+impl Controls for FakeControls {
+    fn list(&mut self) -> Vec<Control> {
+        self.0.lock().expect("the controls").clone()
+    }
+
+    fn again(&mut self, number: u32) -> Option<Control> {
+        self.list().into_iter().find(|control| control.number == number)
+    }
+}
+
 /// What a [`FakeModel`] was asked on one turn.
 #[derive(Debug, Clone, PartialEq, Eq)]
 pub struct Asked {
     pub goal: String,
     /// The size of the picture it was shown.
     pub picture: Size,
+    pub controls: String,
     pub past: Vec<Turn>,
 }
 
@@ -205,6 +234,7 @@ impl Model for FakeModel {
         self.asked.lock().expect("the record of asks").push(Asked {
             goal: ask.goal.to_owned(),
             picture: ask.picture.size(),
+            controls: ask.controls.to_owned(),
             past: ask.past.to_vec(),
         });
         self.replies

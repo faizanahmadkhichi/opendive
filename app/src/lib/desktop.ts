@@ -12,12 +12,15 @@ export type Spot = { x: number; y: number };
 
 export type Button = "left" | "right" | "middle";
 
+/** Where a command acts: a pixel of the picture, or a control by its number in the list the model was given. */
+export type Place = Point | { control: number };
+
 export type Command =
-  | { kind: "move"; at: Point }
-  | { kind: "click"; at: Point; button: Button; count: number }
+  | { kind: "move"; at: Place }
+  | { kind: "click"; at: Place; button: Button; count: number }
   /** The left button held at `from`, moved to `to` and let go. */
-  | { kind: "drag"; from: Point; to: Point }
-  | { kind: "scroll"; at: Point; dx: number; dy: number }
+  | { kind: "drag"; from: Place; to: Place }
+  | { kind: "scroll"; at: Place; dx: number; dy: number }
   | { kind: "type"; text: string }
   /** Keys pressed together, by name: `["ctrl", "l"]`. Every key before the last is held. */
   | { kind: "key"; keys: string[] }

@@ -35,6 +35,7 @@ fn ask(model: &mut CodexModel<FakeCodex>) -> Result<String, ModelError> {
     model.next(&Ask {
         goal: "open the settings",
         picture: &picture(),
+        controls: "#3 button \"Save\" 10 20\n",
         past: &past,
     })
 }
@@ -58,6 +59,7 @@ fn the_instructions_the_goal_and_the_picture_are_sent() {
     let text = turn["input"][0]["text"].as_str().unwrap();
     assert!(text.contains("Goal: open the settings"));
     assert!(text.contains("click 3 4 (carried out)"));
+    assert!(text.contains("#3 button \"Save\" 10 20"));
     let picture = turn["input"][1]["url"].as_str().unwrap();
     assert!(picture.starts_with("data:image/jpeg;base64,/9j/"), "{}", &picture[..40]);
 }

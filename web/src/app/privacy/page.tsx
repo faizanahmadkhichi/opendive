@@ -5,11 +5,11 @@ import { COMPANY_PAGES, companyPageMetadata } from "@/lib/company-pages";
 
 export const metadata = companyPageMetadata(COMPANY_PAGES.privacy);
 
-/** What this says must match what the app and the site do (src/instrumentation-client.ts, src/lib/auth.ts). */
+/** What this says must match what the app and the site do (src/instrumentation-client.ts, src/lib/auth.ts, the chat in src/app/layout.tsx). */
 export default function PrivacyPage() {
   if (!COMPANY) notFound();
   return (
-    <TextPage title={COMPANY_PAGES.privacy.title} intro="The app sends us nothing about you. This website records visits, and keeps your email address if you make an account." updated="December 15, 2026">
+    <TextPage title={COMPANY_PAGES.privacy.title} intro="The app sends us nothing about you. This website records visits, and keeps your email address if you make an account." updated="December 16, 2026">
       <h2>The app</h2>
       <p>The app has no accounts and no server of its own. What you ask for, your screen and your voice never come to us.</p>
       <p>They go to the model provider you chose, with your own key:</p>
@@ -38,6 +38,10 @@ export default function PrivacyPage() {
 
       <p>We count downloads: the system, the version and the time. Nothing about you is kept with them.</p>
       <p>Before a download or a sign-in code, we may ask Google&apos;s reCAPTCHA whether you are a robot. Google then receives your IP address and details of your browser, may set a cookie, and its own privacy policy covers them.</p>
+
+      <h2>The chat</h2>
+      <p>Where the site shows a chat button, the chat loads with each page. It tells our chat service the address and title of the page and the page you came from, and the service receives your IP address. It keeps a random token in your browser&apos;s storage, so a conversation is still there when you come back.</p>
+      <p>What you write or attach there is stored, and answered by an AI model or by a person. The model&apos;s provider receives what it answers. A replay of your visit can show the conversation.</p>
 
       <h2>If you make an account</h2>
       <p>Signing in for the first time makes an account. We keep:</p>

@@ -29,6 +29,7 @@ fn ask(transport: &FakeTransport) -> Result<String, ModelError> {
     ChatModel::new(config(), transport.clone()).next(&Ask {
         goal: "open the settings",
         picture: &picture(),
+        controls: "#3 button \"Save\" 10 20\n",
         past: &past,
     })
 }
@@ -70,6 +71,7 @@ fn the_goal_and_the_earlier_turns_are_sent_with_the_picture() {
     let text = user["content"][0]["text"].as_str().unwrap();
     assert!(text.contains("Goal: open the settings"));
     assert!(text.contains("click 3 4 (carried out)"));
+    assert!(text.contains("#3 button \"Save\" 10 20"));
     let picture = user["content"][1]["image_url"]["url"].as_str().unwrap();
     // "/9j/" is how every JPEG starts once it is written in base64.
     assert!(picture.starts_with("data:image/jpeg;base64,/9j/"), "{}", &picture[..40]);

@@ -225,7 +225,7 @@ export class FakeDesktop implements Desktop {
 /** The step the real side would answer with, for `click X Y`, `move X Y`, `type "text"`, `ask "question"` and `done "summary"`. */
 export function step(line: string, performed = false, shot: Shot = SHOT): Step {
   const command = read(line);
-  if (!("at" in command)) return { line, command, at: null, spot: null, performed };
+  if (!("at" in command) || !("x" in command.at)) return { line, command, at: null, spot: null, performed };
   const across = (command.at.x + 0.5) / shot.frame.width;
   const down = (command.at.y + 0.5) / shot.frame.height;
   return {

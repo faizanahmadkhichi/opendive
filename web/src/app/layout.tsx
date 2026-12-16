@@ -1,11 +1,15 @@
 import type { Metadata } from "next";
 import { Geist_Mono, Inter } from "next/font/google";
+import Script from "next/script";
 import { ThemeProvider } from "next-themes";
 import { DESCRIPTION, SITE_NAME, SITE_URL, TITLE } from "@/lib/site";
 import "./globals.css";
 
 const sans = Inter({ variable: "--font-inter", subsets: ["latin"] });
 const mono = Geist_Mono({ variable: "--font-geist-mono", subsets: ["latin"] });
+
+// The chat bubble, from whileisleep. Without the workspace (web/.env.example) there is none.
+const CHAT_WORKSPACE = process.env.NEXT_PUBLIC_WHILEISLEEP_WORKSPACE?.trim();
 
 export const metadata: Metadata = {
   // Addresses below, and the picture in opengraph-image.tsx, are completed with this one.
@@ -27,6 +31,8 @@ export default function RootLayout({ children }: { children: React.ReactNode }) 
         <ThemeProvider attribute="class" defaultTheme="light" enableSystem={false} disableTransitionOnChange>
           {children}
         </ThemeProvider>
+        {/* Fetched once the page has loaded and the browser is idle. */}
+        {CHAT_WORKSPACE && <Script src="https://whileisleep.chat/widget.js" data-workspace={CHAT_WORKSPACE} strategy="lazyOnload" />}
       </body>
     </html>
   );

@@ -30,6 +30,43 @@ impl Size {
     }
 }
 
+/// A rectangle on the desktop.
+#[derive(Debug, Clone, Copy, PartialEq, Eq)]
+pub struct Bounds {
+    pub origin: Point,
+    pub size: Size,
+}
+
+impl Bounds {
+    pub const fn new(x: i32, y: i32, width: u32, height: u32) -> Self {
+        Self {
+            origin: Point::new(x, y),
+            size: Size::new(width, height),
+        }
+    }
+
+    pub fn middle(&self) -> Point {
+        let half = |length: u32| i32::try_from(length / 2).unwrap_or(i32::MAX);
+        Point::new(
+            self.origin.x.saturating_add(half(self.size.width)),
+            self.origin.y.saturating_add(half(self.size.height)),
+        )
+    }
+
+    pub fn contains(&self, at: Point) -> bool {
+        let within = |value: i32, from: i32, length: u32| (0..i64::from(length)).contains(&(i64::from(value) - i64::from(from)));
+        within(at.x, self.origin.x, self.size.width) && within(at.y, self.origin.y, self.size.height)
+    }
+
+    /// Whether it starts and is as large as another, give or take `slack` for each.
+    pub fn is_near(&self, other: Self, slack: u32) -> bool {
+        self.origin.x.abs_diff(other.origin.x) <= slack
+            && self.origin.y.abs_diff(other.origin.y) <= slack
+            && self.size.width.abs_diff(other.size.width) <= slack
+            && self.size.height.abs_diff(other.size.height) <= slack
+    }
+}
+
 /// One monitor, measured in the units the pointer moves in.
 #[derive(Debug, Clone, Copy, PartialEq, Eq, Serialize, Deserialize)]
 pub struct Display {
@@ -38,6 +75,15 @@ pub struct Display {
     pub origin: Point,
     pub size: Size,
     pub primary: bool,
+}
+
+impl Display {
+    pub fn bounds(&self) -> Bounds {
+        Bounds {
+            origin: self.origin,
+            size: self.size,
+        }
+    }
 }
 
 /// A place on a display as fractions of its width and height, so the overlay can draw it
@@ -80,6 +126,14 @@ impl FrameMap {
         })
     }
 
+    /// The pixel of the frame that shows a place of the display.
+    pub fn to_frame(&self, at: Point) -> Point {
+        Point::new(
+            shrink(at.x, self.display.origin.x, self.display.size.width, self.frame.width),
+            shrink(at.y, self.display.origin.y, self.display.size.height, self.frame.height),
+        )
+    }
+
     fn check(&self, at: Point) -> Result<(), OutsideFrame> {
         let inside = |value: i32, limit: u32| value >= 0 && i64::from(value) < i64::from(limit);
         if inside(at.x, self.frame.width) && inside(at.y, self.frame.height) {
@@ -95,4 +149,10 @@ impl FrameMap {
 fn stretch(value: i32, from: u32, to: u32) -> i32 {
     let middle = (2 * i64::from(value) + 1) * i64::from(to) / (2 * i64::from(from));
     i32::try_from(middle).unwrap_or(i32::MAX)
+}
+
+/// The pixel of a line `to` long that shows `value`, on a line `from` long that starts at `origin`.
+fn shrink(value: i32, origin: i32, from: u32, to: u32) -> i32 {
+    let pixel = (i64::from(value) - i64::from(origin)) * i64::from(to) / i64::from(from.max(1));
+    i32::try_from(pixel).unwrap_or(i32::MAX)
 }

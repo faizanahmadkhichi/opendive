@@ -51,7 +51,7 @@ impl<T: Transport> ChatModel<T> {
             "messages": [
                 { "role": "system", "content": instructions(ask.picture.size()) },
                 { "role": "user", "content": [
-                    { "type": "text", "text": question(ask.goal, ask.past) },
+                    { "type": "text", "text": question(ask.goal, ask.controls, ask.past) },
                     // "high" keeps the picture at its own size, so a pixel the model names is a pixel of it.
                     { "type": "image_url", "image_url": { "url": picture_url(ask.picture)?, "detail": "high" } },
                 ] },
