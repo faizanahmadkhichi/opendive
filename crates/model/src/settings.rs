@@ -19,6 +19,7 @@ const SHOWN: usize = 4;
 #[derive(Clone, PartialEq, Eq, Serialize, Deserialize)]
 pub struct Settings {
     pub provider: Provider,
+    /// Empty for a ChatGPT subscription, which has none.
     key: String,
     /// The model to use. Nothing means the provider's usual one.
     #[serde(default, skip_serializing_if = "Option::is_none")]
@@ -40,9 +41,11 @@ impl Settings {
     ///
     /// The key is not shown again once it is saved, so an empty `key` keeps the saved one:
     /// the model can be changed without pasting the key again. A key saved for another
-    /// provider is no use, and then there is nothing to save.
+    /// provider is no use, and then there is nothing to save. A ChatGPT
+    /// subscription needs no key, and one written for it is not kept.
     pub fn changed(saved: Option<&Self>, provider: Provider, key: &str, model: &str) -> Option<Self> {
         let key = match key.trim() {
+            _ if provider == Provider::ChatGpt => "",
             "" => saved.filter(|saved| saved.provider == provider)?.key(),
             key => key,
         };
