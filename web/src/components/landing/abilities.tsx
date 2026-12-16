@@ -10,7 +10,7 @@ export function Abilities() {
   return (
     <div className="mt-10 grid gap-3 sm:grid-cols-2">
       <Work />
-      <Tile name="Just talk" about="Press once. It sends what you say when you pause.">
+      <Tile name="Just talk" about="In the app, say what you want. It sends when you pause.">
         <Talk />
       </Tile>
       <Tile name="Call it from any app" about="A shortcut shows and hides it. So does its tray icon.">
@@ -39,16 +39,15 @@ function Said({ children }: { children: React.ReactNode }) {
   );
 }
 
-/** The microphone button, on and off. It opens no microphone. */
+/** What was said, as the app writes it. A picture only: no microphone button, so nobody takes it for a live one. */
 function Talk() {
-  const [on, setOn] = useState(true);
   return (
-    <div className="flex items-center gap-4">
-      <button type="button" aria-label="Talk, in this picture" aria-pressed={on} onClick={() => setOn(!on)} className={clsx("btn btn-plain size-11 shrink-0 rounded-[13px] p-0", on && "hearing")}>
-        <Mic size={20} />
-      </button>
-      {on ? <Said>Turn on Dark mode</Said> : <p className="text-muted-foreground">The microphone is closed</p>}
-    </div>
+    <>
+      <p className="flex items-center gap-2.5 text-muted-foreground">
+        <Mic size={14} className="shrink-0" /> Listening
+      </p>
+      <Said>Turn on Dark mode</Said>
+    </>
   );
 }
 
