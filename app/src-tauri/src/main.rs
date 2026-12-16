@@ -48,6 +48,7 @@ fn main() {
             commands::look,
             commands::send,
             commands::steer,
+            commands::approve,
             commands::stop,
             commands::listen,
             commands::get_voice,

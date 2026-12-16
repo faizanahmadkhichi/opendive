@@ -6,12 +6,13 @@
 
 use std::collections::VecDeque;
 use std::sync::atomic::{AtomicBool, AtomicUsize, Ordering};
-use std::sync::{Arc, Mutex};
+use std::sync::{Arc, Mutex, MutexGuard};
 
 use crate::command::{Button, Key};
 use crate::controls::{Control, Controls};
 use crate::desktop::{DesktopError, Input, Screen};
 use crate::frame::Frame;
+use crate::gate::{Front, Target};
 use crate::geometry::{Display, Point, Size};
 use crate::launch::{App, Launcher, Thing, Window};
 use crate::model::{Ask, Model, ModelError, Turn};
@@ -167,7 +168,17 @@ impl Screen for FakeScreen {
 
 /// A window with the controls it is given. A clone changes the same window.
 #[derive(Debug, Clone, Default)]
-pub struct FakeControls(Arc<Mutex<Vec<Control>>>);
+pub struct FakeControls(Arc<Mutex<FakeWindow>>);
+
+#[derive(Debug, Default)]
+struct FakeWindow {
+    controls: Vec<Control>,
+    under: Option<Target>,
+    focused: Option<Target>,
+    front: Option<Front>,
+    /// How often the keyboard was given back to it.
+    given_back: usize,
+}
 
 impl FakeControls {
     pub fn new(controls: Vec<Control>) -> Self {
@@ -178,17 +189,75 @@ impl FakeControls {
 
     /// From now on these are the controls of the window.
     pub fn become_now(&self, controls: Vec<Control>) {
-        *self.0.lock().expect("the controls") = controls;
+        self.window().controls = controls;
+    }
+
+    /// From now on this is under every pixel.
+    pub fn put_under(&self, role: &'static str, name: &str) {
+        self.window().under = Some(target(role, name));
+    }
+
+    /// From now on this has the keyboard.
+    pub fn focus(&self, role: &'static str, name: &str, secret: bool) {
+        self.window().focused = Some(Target {
+            secret,
+            ..target(role, name)
+        });
+    }
+
+    /// From now on this is the window in front.
+    pub fn bring(&self, app: &str, title: &str) {
+        let mut window = self.window();
+        let id = window.front.as_ref().map_or(1, |front| front.id + 1);
+        window.front = Some(Front {
+            id,
+            app: app.to_owned(),
+            title: title.to_owned(),
+        });
+    }
+
+    /// How often the keyboard was given back.
+    pub fn given_back(&self) -> usize {
+        self.window().given_back
+    }
+
+    fn window(&self) -> MutexGuard<'_, FakeWindow> {
+        self.0.lock().expect("the window")
+    }
+}
+
+fn target(role: &'static str, name: &str) -> Target {
+    Target {
+        role,
+        name: name.to_owned(),
+        secret: false,
     }
 }
 
 impl Controls for FakeControls {
     fn list(&mut self) -> Vec<Control> {
-        self.0.lock().expect("the controls").clone()
+        self.window().controls.clone()
     }
 
     fn again(&mut self, number: u32) -> Option<Control> {
         self.list().into_iter().find(|control| control.number == number)
+    }
+
+    fn under(&mut self, _: Point) -> Option<Target> {
+        self.window().under.clone()
+    }
+
+    fn focused(&mut self) -> Option<Target> {
+        self.window().focused.clone()
+    }
+
+    fn front(&mut self) -> Option<Front> {
+        self.window().front.clone()
+    }
+
+    fn give_back(&mut self) -> bool {
+        self.window().given_back += 1;
+        true
     }
 }
 

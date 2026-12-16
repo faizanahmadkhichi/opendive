@@ -22,6 +22,7 @@ export const tauriDesktop: Desktop = {
   look: () => invoke<Shot>("look"),
   send: (line) => invoke<Ending | null>("send", { line }),
   steer: (line) => invoke<boolean>("steer", { line }),
+  approve: (id) => invoke("approve", { id }),
   stop: () => invoke("stop"),
   // The languages of the computer: what is said is most likely in one of them.
   listen: () => invoke<boolean>("listen", { languages: navigator.languages }),

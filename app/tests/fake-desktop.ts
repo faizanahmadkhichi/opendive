@@ -162,6 +162,11 @@ export class FakeDesktop implements Desktop {
     return Promise.resolve(this.goal !== null);
   }
 
+  approve(id: number): Promise<void> {
+    this.requests.push(`approve ${id}`);
+    return Promise.resolve();
+  }
+
   stop(): Promise<void> {
     this.requests.push("stop");
     this.tell({ kind: "stopping" });

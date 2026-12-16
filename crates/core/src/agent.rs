@@ -1,7 +1,7 @@
 //! A goal, worked on turn by turn: look at the screen, ask the model for the next commands,
 //! carry them out, and look again.
 
-use std::sync::atomic::{AtomicBool, Ordering};
+use std::sync::atomic::{AtomicBool, AtomicU64, Ordering};
 use std::sync::{Arc, Mutex, MutexGuard, PoisonError};
 use std::time::Duration;
 
@@ -11,6 +11,7 @@ use crate::command::Command;
 use crate::desktop::{Input, Screen};
 use crate::error::Error;
 use crate::executor::{Mode, Step};
+use crate::gate::Danger;
 use crate::geometry::Point;
 use crate::model::{Ask, Model, ModelError, Turn};
 use crate::prompt::{MAX_LINES, command_lines};
@@ -35,6 +36,10 @@ pub const GLANCE: Duration = Duration::from_millis(250);
 /// How many glances in a row must find the pointer where it was before the person is taken to
 /// have let go of the mouse: a second in all.
 pub const AT_REST: usize = 4;
+
+/// How many glances a run waits, after the person said yes, for their hand to come to rest and for the
+/// window they were asked about to be in front again.
+const COMES_BACK: usize = 8;
 
 /// How far the pointer may be from where the run left it, in the display's units, and still be
 /// taken as not moved. A mouse lying still can shiver by a unit or two.
@@ -111,6 +116,29 @@ impl Said {
     }
 }
 
+/// The person's yes to one risky step, from somewhere else, such as a button. A clone gives it to the
+/// same run. Every question has a number of its own, so a yes is only ever to the question it was
+/// given to: not to the next one, and not to the same one asked again.
+#[derive(Debug, Clone, Default)]
+pub struct Consent {
+    asked: Arc<AtomicU64>,
+    given: Arc<AtomicU64>,
+}
+
+impl Consent {
+    pub fn give(&self, question: u64) {
+        self.given.store(question, Ordering::SeqCst);
+    }
+
+    fn next(&self) -> u64 {
+        self.asked.fetch_add(1, Ordering::SeqCst) + 1
+    }
+
+    fn given(&self, question: u64) -> bool {
+        self.given.load(Ordering::SeqCst) == question
+    }
+}
+
 /// What a run tells whoever is watching it, as it happens.
 #[derive(Debug, Clone, Copy, PartialEq)]
 pub enum Event<'a> {
@@ -124,6 +152,11 @@ pub enum Event<'a> {
     Problem { line: &'a str, message: &'a str },
     /// The person has taken the mouse. Nothing is done until they have let go of it.
     Waiting,
+    /// The next command is risky. It is left until the person says yes, with [`Consent::give`] and
+    /// this number, or says anything else, which is a no.
+    Approval { question: u64, danger: &'a Danger },
+    /// What they said to it.
+    Answered { yes: bool },
 }
 
 /// How a run ended.
@@ -147,6 +180,7 @@ pub struct Agent<M> {
     pause: Box<dyn FnMut(Duration) + Send>,
     stop: Stop,
     said: Said,
+    consent: Consent,
 }
 
 impl<M: Model> Agent<M> {
@@ -158,6 +192,7 @@ impl<M: Model> Agent<M> {
             pause: Box::new(std::thread::sleep),
             stop: Stop::default(),
             said: Said::default(),
+            consent: Consent::default(),
         }
     }
 
@@ -185,6 +220,12 @@ impl<M: Model> Agent<M> {
         self
     }
 
+    /// Takes the person's yes to a risky step. Keep a clone where a person can reach it.
+    pub fn with_consent(mut self, consent: Consent) -> Self {
+        self.consent = consent;
+        self
+    }
+
     /// Works on a goal until the model says it is done, someone stops it, or the turns run out.
     /// In dry-run it stops after the first turn, because nothing on the screen will change.
     ///
@@ -196,6 +237,9 @@ impl<M: Model> Agent<M> {
     ///
     /// When the model asks the person something, nothing is done until they have said something
     /// back. What they said is shown to the model as anything else they say is.
+    ///
+    /// A command that [`crate::gate`] finds risky is not carried out before the person said yes to it,
+    /// whatever the model asked them or was told before.
     pub fn run<S: Screen, I: Input>(
         &mut self,
         session: &mut Session<S, I>,
@@ -274,6 +318,21 @@ impl<M: Model> Agent<M> {
                 if !results.is_empty() && is_for_the_person(line) {
                     break;
                 }
+                match self.allowed(session, line, &mut left, &mut on) {
+                    Ok(Answer::Yes) => {}
+                    // It was stopped instead, which is seen below.
+                    Ok(Answer::Stopped) => break,
+                    Ok(Answer::No(words)) => {
+                        said = words;
+                        results.push(format!("{line} (not carried out: the person was asked and did not allow it)"));
+                        break;
+                    }
+                    Err(error @ Error::Desktop(_)) => return Err(error),
+                    Err(error) => {
+                        results.push(left_out(line, &error, &mut on));
+                        break;
+                    }
+                }
                 match carry_out(session, line, &mut left, &mut on) {
                     Ok(step) => {
                         if let Command::Done { summary } = step.command {
@@ -306,9 +365,7 @@ impl<M: Model> Agent<M> {
                     // The computer itself failed: another turn would fail the same way.
                     Err(error @ Error::Desktop(_)) => return Err(error),
                     Err(error) => {
-                        let message = error.to_string();
-                        on(Event::Problem { line, message: &message });
-                        results.push(format!("{line} (not carried out: {message})"));
+                        results.push(left_out(line, &error, &mut on));
                         // The lines after it were written as if this one had worked.
                         break;
                     }
@@ -336,7 +393,64 @@ impl<M: Model> Agent<M> {
     }
 }
 
+/// What the person said to a risky step.
+enum Answer {
+    /// Yes, or the step is plain and they were not asked.
+    Yes,
+    /// Anything else, in their words.
+    No(Vec<String>),
+    Stopped,
+}
+
 impl<M> Agent<M> {
+    /// Asks the person before a line that is risky, and waits for as long as they need.
+    fn allowed<S: Screen, I: Input>(
+        &mut self,
+        session: &mut Session<S, I>,
+        line: &str,
+        left: &mut Option<Point>,
+        on: &mut impl FnMut(Event<'_>),
+    ) -> Result<Answer, Error> {
+        let Some(danger) = session.weigh(line)? else {
+            return Ok(Answer::Yes);
+        };
+        // The overlay shows what is meant while they decide.
+        on(Event::Aim(&session.plan(line)?));
+        let question = self.consent.next();
+        on(Event::Approval { question, danger: &danger });
+        loop {
+            if self.stop.asked() {
+                return Ok(Answer::Stopped);
+            }
+            // Words come first: whoever says more after a yes has changed their mind.
+            let said = self.said.take();
+            if !said.is_empty() {
+                on(Event::Answered { yes: false });
+                return Ok(Answer::No(said));
+            }
+            if self.consent.given(question) {
+                break;
+            }
+            (self.pause)(GLANCE);
+        }
+        on(Event::Answered { yes: true });
+        // They used the mouse to say so. That is not taking it from the run.
+        *left = None;
+        let mut at = session.pointer()?;
+        for _ in 0..COMES_BACK {
+            let back = session.give_back();
+            (self.pause)(GLANCE);
+            let now = session.pointer()?;
+            let rests = now == at;
+            at = now;
+            // The yes was to this, and to nothing that came in its place.
+            if back && rests && session.weigh(line)?.as_ref() == Some(&danger) {
+                return Ok(if self.stop.asked() { Answer::Stopped } else { Answer::Yes });
+            }
+        }
+        Err(Error::Changed)
+    }
+
     /// Waits until the person says something, for as long as they need. Nothing at all when the
     /// run is asked to stop first.
     fn answer(&mut self) -> Vec<String> {
@@ -397,6 +511,13 @@ fn no_command(reply: &str) -> Option<ModelError> {
 /// Whether the line only says something to the person, and does nothing to the screen.
 fn is_for_the_person(line: &str) -> bool {
     matches!(line.parse(), Ok(Command::Ask { .. } | Command::Done { .. }))
+}
+
+/// Tells that a line could not be carried out, and words it for the model.
+fn left_out(line: &str, error: &Error, on: &mut impl FnMut(Event<'_>)) -> String {
+    let message = error.to_string();
+    on(Event::Problem { line, message: &message });
+    format!("{line} (not carried out: {message})")
 }
 
 /// Carries one line out, and keeps in `left` where it put the pointer.

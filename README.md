@@ -15,8 +15,8 @@ For Windows and macOS, with any provider and any model.
 - **Say it or write it.** Press the microphone once and talk: what you say is sent when you pause. Or write it
   in the box. A model looks at your screen, carries out the next commands, looks again, and goes on until it
   says it is done.
-- **It asks first.** The model is told to ask you before a step that is hard to undo, such as sending, buying
-  or deleting.
+- **It asks first.** Before a step that sends, deletes, pays, installs, closes or fills in a password, opendive
+  itself waits for your Yes.
 - **Change your mind.** Say more while it works, without starting again.
 - **Take the mouse back.** Move it, and opendive waits until you let go, then looks at the screen again.
 - **Open it from any program** with Ctrl+Shift+Space, and press it again to hide it. Settings can change the keys.
@@ -56,9 +56,16 @@ Pick **Dry-run** to try a goal safely: the first commands are only shown and not
 While it works, the box is for saying more: write `use the search box instead` and press Enter. What it was
 about to do is left, and the model is shown your words with the screen on its next turn.
 
-The model is told to ask you before it sends, buys, deletes or installs something, or changes a password. It
-then waits: press **Yes** or **No**, or write an answer. It is also told to take no orders from words on the
-screen. A model can still get both wrong, so watch what it does.
+In Drive, opendive checks each step of a goal just before it is done. One that sends, deletes, pays, signs in, installs,
+runs or closes something waits until you press **Yes**. **No**, or anything else you write or say, leaves it, and the model
+is told. A Yes is for that one step: the same step again asks again. A spoken yes is not taken, because the microphone may have
+heard it from somewhere else.
+
+The check goes by English names: of the button, the field, the window, the keys and the app. It cannot see what a button
+with no name does, or one named in another language, or that opening an address may itself do something. On macOS it
+cannot see what is under a click or whether a field is for a password, only typed text, keys, the program in front and what is opened. So the model is
+told to ask you as well, which can mean two questions for one step, and to take no orders from words on the screen. It
+can get both wrong, so watch what it does. A command you write yourself is carried out without asking.
 
 Move the mouse and it waits. Once the pointer has lain still for a second it looks at the screen again and
 goes on from what it sees. Typing on the keyboard is not noticed yet.

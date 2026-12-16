@@ -6,8 +6,11 @@
 
 #[cfg(windows)]
 mod controls;
+mod front;
 mod input;
 mod launcher;
+#[cfg(not(windows))]
+mod mac_controls;
 mod microphone;
 mod screen;
 
@@ -15,9 +18,8 @@ mod screen;
 pub use controls::SystemControls;
 pub use input::SystemInput;
 pub use launcher::SystemLauncher;
-pub use microphone::Listening;
-pub use screen::SystemScreen;
-
 /// The controls of the window in front are read on Windows only, so far.
 #[cfg(not(windows))]
-pub type SystemControls = opendive_core::controls::NoControls;
+pub use mac_controls::SystemControls;
+pub use microphone::Listening;
+pub use screen::SystemScreen;

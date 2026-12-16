@@ -22,6 +22,9 @@ function endingNote(ending: Ending): string {
   }
 }
 
+/** Whether the words are a plain yes, and nothing more. */
+const isYes = (words: string) => /^(yes|yeah|yep|ok|okay)[.!]?$/i.test(words.trim());
+
 /** The whole window: a picture of the screen, what was done on it, and one box to ask for the next thing. */
 export function Panel({ desktop }: { desktop: Desktop }) {
   const [mode, setMode] = useState<Mode>("drive");
@@ -39,6 +42,8 @@ export function Panel({ desktop }: { desktop: Desktop }) {
   const [waiting, setWaiting] = useState(false);
   // The goal has asked something, and waits until something is said back.
   const [asked, setAsked] = useState(false);
+  // The risky step that waits for a yes, by the number of its question.
+  const [approval, setApproval] = useState<number | null>(null);
   // Whether the Esc key will stop the goal being worked on. Another program may hold that key.
   const [escStops, setEscStops] = useState(false);
   const [stopping, setStopping] = useState(false);
@@ -107,6 +112,7 @@ export function Panel({ desktop }: { desktop: Desktop }) {
             setAsking(true);
             setWaiting(false);
             setAsked(false);
+            setApproval(null);
             setEscStops(progress.esc);
             break;
           case "step":
@@ -130,6 +136,11 @@ export function Panel({ desktop }: { desktop: Desktop }) {
           case "waiting":
             setAsking(false);
             setWaiting(true);
+            break;
+          case "approval":
+            setAsking(false);
+            setApproval(progress.id);
+            add({ kind: "asked", text: progress.question });
             break;
           case "spent":
             costs.current = { goal: plus(costs.current.goal, progress.spent), total: progress.total };
@@ -208,6 +219,7 @@ export function Panel({ desktop }: { desktop: Desktop }) {
       setAsking(false);
       setWaiting(false);
       setAsked(false);
+      setApproval(null);
       setStopping(false);
       box.current?.focus();
     }
@@ -230,12 +242,27 @@ export function Panel({ desktop }: { desktop: Desktop }) {
       if (!(await desktop.steer(words))) return false;
       add({ kind: "said", text: words });
       setAsked(false);
+      setApproval(null);
       setLine((now) => (now.trim() === words ? "" : now));
       setError("");
       return true;
     } catch (failure) {
       setError(messageOf(failure));
       return false;
+    }
+  }
+
+  /** Lets the risky step that waits go ahead, and no other. */
+  async function approve(id: number) {
+    setApproval(null);
+    setLine((now) => (isYes(now) ? "" : now));
+    add({ kind: "said", text: "Yes" });
+    try {
+      await desktop.approve(id);
+      setError("");
+    } catch (failure) {
+      setApproval(id);
+      setError(messageOf(failure));
     }
   }
 
@@ -247,6 +274,8 @@ export function Panel({ desktop }: { desktop: Desktop }) {
   useEffect(() => {
     hear.current = (words) => {
       if (voice === "off" || !words) return;
+      // It may have come from a film or from someone else, so a risky step takes a press.
+      if (approval !== null && isYes(words)) return setError("Press Yes to allow it.");
       if (working) void steer(words).then((taken) => taken || write(words));
       else if (busy || settingsOpen) write(words);
       else void run(words);
@@ -351,9 +380,10 @@ export function Panel({ desktop }: { desktop: Desktop }) {
       <div className={settingsOpen ? "hidden" : "flex min-h-0 flex-1 flex-col px-3 pb-3"}>
         <ScreenView shot={shot} looking={looking} aim={aim} onLook={look} onPick={pick} />
         <div className="min-h-0 flex-1 overflow-y-auto py-1">
-          <StepList entries={entries} status={waiting ? "Waiting while you use the mouse" : asking ? "Looking at the screen" : ""} />
+          <StepList entries={entries} status={approval !== null && !stopping ? "Waiting for your approval" : waiting ? "Waiting while you use the mouse" : asking ? "Looking at the screen" : ""} />
         </div>
-        {working && asked && !stopping && <Answer onAnswer={(words) => void steer(words)} />}
+        {working && asked && !stopping && <Answer onNo={() => void steer("No")} onYes={() => void steer("Yes")} />}
+        {working && approval !== null && !stopping && <Answer hint="Or say what to do instead." onNo={() => void steer("No")} onYes={() => void approve(approval)} />}
         {offer !== null && <VoiceOffer percent={offer === "asked" ? null : offer} onGet={() => void getVoice()} onLeave={() => setOffer(null)} onCancel={cancelVoice} />}
         <CommandBox
           ref={box}
@@ -369,7 +399,7 @@ export function Panel({ desktop }: { desktop: Desktop }) {
           error={error}
           onChange={setLine}
           onMode={changeMode}
-          onRun={() => void (working ? steer(line.trim()) : run(line.trim()))}
+          onRun={() => void (approval !== null && isYes(line) ? approve(approval) : working ? steer(line.trim()) : run(line.trim()))}
           onStop={() => void desktop.stop()}
           onTalk={pressTalk}
           onModel={() => setSettingsOpen(true)}

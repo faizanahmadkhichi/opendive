@@ -21,6 +21,9 @@ pub enum Error {
     /// Nothing was done: the control may no longer be what the model meant.
     #[error("the {0} is not as it was listed: it is gone, covered or disabled, or has moved or changed. Look at the screen again.")]
     Stale(String),
+    /// The person said yes, but not to what is there now.
+    #[error("the screen changed while the person was asked, so it was left. Look at the screen again.")]
+    Changed,
     #[error(transparent)]
     Open(#[from] OpenError),
     #[error(transparent)]

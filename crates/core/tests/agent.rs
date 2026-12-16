@@ -37,6 +37,8 @@ fn told(event: Event<'_>) -> String {
         Event::Step(step) => format!("step {}{}", step.line, if step.performed { "" } else { " (shown)" }),
         Event::Problem { line, message } => format!("problem {line}: {message}"),
         Event::Waiting => "waiting".to_owned(),
+        Event::Approval { danger, .. } => format!("approval {}", danger.question),
+        Event::Answered { yes } => format!("answered {}", if yes { "yes" } else { "no" }),
     }
 }
 

@@ -10,8 +10,8 @@ use std::time::{Duration, Instant};
 use base64::Engine;
 use base64::engine::general_purpose::STANDARD;
 use opendive_core::{
-    Agent, Command, Display, Ending, Error, Event, Executor, FRAME_WIDTH, Mode, Model, Phrases, Said, Session, Size, Sound, Step, Stop,
-    Written,
+    Agent, Command, Consent, Display, Ending, Error, Event, Executor, FRAME_WIDTH, Mode, Model, Phrases, Said, Session, Size, Sound, Step,
+    Stop, Written,
 };
 use opendive_model::{ChatModel, CodexModel, Config, OllamaModel, Provider, Settings, SpeechModel, Spent, codex, ollama, update};
 use opendive_platform::{Listening, SystemControls, SystemInput, SystemLauncher, SystemScreen};
@@ -60,6 +60,8 @@ pub struct Desk {
     stop: Stop,
     /// What is said to the goal being worked on. Apart from the session for the same reason.
     said: Said,
+    /// The yes to a risky step of it.
+    consent: Consent,
     /// Whether a goal is being worked on.
     working: AtomicBool,
     /// Whether the microphone is open, from `listen` until `stop_listening`. Setting it to
@@ -84,6 +86,7 @@ impl Default for Desk {
             session: Mutex::new(session),
             stop: Stop::default(),
             said: Said::default(),
+            consent: Consent::default(),
             working: AtomicBool::default(),
             listening: Mutex::default(),
             fetching: Mutex::default(),
@@ -138,6 +141,12 @@ enum Progress<'a> {
     },
     /// The person has taken the mouse. Nothing is done until they have let go of it.
     Waiting,
+    /// The next step is risky. It is left until the person says yes to this question, with `approve`
+    /// and its number. Anything else they say is a no.
+    Approval {
+        id: u64,
+        question: &'a str,
+    },
     /// An answer was paid for: what it cost, and everything spent so far.
     Spent {
         spent: Spent,
@@ -373,7 +382,10 @@ pub fn send(app: AppHandle, desk: State<'_, Desk>, line: String) -> Result<Optio
     let stop_key = stop_key::Held::take(&app);
     let esc = stop_key.works();
     let _working = Working::start(&app);
-    let mut agent = Agent::new(model).with_stop(desk.stop.clone()).with_said(desk.said.clone());
+    let mut agent = Agent::new(model)
+        .with_stop(desk.stop.clone())
+        .with_said(desk.said.clone())
+        .with_consent(desk.consent.clone());
     agent
         .run(&mut session, line, |event| match event {
             Event::Asking { turn } => tell(&app, Progress::Asking { turn, esc }),
@@ -386,6 +398,19 @@ pub fn send(app: AppHandle, desk: State<'_, Desk>, line: String) -> Result<Optio
             }
             Event::Problem { line, message } => tell(&app, Progress::Problem { line, message }),
             Event::Waiting => tell(&app, Progress::Waiting),
+            Event::Approval { question, danger } => {
+                tell(
+                    &app,
+                    Progress::Approval {
+                        id: question,
+                        question: &danger.question,
+                    },
+                );
+                // Nothing goes on without an answer, so the question is put where it is seen.
+                panel::raise(&app);
+                call(&app);
+            }
+            Event::Answered { .. } => {}
         })
         .map(Some)
         .map_err(|error| error.to_string())
@@ -396,6 +421,12 @@ pub fn send(app: AppHandle, desk: State<'_, Desk>, line: String) -> Result<Optio
 #[tauri::command]
 pub fn steer(desk: State<'_, Desk>, line: String) -> bool {
     desk.said.say(line.trim())
+}
+
+/// Says yes to one risky step, by the number of its question.
+#[tauri::command]
+pub fn approve(desk: State<'_, Desk>, id: u64) {
+    desk.consent.give(id);
 }
 
 /// Opens the microphone, which stays open until `stop_listening`. Each thing said into it is
