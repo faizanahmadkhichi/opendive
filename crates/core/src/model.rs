@@ -41,9 +41,20 @@ pub enum ModelError {
     Refused { status: u16, message: String },
     #[error("The model's answer could not be read: {0}")]
     Unreadable(String),
+    #[error("ChatGPT could not answer through Codex: {0}")]
+    Codex(String),
+    #[error("The model was stopped before it answered.")]
+    Stopped,
 }
 
 pub trait Model {
     /// The model's reply: commands, one per line.
     fn next(&mut self, ask: &Ask<'_>) -> Result<String, ModelError>;
+}
+
+/// Lets an agent be given whichever model was chosen while the app runs.
+impl<M: Model + ?Sized> Model for Box<M> {
+    fn next(&mut self, ask: &Ask<'_>) -> Result<String, ModelError> {
+        (**self).next(ask)
+    }
 }

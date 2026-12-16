@@ -228,6 +228,21 @@ fn a_stop_asked_for_during_a_turn_leaves_the_rest_undone() {
 }
 
 #[test]
+fn a_model_stopped_while_it_is_asked_ends_the_run_as_stopped() {
+    let stop = Stop::default();
+    let model = FakeModel::default();
+    model.then(Err(ModelError::Stopped));
+    let mut agent = agent(&model).with_stop(stop.clone());
+
+    // Someone presses Stop while the model is answering.
+    let ending = agent.run(&mut session(&screen(), &FakeInput::new(), Mode::Drive), "click three times", |_| {
+        stop.ask()
+    });
+
+    assert_eq!(ending, Ok(Ending::Stopped));
+}
+
+#[test]
 fn a_stop_from_the_last_run_does_not_stop_the_next_one() {
     let stop = Stop::default();
     let model = FakeModel::replying(["done \"Second run.\""]);

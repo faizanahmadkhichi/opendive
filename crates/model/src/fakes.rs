@@ -1,10 +1,14 @@
-//! A stand-in for the network. Tests use it: no test calls a real model or spends real money.
+//! Stand-ins for the network and for Codex. Tests use them: no test calls a real model or spends
+//! real money.
 
 use std::collections::VecDeque;
 use std::sync::{Arc, Mutex};
+use std::time::Duration;
 
-use serde_json::Value;
+use opendive_core::Stop;
+use serde_json::{Value, json};
 
+use crate::codex::Wire;
 use crate::transport::{Answer, JSON, Transport};
 
 /// One request a [`FakeTransport`] was asked to send.
@@ -75,5 +79,101 @@ impl Transport for FakeTransport {
             .expect("the answers")
             .pop_front()
             .unwrap_or_else(|| Err("the fake has no more answers".to_owned()))
+    }
+}
+
+/// A Codex signed in with ChatGPT, which answers each request at once and keeps every message.
+/// A clone is the same Codex.
+#[derive(Debug, Clone)]
+pub struct FakeCodex {
+    /// What `account/read` answers with.
+    pub account: Value,
+    /// What `model/list` answers with.
+    pub models: Value,
+    /// What `config/read` answers with.
+    pub config: Value,
+    /// What is told of once a turn is started, in order: a method, and its params beside the thread.
+    pub turn: Vec<(&'static str, Value)>,
+    /// Asked to stop as soon as a turn is started, as when the person presses Stop during it.
+    pub stopping: Option<Stop>,
+    sent: Arc<Mutex<Vec<Value>>>,
+    unread: Arc<Mutex<VecDeque<Value>>>,
+}
+
+impl FakeCodex {
+    /// Writes `reply` in every turn.
+    pub fn replying(reply: &str) -> Self {
+        Self {
+            account: json!({ "account": { "type": "chatgpt", "email": null, "planType": "plus" } }),
+            models: json!({ "data": [
+                { "model": "words-only", "displayName": "Words Only", "isDefault": false, "inputModalities": ["text"] },
+                { "model": "small", "displayName": "Small", "isDefault": false, "inputModalities": ["text", "image"] },
+                { "model": "usual", "displayName": "Usual", "isDefault": true, "inputModalities": ["text", "image"] },
+            ] }),
+            config: json!({ "config": { "mcp_servers": { "files": { "command": "files" } } } }),
+            turn: vec![
+                ("item/completed", json!({ "item": { "type": "agentMessage", "text": reply } })),
+                ("turn/completed", json!({ "turn": { "status": "completed" } })),
+            ],
+            stopping: None,
+            sent: Arc::default(),
+            unread: Arc::default(),
+        }
+    }
+
+    /// Every message it was sent, in order.
+    pub fn sent(&self) -> Vec<Value> {
+        self.sent.lock().expect("the record of messages").clone()
+    }
+
+    /// The params of each request of this kind, in order.
+    pub fn asked(&self, method: &str) -> Vec<Value> {
+        let sent = self.sent();
+        sent.iter()
+            .filter(|message| message["method"] == method)
+            .map(|message| message["params"].clone())
+            .collect()
+    }
+
+    fn tell(&self, message: Value) {
+        self.unread.lock().expect("the messages not read yet").push_back(message);
+    }
+}
+
+impl Wire for FakeCodex {
+    fn send(&mut self, message: &Value) -> Result<(), String> {
+        self.sent.lock().expect("the record of messages").push(message.clone());
+        let (Some(id), Some(method)) = (message.get("id"), message["method"].as_str()) else {
+            return Ok(());
+        };
+        let result = match method {
+            "account/read" => self.account.clone(),
+            "model/list" => self.models.clone(),
+            "config/read" => self.config.clone(),
+            "thread/start" => json!({ "thread": { "id": "thread-1" } }),
+            "turn/start" => json!({ "turn": { "id": "turn-1" } }),
+            _ => json!({}),
+        };
+        self.tell(json!({ "id": id, "result": result }));
+        if method == "turn/start" {
+            for (method, params) in &self.turn {
+                let mut message = json!({ "method": method, "params": params });
+                message["params"]["threadId"] = "thread-1".into();
+                // Only what Codex asks for has a number, and only that is answered.
+                if method.contains("request") {
+                    message["id"] = "codex-1".into();
+                }
+                self.tell(message);
+            }
+            if let Some(stop) = &self.stopping {
+                stop.ask();
+            }
+        }
+        Ok(())
+    }
+
+    fn receive(&mut self, _wait: Duration) -> Result<Option<Value>, String> {
+        let message = self.unread.lock().expect("the messages not read yet").pop_front();
+        message.map(Some).ok_or_else(|| "the fake has nothing more to say".to_owned())
     }
 }

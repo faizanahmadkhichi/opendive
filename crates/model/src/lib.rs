@@ -5,10 +5,13 @@
 //! which models and which key come from [`Config`]. The network is the [`Transport`] trait, so
 //! tests never use it.
 //!
+//! The other way to a model is a ChatGPT subscription, through the person's own Codex: [`codex`].
+//!
 //! The one other thing asked over the network is whether a newer version of the app is out:
 //! [`update`].
 
 mod chat;
+pub mod codex;
 mod config;
 pub mod fakes;
 mod settings;
@@ -18,6 +21,7 @@ mod transport;
 pub mod update;
 
 pub use chat::ChatModel;
+pub use codex::CodexModel;
 pub use config::{Config, Provider};
 pub use settings::Settings;
 pub use speech::SpeechModel;

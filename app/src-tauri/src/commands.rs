@@ -10,9 +10,9 @@ use std::time::{Duration, Instant};
 use base64::Engine;
 use base64::engine::general_purpose::STANDARD;
 use opendive_core::{
-    Agent, Command, Display, Ending, Event, Executor, FRAME_WIDTH, Mode, Phrases, Said, Session, Size, Step, Stop, Written,
+    Agent, Command, Display, Ending, Event, Executor, FRAME_WIDTH, Mode, Model, Phrases, Said, Session, Size, Step, Stop, Written,
 };
-use opendive_model::{ChatModel, Config, Provider, Settings, SpeechModel, Spent, update};
+use opendive_model::{ChatModel, CodexModel, Config, Provider, Settings, SpeechModel, Spent, codex, update};
 use opendive_platform::{Listening, SystemControls, SystemInput, SystemScreen};
 use serde::Serialize;
 use tauri::{AppHandle, Emitter, Manager, State, UserAttentionType};
@@ -37,6 +37,14 @@ const SETTINGS: &str = "settings.json";
 
 /// The file the total spent is kept in, in the same folder.
 const SPENT: &str = "spent.json";
+
+/// What the model is called in the panel when it is the usual one of a ChatGPT subscription,
+/// which only Codex can name.
+const CHATGPT: &str = "ChatGPT";
+
+/// Why the microphone stays closed with a ChatGPT subscription: Codex has nothing that writes
+/// speech down, and a key lying elsewhere is not used for it without being asked.
+const NO_VOICE: &str = "Voice needs an API key: ChatGPT only takes goals you type. Choose OpenRouter or OpenAI in the settings to talk.";
 
 type Desktop = Session<SystemScreen, SystemInput>;
 
@@ -155,13 +163,23 @@ pub struct Saved {
 /// The model that goals are sent to, or why none is set up.
 #[tauri::command]
 pub fn model(app: AppHandle) -> Result<String, String> {
-    config(&app).map(|config| config.model)
+    match chatgpt(&app) {
+        Some(settings) => Ok(settings.model.unwrap_or_else(|| CHATGPT.to_owned())),
+        None => config(&app).map(|config| config.model),
+    }
+}
+
+/// Whether goals can be sent through the Codex on this computer. It is started to be asked, which
+/// takes a moment, so `async` keeps that off the thread that draws the windows.
+#[tauri::command(async)]
+pub fn codex_state() -> codex::State {
+    codex::state()
 }
 
 /// The setup saved in the app, or nothing when none was.
 #[tauri::command]
 pub fn settings(app: AppHandle) -> Option<Saved> {
-    let settings = Settings::read(&settings_file(&app).ok()?)?;
+    let settings = saved(&app)?;
     Some(Saved {
         provider: settings.provider,
         model: settings.model.clone().unwrap_or_default(),
@@ -232,11 +250,20 @@ fn file_named(app: &AppHandle, name: &str) -> Result<PathBuf, String> {
         .map_err(|error| format!("The folder for settings was not found: {error}"))
 }
 
-/// The setup goals are sent with: what was saved in the app or, with nothing saved, the
+/// What was saved in the app.
+fn saved(app: &AppHandle) -> Option<Settings> {
+    Settings::read(&settings_file(app).ok()?)
+}
+
+/// The setup saved in the app, when it is a ChatGPT subscription.
+fn chatgpt(app: &AppHandle) -> Option<Settings> {
+    saved(app).filter(|settings| settings.provider == Provider::ChatGpt)
+}
+
+/// The setup goals are sent with when there is a key: what was saved in the app or, with nothing saved, the
 /// environment, which a `.env` file fills.
 fn config(app: &AppHandle) -> Result<Config, String> {
-    let saved = settings_file(app).ok().and_then(|file| Settings::read(&file));
-    match saved {
+    match saved(app) {
         Some(settings) => Config::from_settings(&settings),
         None => Config::from_process(),
     }
@@ -279,12 +306,17 @@ pub fn send(app: AppHandle, desk: State<'_, Desk>, line: String) -> Result<Optio
         Written::Goal => {}
     }
 
-    let config = config(&app)?;
+    let model: Box<dyn Model> = match chatgpt(&app) {
+        // Nothing is counted as spent: a subscription has no price for one answer.
+        Some(settings) => Box::new(CodexModel::installed(settings.model).with_stop(desk.stop.clone())),
+        None => {
+            let counted = app.clone();
+            Box::new(ChatModel::over_http(config(&app)?).with_spent(move |spent| count(&counted, spent)))
+        }
+    };
     // Esc stops the run from anywhere, for as long as the run lasts.
     let stop_key = stop_key::Held::take(&app);
     let esc = stop_key.works();
-    let counted = app.clone();
-    let model = ChatModel::over_http(config).with_spent(move |spent| count(&counted, spent));
     let mut agent = Agent::new(model).with_stop(desk.stop.clone()).with_said(desk.said.clone());
     agent
         .run(&mut session, line, |event| match event {
@@ -364,6 +396,9 @@ pub fn stop_listening(desk: State<'_, Desk>) {
 }
 
 fn speech_model(app: &AppHandle) -> Result<SpeechModel, String> {
+    if chatgpt(app).is_some() {
+        return Err(NO_VOICE.to_owned());
+    }
     let counted = app.clone();
     SpeechModel::over_http(config(app)?)
         .map(|model| model.with_spent(move |spent| count(&counted, spent)))

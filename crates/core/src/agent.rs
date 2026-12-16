@@ -227,7 +227,12 @@ impl<M: Model> Agent<M> {
                 picture: &picture,
                 controls: &controls,
                 past: &past,
-            })?;
+            });
+            // A model that is stopped while it is asked fails, but the run was only stopped.
+            if self.stop.asked() {
+                return Ok(Ending::Stopped);
+            }
+            let reply = reply?;
 
             let mut results = Vec::new();
             let mut said = Vec::new();

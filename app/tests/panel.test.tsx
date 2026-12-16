@@ -889,6 +889,106 @@ describe("Panel", () => {
       expect(button("Save").disabled).toBe(false);
     });
 
+    describe("for a ChatGPT subscription", () => {
+      const READY = {
+        state: "ready" as const,
+        models: [
+          { value: "first", label: "First" },
+          { value: "second", label: "Second" },
+        ],
+      };
+      const choose = async () => {
+        await start();
+        await open();
+        await click(provider("ChatGPT"));
+      };
+      const status = () => settings()!.querySelector('[role="status"]')!;
+
+      it("asks for no key, and says who the pictures go to and that voice needs another provider", async () => {
+        desktop.codex = READY;
+
+        await choose();
+
+        expect([...settings()!.querySelectorAll("label")].map((label) => label.textContent?.trim())).toEqual(["Model"]);
+        expect(status().textContent).toBe("Codex is signed in with ChatGPT. No key is needed.");
+        expect(settingsNote().textContent).toContain("go to OpenAI through Codex");
+        expect(settingsNote().textContent).toContain("Voice needs OpenRouter or OpenAI.");
+      });
+
+      it("asks Codex only once its provider is chosen, and cannot be saved until it answers", async () => {
+        desktop.codex = null;
+        await start();
+        await open();
+        expect(desktop.sent("codexState")).toEqual([]);
+
+        await click(provider("ChatGPT"));
+
+        expect(desktop.sent("codexState")).toEqual(["codexState"]);
+        expect(status().textContent).toBe("Looking for Codex.");
+        expect(button("Save").disabled).toBe(true);
+      });
+
+      it("says what to do when Codex is not ready, and looks again when asked", async () => {
+        desktop.codex = { state: "missing" };
+        await choose();
+        expect(status().textContent).toContain("npm install -g @openai/codex");
+        expect(button("Save").disabled).toBe(true);
+
+        desktop.codex = { state: "signed-out" };
+        await click(button("Check again"));
+        expect(status().textContent).toContain("not signed in");
+        expect(status().textContent).toContain("codex login");
+
+        desktop.codex = { state: "other-account" };
+        await click(button("Check again"));
+        expect(status().textContent).toContain("paid for by use");
+        expect(button("Save").disabled).toBe(true);
+
+        desktop.codex = { state: "failed", message: "It ended by itself." };
+        await click(button("Check again"));
+        expect(status().textContent).toBe("It ended by itself.");
+
+        desktop.codex = READY;
+        await click(button("Check again"));
+        expect(button("Check again")).toBeUndefined();
+        expect(button("Save").disabled).toBe(false);
+      });
+
+      it("offers the models of the plan, and saves the one picked", async () => {
+        desktop.codex = READY;
+        await choose();
+        expect([...models().options].map((option) => option.textContent)).toEqual(["First (the usual one)", "Second"]);
+
+        await pick(models(), "second");
+        await save();
+
+        expect(desktop.saved).toEqual({ provider: "chatgpt", model: "second", keyEnd: "" });
+        expect(drawn.box.querySelector("[data-model]")!.textContent).toBe("second");
+      });
+
+      it("goes back to the usual model when the plan no longer offers the saved one", async () => {
+        desktop.codex = READY;
+        desktop.saved = { provider: "chatgpt", model: "gone", keyEnd: "" };
+        await start();
+        await open();
+        expect(models().value).toBe("");
+
+        await save();
+
+        expect(desktop.saved.model).toBe("");
+        expect(drawn.box.querySelector("[data-model]")!.textContent).toBe("ChatGPT");
+      });
+
+      it("does not show what was spent on keys", async () => {
+        desktop.codex = READY;
+        desktop.total = { dollars: 1.0234, tokens: 0 };
+
+        await choose();
+
+        expect(settings()!.textContent).not.toContain("Spent");
+      });
+    });
+
     it("goes back without saving anything", async () => {
       await start();
       await open();

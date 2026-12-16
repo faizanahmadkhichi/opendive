@@ -29,6 +29,7 @@ fn main() {
             commands::mode,
             commands::set_mode,
             commands::model,
+            commands::codex_state,
             commands::settings,
             commands::save_settings,
             commands::forget_settings,

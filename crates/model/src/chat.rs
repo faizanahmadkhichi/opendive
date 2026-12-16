@@ -3,7 +3,7 @@
 use base64::Engine;
 use base64::engine::general_purpose::STANDARD;
 use opendive_core::prompt::{instructions, question};
-use opendive_core::{Ask, Model, ModelError};
+use opendive_core::{Ask, Frame, Model, ModelError};
 use serde_json::{Value, json};
 
 use crate::config::Config;
@@ -46,10 +46,6 @@ impl<T: Transport> ChatModel<T> {
     }
 
     fn body(&self, ask: &Ask<'_>) -> Result<Value, ModelError> {
-        let jpeg = ask
-            .picture
-            .jpeg(PICTURE_QUALITY)
-            .map_err(|error| ModelError::Unreadable(error.to_string()))?;
         Ok(json!({
             "model": self.config.model,
             "messages": [
@@ -57,7 +53,7 @@ impl<T: Transport> ChatModel<T> {
                 { "role": "user", "content": [
                     { "type": "text", "text": question(ask.goal, ask.controls, ask.past) },
                     // "high" keeps the picture at its own size, so a pixel the model names is a pixel of it.
-                    { "type": "image_url", "image_url": { "url": format!("data:image/jpeg;base64,{}", STANDARD.encode(jpeg)), "detail": "high" } },
+                    { "type": "image_url", "image_url": { "url": picture_url(ask.picture)?, "detail": "high" } },
                 ] },
             ],
         }))
@@ -77,6 +73,14 @@ impl<T: Transport> Model for ChatModel<T> {
         }
         reply_text(&body).ok_or_else(|| answer.unreadable())
     }
+}
+
+/// The picture as an image URL, which holds the picture itself.
+pub(crate) fn picture_url(picture: &Frame) -> Result<String, ModelError> {
+    let jpeg = picture
+        .jpeg(PICTURE_QUALITY)
+        .map_err(|error| ModelError::Unreadable(error.to_string()))?;
+    Ok(format!("data:image/jpeg;base64,{}", STANDARD.encode(jpeg)))
 }
 
 /// The text of the first choice: a plain string, or the text parts of a list joined.
