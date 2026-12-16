@@ -1,5 +1,6 @@
 import type { Metadata } from "next";
-import { ArrowDown, ArrowRight } from "lucide-react";
+import { ArrowRight } from "lucide-react";
+import { GithubMark } from "@/components/github-mark";
 import { Abilities } from "@/components/landing/abilities";
 import { Demo } from "@/components/landing/demo";
 import { Dive } from "@/components/landing/dive";
@@ -48,19 +49,16 @@ export default function HomePage() {
                 Watch it <span className="halftone">happen</span>.
               </span>
             </h1>
-            <p className="mx-auto mt-6 max-w-md text-[17px] leading-relaxed text-muted-foreground">Say it or write it. It looks at your screen, clicks and types, and looks again until it is done.</p>
+            <p className="mx-auto mt-6 max-w-md text-[17px] leading-relaxed text-muted-foreground">Say it or type it. It clicks and types until it is done.</p>
             <div className="mt-8 flex justify-center gap-2.5">
               <a href="#pricing" className="btn btn-ink">
                 Get it
               </a>
-              <a href="#demo" className="btn btn-plain">
-                Try it here <ArrowDown size={14} />
+              <a href={REPO_URL} target="_blank" rel="noopener noreferrer" className="btn btn-plain">
+                <GithubMark size={16} /> GitHub
               </a>
             </div>
             <Systems />
-            <p className="mt-4 text-[13px] text-muted-foreground">
-              <span className="aurora">Any model</span>. <span className="aurora [animation-delay:-3s]">Dry-run built in</span>. <span className="aurora [animation-delay:-6s]">Open source</span>.
-            </p>
           </div>
 
           {/* The app, mounted on the ground */}
