@@ -77,6 +77,8 @@ export function ShortcutSetting({ desktop }: { desktop: Desktop }) {
           <Button
             aria-label={recording ? "Press the new keys" : `Change the shortcut, ${shortcut.keys}`}
             title={recording ? "Esc to cancel" : "Change"}
+            // A shortcut with Space in it, tried out here, is not a press of this button.
+            onKeyDown={(event) => (event.ctrlKey || event.altKey || event.metaKey) && event.preventDefault()}
             onClick={() => {
               setProblem("");
               setRecording(!recording);

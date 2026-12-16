@@ -19,6 +19,7 @@ For Windows and macOS, with any provider and any model.
   or deleting.
 - **Change your mind.** Say more while it works, without starting again.
 - **Take the mouse back.** Move it, and opendive waits until you let go, then looks at the screen again.
+- **Open it from any program** with Ctrl+Shift+Space, and press it again to hide it. Settings can change the keys.
 - **Stop it from any program** with Esc.
 - **See what it costs**: each goal, and everything spent so far.
 - **Try it safely.** Dry-run only shows where it would act. **Drive** uses the real mouse and keyboard.
@@ -61,6 +62,11 @@ screen. A model can still get both wrong, so watch what it does.
 
 Move the mouse and it waits. Once the pointer has lain still for a second it looks at the screen again and
 goes on from what it sees. Typing on the keyboard is not noticed yet.
+
+Ctrl+Shift+Space, or a click on the icon in the tray (the menu bar on macOS), shows and hides the window from any
+program. Under a goal the window comes forward without taking the keyboard, so the goal goes on undisturbed.
+Hiding the window ends nothing; closing it quits opendive. To change the keys, press the model's name and then the
+shortcut. If another program holds them, the settings say so.
 
 To say it instead, press the microphone button, or Ctrl+Space while the window is in front. It listens
 until you press it again, and the window can be behind others or minimized. When you have said something

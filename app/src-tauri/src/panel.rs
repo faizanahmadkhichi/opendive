@@ -18,9 +18,10 @@ const OPEN: &str = "open";
 const BOX: &str = "box";
 const SETTINGS: &str = "settings";
 
-/// Pressing the tray icon takes the keyboard from the panel first. One that had it this short a
-/// time ago still counts as the window in front.
-const JUST_LEFT: Duration = Duration::from_millis(500);
+/// Pressing the tray icon takes the keyboard from the panel first, and on Windows the icon may be
+/// behind an arrow that is pressed before it. A panel that had the keyboard this short a time ago
+/// still counts as the window in front.
+const JUST_LEFT: Duration = Duration::from_secs(3);
 
 #[derive(Default)]
 pub struct Place {

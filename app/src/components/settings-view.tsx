@@ -122,7 +122,7 @@ export function SettingsView({ desktop, onDone }: { desktop: Desktop; /** Back t
   }
 
   return (
-    <section aria-label="Model settings" className="arrive flex min-h-0 flex-1 flex-col px-3 pb-3">
+    <section aria-label="Model settings" className="arrive min-h-0 flex-1 overflow-y-auto px-3 pb-3">
       <div className="flex items-center gap-1 pb-2">
         <button
           type="button"

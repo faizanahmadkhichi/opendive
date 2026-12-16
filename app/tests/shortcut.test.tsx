@@ -102,6 +102,15 @@ describe("ShortcutSetting", () => {
     expect(desktop.sent("setShortcut")).toEqual([]);
   });
 
+  it("is not pressed by a shortcut tried out while it has the focus", async () => {
+    await start();
+    const space = event({ code: "Space", key: " ", ctrlKey: true, shiftKey: true });
+
+    await act(async () => void keys().dispatchEvent(space));
+
+    expect(space.defaultPrevented).toBe(true);
+  });
+
   it("says another program may hold keys that never arrive, and goes on waiting", async () => {
     await start();
 
