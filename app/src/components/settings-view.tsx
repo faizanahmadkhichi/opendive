@@ -162,7 +162,7 @@ export function SettingsView({ desktop, onDone }: { desktop: Desktop; /** Back t
           if (ready) void finish(desktop.saveSettings({ provider, key: listing ? "" : key, model: chosen, address: server ? address : "" }));
         }}
       >
-        <Choice label="Provider" options={PROVIDERS} value={provider} disabled={busy} onChange={changeProvider} />
+        <Choice label="Provider" options={PROVIDERS} value={provider} disabled={busy} className="[&_button]:text-[11px] [&_button]:tracking-tight" onChange={changeProvider} />
         {server && (
           <div>
             <label htmlFor={addressId} className="mb-1.5 block px-0.5 text-[12px] font-medium">

@@ -151,14 +151,15 @@ fn check(transport: &FakeTransport) -> Result<(), ModelError> {
 }
 
 #[test]
-fn a_server_of_ones_own_is_tried_with_quiet_before_anyone_speaks() {
-    let transport = FakeTransport::answering(200, r#"{"text":""}"#);
+fn a_server_of_ones_own_is_asked_for_speech_without_sending_any_sound() {
+    let transport = FakeTransport::answering(400, r#"{"error":{"message":"No input file found for transcription"}}"#);
 
     assert_eq!(check(&transport), Ok(()));
 
     let posted = transport.posted();
     assert_eq!(posted[0].url, "http://localhost:1234/v1/audio/transcriptions");
-    assert!(holds(&posted[0].bytes, &sound().wav()));
+    assert!(holds(&posted[0].bytes, b"local-speech"));
+    assert!(!holds(&posted[0].bytes, b"RIFF"));
 }
 
 #[test]
@@ -167,6 +168,13 @@ fn a_server_with_no_speech_is_said_to_have_none() {
         let error = check(&FakeTransport::answering(status, body)).unwrap_err();
         assert_eq!(error, ModelError::NoVoice("Not found".into()));
     }
+}
+
+#[test]
+fn a_server_that_wants_a_key_says_so_before_anyone_speaks() {
+    let error = check(&FakeTransport::answering(401, r#"{"error":"Invalid key"}"#)).unwrap_err();
+
+    assert!(matches!(error, ModelError::Refused { status: 401, .. }));
 }
 
 #[test]

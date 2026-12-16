@@ -22,8 +22,8 @@ For Windows and macOS, with any provider and any model.
 - **Stop it from any program** with Esc.
 - **See what it costs**: each goal, and everything spent so far.
 - **Try it safely.** Dry-run only shows where it would act. **Drive** uses the real mouse and keyboard.
-- **Use your own model**: your ChatGPT subscription, OpenRouter, OpenAI, or any server that speaks the same
-  chat API.
+- **Use your own model**: your ChatGPT subscription, OpenRouter, OpenAI, Ollama on your own computer, or any
+  server that speaks the same chat API.
 
 ![Told to clear the downloads, opendive asks whether to delete 214 files for good, and clicks Clear only after Yes is pressed](docs/ask.gif)
 
@@ -107,11 +107,25 @@ are carried out by opendive, as with any other model.
 Only goals you type work this way. The microphone needs OpenRouter or OpenAI, because Codex has nothing that writes
 down speech.
 
+### On your own computer, with Ollama
+
+Open [Ollama](https://ollama.com), press the model's name, choose **Ollama**, and pick a model. Only those that can
+read a picture are listed; to get one, run `ollama pull qwen3-vl:4b`. Models that Ollama runs on its own servers are
+left out, so what is sent stays on your computer. No key is needed and nothing is counted as spent. Voice is not
+available with Ollama yet. A small model makes more mistakes than a large one: try it in **Dry-run** first.
+
+### With a server of your own
+
+Choose **Server** and write its address, such as `http://localhost:1234/v1`, and the name of a model that can read a
+picture. Add a key only if the server wants one. The address must start with `https://`, unless the server is on
+this computer. A cost is shown only when the server names one. The microphone works if the server offers
+`audio/transcriptions` and answers to the model name `whisper-1`.
+
 ### With a file
 
 Copy `.env.example` to `.env` and fill in one key, `OPENROUTER_API_KEY` or `OPENAI_API_KEY`.
 `OPENDIVE_MODEL` names another model, and `OPENDIVE_BASE_URL` points at any other server that speaks the same
-chat API, such as a local one, which the window cannot set up yet. The file is read only while nothing is
+chat API. The file is read only while nothing is
 saved in the window: a setup saved there is used alone.
 
 Each turn sends a picture of your main display to that provider. On Windows it also sends what the buttons,
@@ -132,8 +146,7 @@ for each answer, and that is added up. OpenAI names no price, so its tokens are 
 The microphone is open from one press of its button to the next. Only what was said, with the second
 of quiet around it, goes to the same provider to be written down: your computer tells speech from quiet
 by how loud it is, so quiet is sent nowhere, but a loud noise may be. None of it is kept on your computer. In the `.env` file,
-`OPENDIVE_SPEECH_MODEL` names another model for that. A server of your own must offer
-`audio/transcriptions` beside its chat API, and needs that model named.
+`OPENDIVE_SPEECH_MODEL` names another model for that, and a server set up in that file needs it named.
 
 A goal ends when the model answers `done`, after 25 turns, or when you stop it: press **Stop**, or press Esc,
 which works from any program while a goal is worked on.
