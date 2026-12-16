@@ -50,6 +50,8 @@ fn main() {
             commands::steer,
             commands::stop,
             commands::listen,
+            commands::get_voice,
+            commands::cancel_voice,
             commands::stop_listening
         ])
         .setup(|app| {

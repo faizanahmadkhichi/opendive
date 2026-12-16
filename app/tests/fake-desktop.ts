@@ -44,6 +44,9 @@ export class FakeDesktop implements Desktop {
   noSaving = "";
   /** When set, the microphone cannot be opened, with this sentence. */
   noMicrophone = "";
+  /** Whether the voice file must be downloaded before the microphone can be opened. */
+  noVoice = false;
+  private voice: { resolve: (done: boolean) => void; reject: (reason: string) => void } | null = null;
   private openers = new Set<(opening: Opening) => void>();
   private handlers = new Set<(progress: Progress) => void>();
   private goal: { resolve: (ending: Ending) => void; reject: (reason: string) => void } | null = null;
@@ -165,9 +168,33 @@ export class FakeDesktop implements Desktop {
     return Promise.resolve();
   }
 
-  listen(): Promise<void> {
+  listen(): Promise<boolean> {
     this.requests.push("listen");
-    return this.noMicrophone ? Promise.reject(this.noMicrophone) : Promise.resolve();
+    return this.noMicrophone ? Promise.reject(this.noMicrophone) : Promise.resolve(!this.noVoice);
+  }
+
+  /** Stays open until the test ends it with `voiceCame` or `voiceFailed`, also once it is cancelled: the real one takes a moment too. */
+  getVoice(): Promise<boolean> {
+    this.requests.push("getVoice");
+    return new Promise((resolve, reject) => {
+      this.voice = { resolve, reject };
+    });
+  }
+
+  cancelVoice(): Promise<void> {
+    this.requests.push("cancelVoice");
+    return Promise.resolve();
+  }
+
+  /** The voice file is here. Wrap it in `act`. */
+  voiceCame(): void {
+    this.noVoice = false;
+    this.voice?.resolve(true);
+  }
+
+  /** The voice file did not come, with this sentence. Wrap it in `act`. */
+  voiceFailed(reason: string): void {
+    this.voice?.reject(reason);
   }
 
   stopListening(): Promise<void> {

@@ -16,6 +16,7 @@ dotenvy.workspace = true
 opendive-core.workspace = true
 opendive-model.workspace = true
 opendive-platform.workspace = true
+opendive-whisper.workspace = true
 serde.workspace = true
 # macos-private-api: a see-through window on macOS needs it.
 tauri = { version = "2", features = ["macos-private-api", "tray-icon"] }

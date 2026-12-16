@@ -110,8 +110,14 @@ Codex does the signing in, and opendive never reads what it signs in with. Codex
 search, apps and MCP servers are turned off, and a turn in which it begins to use one is ended. The commands it answers with
 are carried out by opendive, as with any other model.
 
-Only goals you type work this way. The microphone needs OpenRouter or OpenAI, because Codex has nothing that writes
-down speech.
+You can talk too. Codex has nothing that writes down speech, so your computer does it. The first time you press the
+microphone, opendive asks before it downloads the model for that, which is OpenAI's open Whisper model: one file of 60 MB
+from huggingface.co, checked before it is used. The sound of your voice then goes nowhere, and the microphone works
+with no connection, though what you ask for still needs one. Say it in English or in the language your computer is
+set to. The model is small: in a noisy room it gets words wrong, so read what it heard.
+
+The file is `whisper-base.bin`, in the folder `com.opendive.app`, which is in `%LOCALAPPDATA%` on Windows and in
+`~/Library/Application Support` on macOS. Delete it to have the space back.
 
 ### On your own computer, with Ollama
 
@@ -151,7 +157,7 @@ for each answer, and that is added up. OpenAI names no price, so its tokens are 
 `spent.json`, beside the saved key, and is sent nowhere.
 
 The microphone is open from one press of its button to the next. Only what was said, with the second
-of quiet around it, goes to the same provider to be written down: your computer tells speech from quiet
+of quiet around it, goes to the same provider to be written down, or with a ChatGPT subscription to no one: your computer tells speech from quiet
 by how loud it is, so quiet is sent nowhere, but a loud noise may be. None of it is kept on your computer. In the `.env` file,
 `OPENDIVE_SPEECH_MODEL` names another model for that, and a server set up in that file needs it named.
 

@@ -5,6 +5,7 @@ import { ScreenView } from "@/components/screen-view";
 import { SettingsView } from "@/components/settings-view";
 import { StepList, type Entry, type EntryBody } from "@/components/step-list";
 import { TitleBar } from "@/components/title-bar";
+import { VoiceOffer } from "@/components/voice-offer";
 import { type Desktop, type Ending, type Mode, messageOf, type Point, type Shot, type Spot, type Voice } from "@/lib/desktop";
 import { add as plus, NOTHING, spentText } from "@/lib/spent";
 
@@ -45,12 +46,16 @@ export function Panel({ desktop }: { desktop: Desktop }) {
   const [spent, setSpent] = useState(NOTHING);
   const [error, setError] = useState("");
   const [voice, setVoice] = useState<Voice>("off");
+  // The voice file is missing: the person is asked whether to download it, or it is how far that is.
+  const [offer, setOffer] = useState<"asked" | number | null>(null);
   // The settings of the model are shown in place of everything under the title bar.
   const [settingsOpen, setSettingsOpen] = useState(false);
   // The version that came after this one, when the website says one did.
   const [newer, setNewer] = useState("");
   // The microphone being opened, so that it is not closed before it is open.
-  const opening = useRef<Promise<void>>(Promise.resolve());
+  const opening = useRef<Promise<unknown>>(Promise.resolve());
+  // The download of the voice file that is waited for. One that was cancelled no longer is.
+  const getting = useRef<Promise<boolean> | null>(null);
   // What to do with words the microphone heard, as things are now.
   const hear = useRef<(words: string) => void>(() => {});
   const box = useRef<HTMLInputElement>(null);
@@ -143,6 +148,9 @@ export function Panel({ desktop }: { desktop: Desktop }) {
           case "unheard":
             setVoice((voice) => (voice === "off" ? voice : "listening"));
             setError(progress.message);
+            break;
+          case "fetching":
+            setOffer((offer) => (typeof offer === "number" ? progress.percent : offer));
             break;
         }
       }),
@@ -247,7 +255,7 @@ export function Panel({ desktop }: { desktop: Desktop }) {
 
   /** One press opens the microphone, which then listens until the next press closes it. */
   const pressTalk = useCallback(() => {
-    if (settingsOpen) return;
+    if (settingsOpen || typeof offer === "number") return;
     if (voice !== "off") {
       setVoice("off");
       void opening.current.then(
@@ -260,12 +268,44 @@ export function Panel({ desktop }: { desktop: Desktop }) {
     opening.current = opened;
     setVoice("listening");
     setError("");
-    opened.catch((failure: unknown) => {
-      if (opening.current !== opened) return;
-      setVoice("off");
-      setError(messageOf(failure));
+    setOffer(null);
+    opened.then(
+      (open) => {
+        if (open || opening.current !== opened) return;
+        setVoice("off");
+        setOffer("asked");
+      },
+      (failure: unknown) => {
+        if (opening.current !== opened) return;
+        setVoice("off");
+        setError(messageOf(failure));
+      },
+    );
+  }, [desktop, settingsOpen, voice, offer]);
+
+  /** Gets the voice file. The microphone stays closed after it: the person may have turned to something else. */
+  async function getVoice() {
+    setOffer(0);
+    setError("");
+    const got = desktop.getVoice();
+    getting.current = got;
+    let failed = "";
+    const done = await got.catch((failure: unknown) => {
+      failed = messageOf(failure);
+      return false;
     });
-  }, [desktop, settingsOpen, voice]);
+    if (getting.current !== got) return;
+    setOffer(null);
+    if (failed) setError(failed);
+    if (done) add({ kind: "note", text: "Voice is ready. Press the microphone to talk." });
+  }
+
+  /** What is on its way still has to come before the download ends, and nobody waits for that. */
+  function cancelVoice() {
+    getting.current = null;
+    setOffer(null);
+    void desktop.cancelVoice();
+  }
 
   // Ctrl+Space, anywhere in the window, is the microphone button.
   useEffect(() => {
@@ -294,6 +334,7 @@ export function Panel({ desktop }: { desktop: Desktop }) {
     if (!changed) return;
     // Whatever went wrong before was said about the old setup.
     setError("");
+    setOffer((offer) => (offer === "asked" ? null : offer));
     desktop.model().then(setModel, () => setModel(""));
   }
 
@@ -313,6 +354,7 @@ export function Panel({ desktop }: { desktop: Desktop }) {
           <StepList entries={entries} status={waiting ? "Waiting while you use the mouse" : asking ? "Looking at the screen" : ""} />
         </div>
         {working && asked && !stopping && <Answer onAnswer={(words) => void steer(words)} />}
+        {offer !== null && <VoiceOffer percent={offer === "asked" ? null : offer} onGet={() => void getVoice()} onLeave={() => setOffer(null)} onCancel={cancelVoice} />}
         <CommandBox
           ref={box}
           value={line}

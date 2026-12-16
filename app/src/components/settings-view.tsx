@@ -24,7 +24,7 @@ const KEYS_FROM: Record<KeyProvider, string> = {
 const GOES_TO: Record<ProviderName, string> = {
   openrouter: "The key is kept on this computer and sent only to the provider.",
   openai: "The key is kept on this computer and sent only to the provider.",
-  chatgpt: "Goals and pictures of your screen go to OpenAI through Codex, and count toward what your plan allows. Voice needs OpenRouter or OpenAI.",
+  chatgpt: "Goals and pictures of your screen go to OpenAI through Codex, and count toward what your plan allows. What you say is written down on this computer.",
   ollama: "Goals and pictures of your screen stay on this computer. Voice is not available with Ollama yet.",
   server: "Goals and pictures of your screen go to this server, and the key only there. Voice works if it offers audio/transcriptions.",
 };

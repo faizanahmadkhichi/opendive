@@ -107,7 +107,9 @@ export type Progress =
   /** What was said, written down. "" when no words were in it. */
   | { kind: "heard"; words: string }
   /** What was said could not be written down, with why. */
-  | { kind: "unheard"; message: string };
+  | { kind: "unheard"; message: string }
+  /** How much of the voice file has come, from 0 to 100. */
+  | { kind: "fetching"; percent: number };
 
 /** The panel's side of the app. The real one is in tauri.ts; tests use tests/fake-desktop.ts. */
 export interface Desktop {
@@ -151,9 +153,15 @@ export interface Desktop {
   stop(): Promise<void>;
   /**
    * Opens the microphone, which listens until `stopListening`. Each thing said arrives through
-   * onProgress once the person pauses. Rejects with why it could not be opened.
+   * onProgress once the person pauses. Rejects with why it could not be opened. Resolves false, and
+   * stays closed, when the voice file must be downloaded first: what is said to a ChatGPT
+   * subscription is written down on this computer.
    */
-  listen(): Promise<void>;
+  listen(): Promise<boolean>;
+  /** Downloads the voice file, with how far it is through onProgress. Resolves false when it was cancelled. */
+  getVoice(): Promise<boolean>;
+  /** Ends the download of the voice file. */
+  cancelVoice(): Promise<void>;
   /** Closes the microphone. */
   stopListening(): Promise<void>;
   /** Calls `handler` as things happen. Returns how to stop listening. */

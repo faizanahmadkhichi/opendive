@@ -23,7 +23,10 @@ export const tauriDesktop: Desktop = {
   send: (line) => invoke<Ending | null>("send", { line }),
   steer: (line) => invoke<boolean>("steer", { line }),
   stop: () => invoke("stop"),
-  listen: () => invoke("listen"),
+  // The languages of the computer: what is said is most likely in one of them.
+  listen: () => invoke<boolean>("listen", { languages: navigator.languages }),
+  getVoice: () => invoke<boolean>("get_voice"),
+  cancelVoice: () => invoke("cancel_voice"),
   stopListening: () => invoke("stop_listening"),
   onProgress: (handler) => {
     const listening = listen<Progress>("progress", (event) => handler(event.payload));
