@@ -317,7 +317,7 @@ impl<W: Wire> Client<W> {
                 // The next commands are a small step, and the person is waiting for them.
                 "effort": "low",
                 "input": [
-                    { "type": "text", "text": question(ask.goal, ask.past), "text_elements": [] },
+                    { "type": "text", "text": question(ask.goal, ask.controls, ask.past), "text_elements": [] },
                     { "type": "image", "url": picture, "detail": "high" },
                 ],
             }),

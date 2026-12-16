@@ -27,6 +27,7 @@ fn spent_on(answer: &str) -> (Vec<Spent>, bool) {
         .next(&Ask {
             goal: "open the settings",
             picture: &picture,
+            controls: "",
             past: &[],
         });
     let spent = record.lock().unwrap().clone();

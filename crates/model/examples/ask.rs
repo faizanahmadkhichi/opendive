@@ -71,6 +71,7 @@ fn ask(file: &str, goal: &str, model: Option<&String>, chatgpt: bool) -> Result<
         .next(&Ask {
             goal,
             picture: &picture,
+            controls: "",
             past: &[],
         })
         .map_err(|error| error.to_string())?;

@@ -1,11 +1,11 @@
-use opendive_core::{Button, Command, Key, ParseError, Point, Written};
+use opendive_core::{Button, Command, Key, ParseError, Place, Point, Written};
 
 fn parse(line: &str) -> Result<Command, ParseError> {
     line.parse()
 }
 
-fn at(x: i32, y: i32) -> Point {
-    Point::new(x, y)
+fn at(x: i32, y: i32) -> Place {
+    Point::new(x, y).into()
 }
 
 #[test]
@@ -62,6 +62,40 @@ fn reads_each_command() {
             summary: "Opened the file".into()
         })
     );
+}
+
+#[test]
+fn a_control_by_its_number_stands_in_place_of_x_and_y() {
+    let control = Place::Control { control: 12 };
+    assert_eq!(
+        parse("click #12 right x2"),
+        Ok(Command::Click {
+            at: control,
+            button: Button::Right,
+            count: 2
+        })
+    );
+    assert_eq!(
+        parse("drag #12 30 40"),
+        Ok(Command::Drag {
+            from: control,
+            to: at(30, 40)
+        })
+    );
+    for line in ["move #12", "click #12", "scroll #12 0 -3", "drag 1 2 #12", "drag #12 #7"] {
+        assert_eq!(parse(line).map(|command| command.to_string()), Ok(line.to_owned()));
+    }
+    for line in [
+        "click #",
+        "click #x",
+        "click #-1",
+        "click # 12",
+        "move #12 5",
+        "drag #12",
+        "scroll #12 3",
+    ] {
+        assert!(matches!(parse(line), Err(ParseError::Usage(_))), "{line}");
+    }
 }
 
 #[test]
@@ -304,6 +338,7 @@ fn a_command_with_a_part_missing_is_mistyped_not_a_goal() {
         "double 1 2 3",
         "click 5 5 right x9 7",
         "drag 1 2 3",
+        "drag #3",
         "key",
         "key entr",
         "key escape",

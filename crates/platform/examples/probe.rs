@@ -6,17 +6,20 @@
 //! cargo run -p opendive-platform --example probe -- pointer                 # where the pointer is
 //! cargo run -p opendive-platform --example probe -- act "move 640 360"      # dry-run
 //! cargo run -p opendive-platform --example probe -- drive "click 640 360"   # really clicks
+//! cargo run -p opendive-platform --example probe -- controls [seconds]      # of the window in front
 //! cargo run -p opendive-platform --example probe -- hear speech.wav [seconds]
 //! ```
 //!
-//! `act` and `drive` point at places on a 1280-wide picture of the main display.
+//! `act` and `drive` point at places on a 1280-wide picture of the main display, or at a control by its
+//! number: `drive "click #12"`.
+//! `controls` waits for the seconds first, to bring a window in front.
 
 use std::process::ExitCode;
 use std::thread;
 use std::time::{Duration, Instant};
 
 use opendive_core::{Executor, Mode, Screen, Session};
-use opendive_platform::{Listening, SystemInput, SystemScreen};
+use opendive_platform::{Listening, SystemControls, SystemInput, SystemScreen};
 
 /// The width of the picture `act` and `drive` point at.
 const FRAME_WIDTH: u32 = 1280;
@@ -34,7 +37,7 @@ fn main() -> ExitCode {
 }
 
 fn run(args: &[&str]) -> Result<(), String> {
-    let mut session = Session::new(SystemScreen, Executor::new(SystemInput));
+    let mut session = Session::new(SystemScreen, Executor::new(SystemInput).with_controls(SystemControls::default()));
     match args {
         ["displays"] => {
             for display in SystemScreen.displays().map_err(|error| error.to_string())? {
@@ -54,9 +57,23 @@ fn run(args: &[&str]) -> Result<(), String> {
             println!("{}×{} in {} ms, saved to {path}", size.width, size.height, took.as_millis());
         }
         ["pointer"] => println!("{:?}", session.pointer().map_err(|error| error.to_string())?),
+        ["controls", rest @ ..] => {
+            let seconds: u64 = rest
+                .first()
+                .map_or(Ok(0), |seconds| seconds.parse())
+                .map_err(|_| "The seconds must be a number.")?;
+            thread::sleep(Duration::from_secs(seconds));
+            session.look(FRAME_WIDTH).map_err(|error| error.to_string())?;
+            let started = Instant::now();
+            let controls = session.list_controls();
+            let took = started.elapsed();
+            print!("{controls}");
+            println!("{} controls in {} ms", controls.lines().count(), took.as_millis());
+        }
         [mode @ ("act" | "drive"), line] => {
             session.set_mode(if *mode == "drive" { Mode::Drive } else { Mode::DryRun });
             session.look(FRAME_WIDTH).map_err(|error| error.to_string())?;
+            session.list_controls();
             let step = session.act(line).map_err(|error| error.to_string())?;
             println!("{step:?}");
         }
@@ -79,7 +96,7 @@ fn run(args: &[&str]) -> Result<(), String> {
         }
         _ => {
             return Err(
-                "Use: probe displays | shot FILE [MAX WIDTH] | pointer | act \"COMMAND\" | drive \"COMMAND\" | hear FILE [SECONDS]".into(),
+                "Use: probe displays | shot FILE [MAX WIDTH] | pointer | controls [SECONDS] | act \"COMMAND\" | drive \"COMMAND\" | hear FILE [SECONDS]".into(),
             );
         }
     }

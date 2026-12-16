@@ -13,7 +13,7 @@ use opendive_core::{
     Agent, Command, Display, Ending, Event, Executor, FRAME_WIDTH, Mode, Model, Phrases, Said, Session, Size, Step, Stop, Written,
 };
 use opendive_model::{ChatModel, CodexModel, Config, Provider, Settings, SpeechModel, Spent, codex, update};
-use opendive_platform::{Listening, SystemInput, SystemScreen};
+use opendive_platform::{Listening, SystemControls, SystemInput, SystemScreen};
 use serde::Serialize;
 use tauri::{AppHandle, Emitter, Manager, State, UserAttentionType};
 use tauri_plugin_opener::OpenerExt;
@@ -66,7 +66,7 @@ pub struct Desk {
 impl Default for Desk {
     /// The app starts in drive. Dry-run is there to be picked.
     fn default() -> Self {
-        let mut session = Session::new(SystemScreen, Executor::new(SystemInput));
+        let mut session = Session::new(SystemScreen, Executor::new(SystemInput).with_controls(SystemControls::default()));
         session.set_mode(Mode::Drive);
         Self {
             session: Mutex::new(session),

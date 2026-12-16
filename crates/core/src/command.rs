@@ -1,6 +1,6 @@
 //! The commands a model writes, one per line: `click 640 360`, `type "hello"`.
 //!
-//! Places are pixels of the frame the model was shown.
+//! Places are pixels of the frame the model was shown, or controls of the list it was given: `click #12`.
 
 use std::fmt;
 use std::str::FromStr;
@@ -188,25 +188,50 @@ impl TryFrom<String> for Key {
     }
 }
 
+/// Where a command acts: `640 360` or `#12`.
+#[derive(Debug, Clone, Copy, PartialEq, Eq, Serialize, Deserialize)]
+#[serde(untagged)]
+pub enum Place {
+    /// A pixel of the frame.
+    Pixel(Point),
+    /// The middle of a control, by its number in the list the model was given.
+    Control { control: u32 },
+}
+
+impl From<Point> for Place {
+    fn from(at: Point) -> Self {
+        Self::Pixel(at)
+    }
+}
+
+impl fmt::Display for Place {
+    fn fmt(&self, f: &mut fmt::Formatter<'_>) -> fmt::Result {
+        match self {
+            Self::Pixel(at) => write!(f, "{} {}", at.x, at.y),
+            Self::Control { control } => write!(f, "#{control}"),
+        }
+    }
+}
+
 #[derive(Debug, Clone, PartialEq, Eq, Serialize, Deserialize)]
 #[serde(tag = "kind", rename_all = "lowercase")]
 pub enum Command {
     Move {
-        at: Point,
+        at: Place,
     },
     Click {
-        at: Point,
+        at: Place,
         button: Button,
         count: u8,
     },
     /// The left button held at `from`, moved to `to` and let go.
     Drag {
-        from: Point,
-        to: Point,
+        from: Place,
+        to: Place,
     },
     /// `dx` and `dy` are wheel notches: a positive `dy` scrolls down, a positive `dx` right.
     Scroll {
-        at: Point,
+        at: Place,
         dx: i32,
         dy: i32,
     },
@@ -282,7 +307,8 @@ fn only_numbers_follow(line: &str) -> bool {
     line.split_whitespace().skip(1).all(|word| {
         // `x9` is a count too, though more clicks than one command makes.
         let count = word.strip_prefix('x').is_some_and(|times| times.parse::<u32>().is_ok());
-        count || word.parse::<i64>().is_ok() || Button::named(word).is_some()
+        let number = word.strip_prefix('#').unwrap_or(word).parse::<i64>().is_ok();
+        count || number || Button::named(word).is_some()
     })
 }
 
@@ -296,9 +322,8 @@ fn names_one_key(line: &str) -> bool {
 const MAX_CLICKS: u8 = 3;
 
 impl Command {
-    /// The place on the frame this command points at, if it points at one. A drag points at
-    /// where it starts.
-    pub fn at(&self) -> Option<Point> {
+    /// The place this command points at, if it points at one. A drag points at where it starts.
+    pub fn at(&self) -> Option<Place> {
         match self {
             Self::Move { at } | Self::Click { at, .. } | Self::Scroll { at, .. } | Self::Drag { from: at, .. } => Some(*at),
             Self::Type { .. } | Self::Key { .. } | Self::Wait { .. } | Self::Ask { .. } | Self::Done { .. } => None,
@@ -316,29 +341,29 @@ impl FromStr for Command {
         let words: Vec<&str> = rest.split_whitespace().collect();
         match word {
             "" => Err(ParseError::Empty),
-            "move" => match words[..] {
-                [x, y] => Ok(Self::Move { at: place(x, y, MOVE)? }),
+            "move" => match place(&words, MOVE)? {
+                (at, []) => Ok(Self::Move { at }),
                 _ => Err(ParseError::Usage(MOVE)),
             },
             "click" => click(&words),
-            "double" => match words[..] {
-                [x, y] => Ok(Self::Click {
-                    at: place(x, y, DOUBLE)?,
+            "double" => match place(&words, DOUBLE)? {
+                (at, []) => Ok(Self::Click {
+                    at,
                     button: Button::Left,
                     count: 2,
                 }),
                 _ => Err(ParseError::Usage(DOUBLE)),
             },
-            "drag" => match words[..] {
-                [x1, y1, x2, y2] => Ok(Self::Drag {
-                    from: place(x1, y1, DRAG)?,
-                    to: place(x2, y2, DRAG)?,
-                }),
-                _ => Err(ParseError::Usage(DRAG)),
-            },
-            "scroll" => match words[..] {
-                [x, y, dx, dy] => Ok(Self::Scroll {
-                    at: place(x, y, SCROLL)?,
+            "drag" => {
+                let (from, rest) = place(&words, DRAG)?;
+                match place(rest, DRAG)? {
+                    (to, []) => Ok(Self::Drag { from, to }),
+                    _ => Err(ParseError::Usage(DRAG)),
+                }
+            }
+            "scroll" => match place(&words, SCROLL)? {
+                (at, [dx, dy]) => Ok(Self::Scroll {
+                    at,
                     dx: dx.parse().map_err(|_| ParseError::Usage(SCROLL))?,
                     dy: dy.parse().map_err(|_| ParseError::Usage(SCROLL))?,
                 }),
@@ -367,10 +392,7 @@ impl FromStr for Command {
 }
 
 fn click(words: &[&str]) -> Result<Command, ParseError> {
-    let [x, y, options @ ..] = words else {
-        return Err(ParseError::Usage(CLICK));
-    };
-    let at = place(x, y, CLICK)?;
+    let (at, options) = place(words, CLICK)?;
     let mut button = None;
     let mut count = None;
     for option in options {
@@ -408,12 +430,15 @@ fn times(word: &str) -> Option<u8> {
     (1..=MAX_CLICKS).contains(&count).then_some(count)
 }
 
-fn place(x: &str, y: &str, usage: &'static str) -> Result<Point, ParseError> {
+/// The place that words start with, `X Y` or `#N`, and the words after it.
+fn place<'a, 'b>(words: &'a [&'b str], usage: &'static str) -> Result<(Place, &'a [&'b str]), ParseError> {
     let pixel = |word: &str| word.parse::<u32>().ok().and_then(|value| i32::try_from(value).ok());
-    match (pixel(x), pixel(y)) {
-        (Some(x), Some(y)) => Ok(Point::new(x, y)),
-        _ => Err(ParseError::Usage(usage)),
-    }
+    let read = match words {
+        [first, rest @ ..] if first.starts_with('#') => first[1..].parse().ok().map(|control| (Place::Control { control }, rest)),
+        [x, y, rest @ ..] => pixel(x).zip(pixel(y)).map(|(x, y)| (Point::new(x, y).into(), rest)),
+        _ => None,
+    };
+    read.ok_or(ParseError::Usage(usage))
 }
 
 /// The text between one pair of double quotes, with `\"`, `\\`, `\n` and `\t` read as written.
@@ -455,9 +480,9 @@ fn quote(text: &str) -> String {
 impl fmt::Display for Command {
     fn fmt(&self, f: &mut fmt::Formatter<'_>) -> fmt::Result {
         match self {
-            Self::Move { at } => write!(f, "move {} {}", at.x, at.y),
+            Self::Move { at } => write!(f, "move {at}"),
             Self::Click { at, button, count } => {
-                write!(f, "click {} {}", at.x, at.y)?;
+                write!(f, "click {at}")?;
                 if *button != Button::Left {
                     write!(f, " {}", button.name())?;
                 }
@@ -466,8 +491,8 @@ impl fmt::Display for Command {
                 }
                 Ok(())
             }
-            Self::Drag { from, to } => write!(f, "drag {} {} {} {}", from.x, from.y, to.x, to.y),
-            Self::Scroll { at, dx, dy } => write!(f, "scroll {} {} {dx} {dy}", at.x, at.y),
+            Self::Drag { from, to } => write!(f, "drag {from} {to}"),
+            Self::Scroll { at, dx, dy } => write!(f, "scroll {at} {dx} {dy}"),
             Self::Type { text } => write!(f, "type {}", quote(text)),
             Self::Key { keys } => {
                 let names: Vec<String> = keys.iter().map(Key::to_string).collect();

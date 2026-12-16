@@ -13,5 +13,9 @@ enigo = "0.6"
 opendive-core.workspace = true
 xcap = "0.10"
 
+[target.'cfg(windows)'.dependencies]
+# 0.26 moves to a newer `windows` crate than the one xcap and enigo already bring.
+uiautomation = { version = "0.25", default-features = false, features = ["input"] } # It does not build without "input".
+
 [lints]
 workspace = true

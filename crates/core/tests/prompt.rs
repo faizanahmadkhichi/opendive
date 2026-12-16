@@ -57,7 +57,7 @@ fn the_instructions_show_escapes_the_way_they_are_typed() {
 
 #[test]
 fn the_first_question_is_the_goal_alone() {
-    let text = question("open the settings", &[]);
+    let text = question("open the settings", "", &[]);
 
     assert!(text.starts_with("Goal: open the settings\n"));
     assert!(text.contains("This is the first turn."));
@@ -78,7 +78,7 @@ fn a_later_question_lists_what_came_of_each_turn() {
         },
     ];
 
-    let text = question("open the settings", &past);
+    let text = question("open the settings", "", &past);
 
     assert!(text.contains("Turn 1:\n  click 10 20 (carried out)\n"));
     assert!(text.contains("Turn 2:\n  press enter (not carried out:"));
@@ -100,7 +100,7 @@ fn what_the_person_said_meanwhile_is_under_the_turn_they_said_it_in() {
         },
     ];
 
-    let text = question("open the settings", &past);
+    let text = question("open the settings", "", &past);
 
     assert!(
         text.contains(
@@ -108,6 +108,34 @@ fn what_the_person_said_meanwhile_is_under_the_turn_they_said_it_in() {
         ),
         "{text}"
     );
+}
+
+#[test]
+fn the_controls_are_listed_after_the_earlier_turns_and_only_when_there_are_any() {
+    let past = [Turn {
+        reply: "wait 50".into(),
+        results: vec!["wait 50 (carried out)".into()],
+        said: vec![],
+    }];
+
+    let text = question("save it", "#3 button \"Save\" 200 110\n", &past);
+
+    assert!(
+        text.contains("wait 50 (carried out)\n\nThe controls of the window in front, as it is now:\n#3 button \"Save\" 200 110\n"),
+        "{text}"
+    );
+    assert!(!question("save it", "", &past).contains("controls"));
+}
+
+#[test]
+fn the_instructions_say_how_to_name_a_control_and_that_numbers_do_not_last() {
+    let text = instructions(Size::new(1280, 720));
+
+    assert!(text.contains("Write #N in place of X Y"), "{text}");
+    assert!(text.contains("The numbers are new every turn"), "{text}");
+    for line in ["click #12", "click #12 right", "scroll #7 0 3"] {
+        assert!(text.contains(line) && line.parse::<Command>().is_ok(), "{line}");
+    }
 }
 
 #[test]
