@@ -10,15 +10,15 @@ use std::time::{Duration, Instant};
 use base64::Engine;
 use base64::engine::general_purpose::STANDARD;
 use opendive_core::{
-    Agent, Command, Display, Ending, Event, Executor, FRAME_WIDTH, Mode, Model, Phrases, Said, Session, Size, Step, Stop, Written,
+    Agent, Command, Display, Ending, Error, Event, Executor, FRAME_WIDTH, Mode, Model, Phrases, Said, Session, Size, Step, Stop, Written,
 };
 use opendive_model::{ChatModel, CodexModel, Config, OllamaModel, Provider, Settings, SpeechModel, Spent, codex, ollama, update};
-use opendive_platform::{Listening, SystemControls, SystemInput, SystemScreen};
+use opendive_platform::{Listening, SystemControls, SystemInput, SystemLauncher, SystemScreen};
 use serde::Serialize;
 use tauri::{AppHandle, Emitter, Manager, State, UserAttentionType};
 use tauri_plugin_opener::OpenerExt;
 
-use crate::{PANEL, overlay, stop_key};
+use crate::{PANEL, overlay, panel, stop_key, summon, tray};
 
 /// How finely the panel's copy of the picture is kept, from 1 to 100.
 const PREVIEW_QUALITY: u8 = 72;
@@ -59,6 +59,8 @@ pub struct Desk {
     stop: Stop,
     /// What is said to the goal being worked on. Apart from the session for the same reason.
     said: Said,
+    /// Whether a goal is being worked on.
+    working: AtomicBool,
     /// Whether the microphone is open, from `listen` until `stop_listening`. Setting it to
     /// false closes the microphone. The rest of the time there is none.
     listening: Mutex<Option<Arc<AtomicBool>>>,
@@ -70,12 +72,16 @@ pub struct Desk {
 impl Default for Desk {
     /// The app starts in drive. Dry-run is there to be picked.
     fn default() -> Self {
-        let mut session = Session::new(SystemScreen, Executor::new(SystemInput).with_controls(SystemControls::default()));
+        let executor = Executor::new(SystemInput)
+            .with_controls(SystemControls::default())
+            .with_launcher(SystemLauncher);
+        let mut session = Session::new(SystemScreen, executor);
         session.set_mode(Mode::Drive);
         Self {
             session: Mutex::new(session),
             stop: Stop::default(),
             said: Said::default(),
+            working: AtomicBool::default(),
             listening: Mutex::default(),
             counting: Mutex::default(),
         }
@@ -217,6 +223,19 @@ pub fn forget_settings(app: AppHandle) -> Result<(), String> {
     Settings::forget(&settings_file(&app)?).map_err(|error| format!("The settings could not be deleted: {error}"))
 }
 
+/// The shortcut that shows the panel.
+#[tauri::command]
+pub fn shortcut(app: AppHandle) -> summon::Summon {
+    summon::now(&app)
+}
+
+/// Changes the shortcut that shows the panel, at once. No keys means the usual one. When it is
+/// refused, the one there was still works.
+#[tauri::command]
+pub fn set_shortcut(app: AppHandle, keys: Option<String>) -> Result<summon::Summon, String> {
+    summon::change(&app, keys.as_deref())
+}
+
 /// Everything spent through the app on this computer.
 #[tauri::command]
 pub fn spent(app: AppHandle) -> Result<Spent, String> {
@@ -252,7 +271,7 @@ fn count(app: &AppHandle, spent: Spent) {
     tell(app, Progress::Spent { spent, total });
 }
 
-fn settings_file(app: &AppHandle) -> Result<PathBuf, String> {
+pub fn settings_file(app: &AppHandle) -> Result<PathBuf, String> {
     file_named(app, SETTINGS)
 }
 
@@ -301,14 +320,22 @@ pub fn look(desk: State<'_, Desk>) -> Result<Shot, String> {
 pub fn send(app: AppHandle, desk: State<'_, Desk>, line: String) -> Result<Option<Ending>, String> {
     let line = line.trim();
     let mut session = desk.session();
+    // Why an `open` opened nothing.
+    let mut unopened = None;
     match Written::read(line) {
         Written::Command(_) => {
             // The overlay shows where the pointer is going before anything moves.
             let aim = session.plan(line).map_err(|error| error.to_string())?;
             show(&app, &aim);
-            let step = session.act(line).map_err(|error| error.to_string())?;
-            took(&app, &step);
-            return Ok(None);
+            match session.act(line) {
+                Ok(step) => {
+                    took(&app, &step);
+                    return Ok(None);
+                }
+                // `open the report and print it` is a goal: nothing is installed by that name.
+                Err(Error::Open(error)) => unopened = Some(error.to_string()),
+                Err(error) => return Err(error.to_string()),
+            }
         }
         // A slip of the hand is answered here: no picture of the screen is sent anywhere for it.
         Written::Mistyped(error) => return Err(error.to_string()),
@@ -324,12 +351,16 @@ pub fn send(app: AppHandle, desk: State<'_, Desk>, line: String) -> Result<Optio
         Some(settings) if settings.provider == Provider::Ollama => Box::new(OllamaModel::installed(settings.model.unwrap_or_default())),
         saved => {
             let counted = app.clone();
-            Box::new(ChatModel::over_http(config(saved.as_ref())?).with_spent(move |spent| count(&counted, spent)))
+            Box::new(
+                ChatModel::over_http(config(saved.as_ref()).map_err(|missing| unopened.unwrap_or(missing))?)
+                    .with_spent(move |spent| count(&counted, spent)),
+            )
         }
     };
     // Esc stops the run from anywhere, for as long as the run lasts.
     let stop_key = stop_key::Held::take(&app);
     let esc = stop_key.works();
+    let _working = Working::start(&app);
     let mut agent = Agent::new(model).with_stop(desk.stop.clone()).with_said(desk.said.clone());
     agent
         .run(&mut session, line, |event| match event {
@@ -429,7 +460,30 @@ pub fn stop(app: AppHandle) {
     ask_to_stop(&app);
 }
 
-/// What the Stop button and the Esc key both do.
+/// Whether a goal is being worked on.
+pub fn working(app: &AppHandle) -> bool {
+    app.state::<Desk>().working.load(Ordering::Relaxed)
+}
+
+/// A goal being worked on, for as long as this lives, however the goal ends.
+struct Working(AppHandle);
+
+impl Working {
+    fn start(app: &AppHandle) -> Self {
+        app.state::<Desk>().working.store(true, Ordering::Relaxed);
+        tray::working(app, true);
+        Self(app.clone())
+    }
+}
+
+impl Drop for Working {
+    fn drop(&mut self) {
+        self.0.state::<Desk>().working.store(false, Ordering::Relaxed);
+        tray::working(&self.0, false);
+    }
+}
+
+/// What the Stop button, the Esc key and the tray's Stop all do.
 pub fn ask_to_stop(app: &AppHandle) {
     app.state::<Desk>().stop.ask();
     tell(app, Progress::Stopping);
@@ -444,8 +498,9 @@ fn took(app: &AppHandle, step: &Step) {
 }
 
 /// The goal waits for an answer: the panel may be behind other windows, so its button on the
-/// taskbar or the Dock asks for attention.
+/// taskbar or the Dock asks for attention. A hidden panel has no such button, and is shown.
 fn call(app: &AppHandle) {
+    panel::unhide(app);
     if let Some(panel) = app.get_webview_window(PANEL) {
         // The question is in the panel whether or not the button could call for it.
         let _ = panel.request_user_attention(Some(UserAttentionType::Critical));

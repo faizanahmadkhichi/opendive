@@ -1,5 +1,6 @@
 import { ArrowLeft, ChevronDown } from "lucide-react";
 import { useEffect, useId, useState } from "react";
+import { ShortcutSetting } from "@/components/shortcut-setting";
 import { Button, Choice } from "@/components/ui";
 import { type CodexState, type Desktop, messageOf, type OllamaState, type ProviderName, type Settings } from "@/lib/desktop";
 import { isKeyProvider, isListed, type KeyProvider, MODELS } from "@/lib/models";
@@ -142,7 +143,7 @@ export function SettingsView({ desktop, onDone }: { desktop: Desktop; /** Back t
   }
 
   return (
-    <section aria-label="Model settings" className="arrive flex min-h-0 flex-1 flex-col px-3 pb-3">
+    <section aria-label="Model settings" className="arrive min-h-0 flex-1 overflow-y-auto px-3 pb-3">
       <div className="flex items-center gap-1 pb-2">
         <button
           type="button"
@@ -153,7 +154,7 @@ export function SettingsView({ desktop, onDone }: { desktop: Desktop; /** Back t
         >
           <ArrowLeft size={15} />
         </button>
-        <h1 className="text-[14px] font-semibold tracking-tight">Model</h1>
+        <h1 className="text-[14px] font-semibold tracking-tight">Settings</h1>
       </div>
       <form
         className="space-y-4 rounded-2xl bg-surface p-4 shadow-float"
@@ -241,6 +242,7 @@ export function SettingsView({ desktop, onDone }: { desktop: Desktop; /** Back t
       </p>
       {/* What was spent was spent on keys. A subscription and a model of one's own add nothing to it. */}
       {spent && isKeyProvider(provider) && <p className="mt-1 px-2 text-[12px] leading-snug text-muted-foreground tabular-nums select-text">Spent through opendive on this computer: {spent}.</p>}
+      <ShortcutSetting desktop={desktop} />
     </section>
   );
 }

@@ -8,6 +8,10 @@ fn at(x: i32, y: i32) -> Place {
     Point::new(x, y).into()
 }
 
+fn open(name: &str) -> Command {
+    Command::Open { name: name.into() }
+}
+
 #[test]
 fn reads_each_command() {
     assert_eq!(parse("move 10 20"), Ok(Command::Move { at: at(10, 20) }));
@@ -50,6 +54,7 @@ fn reads_each_command() {
     );
     assert_eq!(parse("key enter"), Ok(Command::Key { keys: vec![Key::Enter] }));
     assert_eq!(parse("wait 250"), Ok(Command::Wait { ms: 250 }));
+    assert_eq!(parse("open Visual Studio Code"), Ok(open("Visual Studio Code")));
     assert_eq!(
         parse("ask \"Send it?\""),
         Ok(Command::Ask {
@@ -215,7 +220,7 @@ fn an_unknown_word_is_named_in_the_error() {
     assert_eq!(error, ParseError::Unknown("tap".into()));
     assert_eq!(
         error.to_string(),
-        "\"tap\" is not a command. Use move, click, double, drag, scroll, type, key, wait, ask or done."
+        "\"tap\" is not a command. Use move, click, double, drag, scroll, type, key, open, wait, ask or done."
     );
 }
 
@@ -284,6 +289,8 @@ fn a_command_prints_as_a_line_that_reads_back_the_same() {
         (r#"type "say \"hi\"\n""#, r#"type "say \"hi\"\n""#),
         ("key Ctrl+Shift+T", "key ctrl+shift+t"),
         ("wait 250", "wait 250"),
+        ("open \"Word\"", "open Word"),
+        ("Open Amazon.com.", "open Amazon.com"),
         (r#"ask "Send \"Hi\" to Dana?""#, r#"ask "Send \"Hi\" to Dana?""#),
         (r#"done "C:\\ is open""#, r#"done "C:\\ is open""#),
     ] {
@@ -291,6 +298,21 @@ fn a_command_prints_as_a_line_that_reads_back_the_same() {
         assert_eq!(command.to_string(), printed);
         assert_eq!(parse(printed), Ok(command));
     }
+}
+
+#[test]
+fn what_is_opened_is_read_without_quotes_or_the_full_stop_of_speech() {
+    for line in [
+        "open Word",
+        "open Word.",
+        "Open  Word!",
+        "open \"Word\"",
+        "open \"Word.\"",
+        "open 'Word'.",
+    ] {
+        assert_eq!(parse(line), Ok(open("Word")), "{line}");
+    }
+    assert_eq!(parse("open \"\""), Err(ParseError::Usage("open NAME or ADDRESS")));
 }
 
 #[test]
@@ -311,12 +333,13 @@ fn a_line_that_parses_is_read_as_a_command() {
     assert!(matches!(Written::read("click 640 360"), Written::Command(Command::Click { .. })));
     assert!(matches!(Written::read("wait 5"), Written::Command(Command::Wait { ms: 5 })));
     assert!(matches!(Written::read("key ctrl+c"), Written::Command(Command::Key { .. })));
+    assert_eq!(Written::read("open the settings"), Written::Command(open("the settings")));
 }
 
 #[test]
 fn plain_words_are_read_as_a_goal_even_when_they_start_like_a_command() {
     for words in [
-        "open the settings",
+        "opening hours of the library",
         "click the Save button",
         "type hello into the search box",
         "click the 2nd link",
@@ -339,6 +362,7 @@ fn a_command_with_a_part_missing_is_mistyped_not_a_goal() {
         "click 5 5 right x9 7",
         "drag 1 2 3",
         "drag #3",
+        "open",
         "key",
         "key entr",
         "key escape",

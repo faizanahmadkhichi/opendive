@@ -1,4 +1,4 @@
-import type { CodexState, Command, Desktop, Ending, Mode, OllamaState, Progress, ProviderName, Settings, Shot, Spent, Step } from "@/lib/desktop";
+import type { CodexState, Command, Desktop, Ending, Mode, OllamaState, Opening, Progress, ProviderName, Settings, Shortcut, Shot, Spent, Step } from "@/lib/desktop";
 
 /** A 1×1 picture, so tests never hold a real screenshot. */
 const PIXEL = "data:image/gif;base64,R0lGODlhAQABAAAAACH5BAEKAAEALAAAAAABAAEAAAICTAEAOw==";
@@ -36,10 +36,15 @@ export class FakeDesktop implements Desktop {
   newer = "";
   /** Everything spent so far. */
   total: Spent = { dollars: 0, tokens: 0 };
+  /** The shortcut that shows the panel. */
+  summon: Shortcut = { keys: "Ctrl+Shift+Space", taken: false, usual: true };
+  /** When set, the shortcut cannot be changed, with this sentence. */
+  noShortcut = "";
   /** When set, settings cannot be saved or forgotten, with this sentence. */
   noSaving = "";
   /** When set, the microphone cannot be opened, with this sentence. */
   noMicrophone = "";
+  private openers = new Set<(opening: Opening) => void>();
   private handlers = new Set<(progress: Progress) => void>();
   private goal: { resolve: (ending: Ending) => void; reject: (reason: string) => void } | null = null;
 
@@ -120,6 +125,17 @@ export class FakeDesktop implements Desktop {
     return this.refusal ? Promise.reject(this.refusal) : Promise.resolve();
   }
 
+  shortcut(): Promise<Shortcut> {
+    return Promise.resolve(this.summon);
+  }
+
+  setShortcut(keys: string | null): Promise<Shortcut> {
+    this.requests.push(`setShortcut ${keys}`);
+    if (this.noShortcut) return Promise.reject(this.noShortcut);
+    this.summon = { keys: keys ?? "Ctrl+Shift+Space", taken: false, usual: keys === null };
+    return Promise.resolve(this.summon);
+  }
+
   spent(): Promise<Spent> {
     this.requests.push("spent");
     return Promise.resolve(this.total);
@@ -173,6 +189,16 @@ export class FakeDesktop implements Desktop {
   /** Something happens while a goal is worked on. Wrap it in `act`. */
   tell(progress: Progress): void {
     for (const handler of this.handlers) handler(progress);
+  }
+
+  onOpen(handler: (opening: Opening) => void): () => void {
+    this.openers.add(handler);
+    return () => void this.openers.delete(handler);
+  }
+
+  /** The shortcut or the tray shows the panel. Wrap it in `act`. */
+  open(opening: Opening): void {
+    for (const handler of this.openers) handler(opening);
   }
 
   /** The goal being worked on ends this way. */

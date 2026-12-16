@@ -697,10 +697,11 @@ describe("Panel", () => {
       expect(heard()).toEqual(["listen", "stopListening"]);
     });
 
-    it("leaves Space alone when Ctrl is not held", async () => {
+    it("leaves Space alone when Ctrl is not held, or when another key is held with it", async () => {
       await start();
 
       await key("keydown", { code: "Space", key: " " });
+      await ctrlSpace({ shiftKey: true });
 
       expect(heard()).toEqual([]);
     });
@@ -1127,6 +1128,44 @@ describe("Panel", () => {
       await act(async () => void window.dispatchEvent(new KeyboardEvent("keydown", { bubbles: true, cancelable: true, code: "Space", key: " ", ctrlKey: true })));
 
       expect(desktop.sent("listen")).toEqual([]);
+    });
+  });
+
+  describe("shown from the shortcut or the tray", () => {
+    const opened = (opening: "box" | "settings") => act(async () => desktop.open(opening));
+    const settings = () => drawn.box.querySelector('section[aria-label="Model settings"]');
+
+    it("puts the cursor in the box, and keeps what was written there", async () => {
+      await start();
+      await type(field(), "half a goal");
+      field().blur();
+
+      await opened("box");
+
+      expect(document.activeElement).toBe(field());
+      expect(field().value).toBe("half a goal");
+      expect(desktop.sent("send")).toEqual([]);
+    });
+
+    it("opens the settings, with the shortcut in them", async () => {
+      await start();
+
+      await opened("settings");
+
+      expect(settings()!.textContent).toContain("Ctrl+Shift+Space");
+    });
+
+    it("starts and stops nothing while a goal is worked on, and leaves the settings shut", async () => {
+      await start();
+      await run("open the settings");
+      await act(async () => desktop.tell({ kind: "asking", turn: 1, esc: true }));
+
+      await opened("box");
+      await opened("settings");
+
+      expect(settings()).toBeNull();
+      expect(desktop.sent("send")).toEqual(["send open the settings"]);
+      expect(desktop.sent("stop")).toEqual([]);
     });
   });
 

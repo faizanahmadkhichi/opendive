@@ -18,6 +18,7 @@ mod config;
 pub mod fakes;
 pub mod ollama;
 mod settings;
+pub mod shortcut;
 mod speech;
 mod spent;
 mod transport;
