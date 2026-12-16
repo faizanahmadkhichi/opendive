@@ -10,10 +10,10 @@ import { SITE_URL } from "@/lib/site";
  */
 export async function GET(request: Request, { params }: { params: Promise<{ plan: string }> }) {
   // Nothing is sold while it is free: the home page has the download.
-  if (FREE_FOR_NOW) redirect("/#pricing");
+  if (FREE_FOR_NOW) redirect("/#download");
 
   const { plan } = await params;
-  if (!CHECKOUT || (plan !== "yearly" && plan !== "lifetime")) redirect("/#pricing");
+  if (!CHECKOUT || (plan !== "yearly" && plan !== "lifetime")) redirect("/#download");
 
   // Signed out: sign in first, and choose the plan on the account page.
   const user = await currentUser();

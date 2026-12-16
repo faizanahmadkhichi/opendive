@@ -50,7 +50,7 @@ export default function SkydiveAlternativePage() {
             </h1>
             <p className="mx-auto mt-6 max-w-md text-[17px] leading-relaxed text-muted-foreground">Bring your own key, pick your model, and pay for what you use. Open source, for Windows and macOS.</p>
             <div className="mt-8 flex justify-center gap-2.5">
-              <Link href="/#pricing" className="btn btn-ink">
+              <Link href="/#download" className="btn btn-ink">
                 Get it
               </Link>
               <a href="#cost" className="btn btn-plain">
@@ -141,7 +141,7 @@ export default function SkydiveAlternativePage() {
           <div className="text-center">
             <Title first="No $100 plan." second="Just ask." />
             <div className="mt-8 flex justify-center gap-2.5">
-              <Link href="/#pricing" className="btn btn-ink">
+              <Link href="/#download" className="btn btn-ink">
                 Get it
               </Link>
               <a href={REPO_URL} target="_blank" rel="noopener noreferrer" className="btn btn-plain">

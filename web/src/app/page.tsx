@@ -1,5 +1,5 @@
 import type { Metadata } from "next";
-import { ArrowRight } from "lucide-react";
+import { ArrowRight, Coffee } from "lucide-react";
 import { GithubMark } from "@/components/github-mark";
 import { Abilities } from "@/components/landing/abilities";
 import { Demo } from "@/components/landing/demo";
@@ -8,17 +8,16 @@ import { Faq } from "@/components/landing/faq";
 import { FreeInstaller } from "@/components/landing/free-installer";
 import { PricingPlans } from "@/components/landing/pricing-plans";
 import { Sheet, Title } from "@/components/landing/sheet";
-import { Systems } from "@/components/landing/systems";
 import { SiteFooter } from "@/components/site-footer";
 import { SiteHeader } from "@/components/site-header";
 import { FREE_FOR_NOW } from "@/lib/pricing";
-import { REPO_URL } from "@/lib/site";
+import { COFFEE_URL, REPO_URL } from "@/lib/site";
 
 /** The one address search engines should list this page under. */
 export const metadata: Metadata = { alternates: { canonical: "/" } };
 
 /**
- * The home page: the app at work, what else it does, what it costs, and the questions people ask.
+ * The home page: the installer, the app at work, what else it does, and the questions people ask.
  * Each part is a sheet on a grey ground, with few words.
  */
 export default function HomePage() {
@@ -50,15 +49,23 @@ export default function HomePage() {
               </span>
             </h1>
             <p className="mx-auto mt-6 max-w-md text-[17px] leading-relaxed text-muted-foreground">Say it or type it. It clicks and types until it is done.</p>
-            <div className="mt-8 flex justify-center gap-2.5">
-              <a href="#pricing" className="btn btn-ink">
-                Get it
+
+            <div id="download" className="mt-8 scroll-mt-6">
+              {FREE_FOR_NOW ? <FreeInstaller /> : <PricingPlans />}
+            </div>
+            <div className="mt-8 flex flex-wrap justify-center gap-2.5">
+              <a href="#demo" className="btn btn-plain">
+                Try the demo
               </a>
               <a href={REPO_URL} target="_blank" rel="noopener noreferrer" className="btn btn-plain">
                 <GithubMark size={16} /> GitHub
               </a>
+              {FREE_FOR_NOW && (
+                <a href={COFFEE_URL} target="_blank" rel="noopener noreferrer" className="btn btn-plain">
+                  <Coffee size={14} /> Buy me a coffee
+                </a>
+              )}
             </div>
-            <Systems />
           </div>
 
           {/* The app, mounted on the ground */}
@@ -73,15 +80,6 @@ export default function HomePage() {
           <Abilities />
         </Sheet>
 
-        <Sheet id="pricing">
-          <div className="text-center">
-            <Title first="Skip the build." second={FREE_FOR_NOW ? "Just download it." : "Pay yearly, or once."} />
-          </div>
-          <div className="mt-10">
-            {FREE_FOR_NOW ? <FreeInstaller /> : <PricingPlans />}
-          </div>
-        </Sheet>
-
         <Sheet id="faq">
           <Faq />
         </Sheet>
@@ -90,7 +88,7 @@ export default function HomePage() {
           <div className="text-center">
             <Title first="Ask for it." second="Watch it happen." />
             <div className="mt-8 flex justify-center gap-2.5">
-              <a href="#pricing" className="btn btn-ink">
+              <a href="#download" className="btn btn-ink">
                 Get it
               </a>
               <a href="#demo" className="btn btn-plain">

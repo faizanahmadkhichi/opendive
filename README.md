@@ -3,8 +3,8 @@
 An open-source alternative to OpenAI's Skydive: tell your computer what to do and watch it happen.
 For Windows and macOS, with any provider and any model.
 
-<a href="https://opendive.chat/#pricing"><img src="docs/download-windows.svg" alt="Download for Windows" height="44"></a>
-<a href="https://opendive.chat/#pricing"><img src="docs/download-macos.svg" alt="Download for macOS" height="44"></a>
+<a href="https://opendive.chat/#download"><img src="docs/download-windows.svg" alt="Download for Windows" height="44"></a>
+<a href="https://opendive.chat/#download"><img src="docs/download-macos.svg" alt="Download for macOS" height="44"></a>
 
 ![Told out loud to turn on Dark mode, opendive's pointer clicks Appearance, then the switch, and the screen goes dark](docs/goal.gif)
 

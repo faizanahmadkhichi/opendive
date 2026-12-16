@@ -18,7 +18,7 @@ const day = (time: number) => new Intl.DateTimeFormat("en-US", { dateStyle: "lon
 export default async function AccountPage({ searchParams }: { searchParams: Promise<{ unconfirmed?: string }> }) {
   const user = await currentUser();
   // The app sends people here for a newer version: while it is free, they need no account to get it.
-  if (!user) redirect(FREE_FOR_NOW ? "/#pricing" : "/sign-in");
+  if (!user) redirect(FREE_FOR_NOW ? "/#download" : "/sign-in");
 
   const { paid, lapsed } = await standing(user.id);
   const found = await installers();
