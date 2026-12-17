@@ -6,7 +6,7 @@ members = ["crates/core", "crates/platform", "crates/model", "crates/whisper", "
 version = "0.1.5"
 edition = "2024"
 rust-version = "1.90"
-license = "GPL-3.0-only"
+license = "MIT"
 publish = false
 
 [workspace.dependencies]

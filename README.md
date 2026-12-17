@@ -186,7 +186,6 @@ cargo run -p opendive-model --example hear -- speech.wav
 
 Copyright © 2026 Sourabh Sinha.
 
-[GPL-3.0](LICENSE): use it, change it and share it, for free. If you share a changed version, share its
-source too, under the same license.
+[MIT](LICENSE): use it, change it, share it or sell it. Keep the copyright notice and the license text with it.
 
 The name opendive and its logo are not part of the license: give a version of your own another name.

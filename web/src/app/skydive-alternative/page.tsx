@@ -26,7 +26,7 @@ const ROWS: { what: string; opendive: string; skydive: string }[] = [
   { what: "Weekly limit", opendive: "None of ours. Your plan or provider may have one", skydive: "Up to 5 hours on Pro 100, 10 on Pro 200" },
   { what: "Quiet, with the microphone on", opendive: "Not sent, so not charged", skydive: "Counts against your allowance" },
   { what: "Pro in the EEA, UK and Switzerland", opendive: "No plan needed", skydive: "Not yet" },
-  { what: "Source code", opendive: "Open, GPL-3.0", skydive: "Not published" },
+  { what: "Source code", opendive: "Open, MIT", skydive: "Not published" },
   { what: "Speed", opendive: "As fast as your model. Not measured yet", skydive: "Built for speed: OpenAI says about 2 minutes a task" },
 ];
 
