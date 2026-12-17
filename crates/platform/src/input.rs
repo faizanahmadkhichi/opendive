@@ -23,6 +23,10 @@ impl Input for SystemInput {
         Ok(Point::new(x, y))
     }
 
+    fn typing(&mut self) -> Result<bool, DesktopError> {
+        Ok(keys_down())
+    }
+
     fn click(&mut self, button: Button) -> Result<(), DesktopError> {
         let button = match button {
             Button::Left => enigo::Button::Left,
@@ -132,6 +136,19 @@ fn system_key(key: Key) -> enigo::Key {
         Key::F12 => enigo::Key::F12,
         Key::Char(ch) => enigo::Key::Unicode(ch),
     }
+}
+
+/// Whether any key is held down now. Only Windows and macOS can be asked; elsewhere the
+/// run simply never waits for typing, as it never did.
+#[cfg(any(windows, target_os = "macos"))]
+fn keys_down() -> bool {
+    use device_query::{DeviceQuery, DeviceState};
+    !DeviceState::new().get_keys().is_empty()
+}
+
+#[cfg(not(any(windows, target_os = "macos")))]
+fn keys_down() -> bool {
+    false
 }
 
 fn connect() -> Result<Enigo, DesktopError> {
