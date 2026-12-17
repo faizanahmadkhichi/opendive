@@ -30,6 +30,34 @@ fn an_openrouter_key_alone_asks_openrouter() {
 }
 
 #[test]
+fn a_gemini_key_alone_asks_gemini_and_speech_stays_on_this_computer() {
+    let config = setup(&[("GEMINI_API_KEY", "gem-test")]).unwrap();
+
+    assert_eq!(config.provider, Provider::Gemini);
+    assert_eq!(
+        config.url,
+        "https://generativelanguage.googleapis.com/v1beta/openai/chat/completions"
+    );
+    assert_eq!(config.key(), Some("gem-test"));
+    assert!(!config.model.is_empty());
+    // No speech model: what is said is written down on this computer instead.
+    assert_eq!(config.speech_model, None);
+}
+
+#[test]
+fn gemini_can_be_chosen_between_keys() {
+    let config = setup(&[
+        ("OPENROUTER_API_KEY", "or-test"),
+        ("GEMINI_API_KEY", "gem-test"),
+        ("OPENDIVE_PROVIDER", "Gemini"),
+    ])
+    .unwrap();
+
+    assert_eq!(config.provider, Provider::Gemini);
+    assert_eq!(config.key(), Some("gem-test"));
+}
+
+#[test]
 fn with_both_keys_openrouter_is_asked() {
     let config = setup(&[("OPENAI_API_KEY", "sk-test"), ("OPENROUTER_API_KEY", "or-test")]).unwrap();
 
@@ -61,7 +89,7 @@ fn a_chosen_provider_without_its_key_says_which_key_to_add() {
 fn a_provider_that_is_not_known_is_refused_by_name() {
     assert_eq!(
         reason(&[("OPENAI_API_KEY", "sk-test"), ("OPENDIVE_PROVIDER", "acme")]),
-        "No model is set up. OPENDIVE_PROVIDER is \"acme\". Use openrouter or openai."
+        "No model is set up. OPENDIVE_PROVIDER is \"acme\". Use openrouter, openai or gemini."
     );
 }
 
@@ -69,7 +97,7 @@ fn a_provider_that_is_not_known_is_refused_by_name() {
 fn with_no_key_it_says_which_keys_to_add() {
     assert_eq!(
         reason(&[]),
-        "No model is set up. Add OPENROUTER_API_KEY or OPENAI_API_KEY to the .env file."
+        "No model is set up. Add OPENROUTER_API_KEY, OPENAI_API_KEY or GEMINI_API_KEY to the .env file."
     );
 }
 
