@@ -29,7 +29,7 @@ say, both on your own computer. Your voice, your screen and your goals never lea
 - [x] Ctrl+Shift+Space or the tray icon to call it, Esc to stop it
 - [x] Shows what a goal cost, in dollars or tokens, when the provider says
 - [x] ChatGPT subscription, through Codex
-- [x] OpenRouter and OpenAI keys
+- [x] OpenRouter, OpenAI and Gemini keys
 - [x] Ollama, on your own computer
 - [x] Any server with the same chat API
 - [x] Voice written down on your computer, where the connection has none
@@ -94,6 +94,7 @@ The gear at the top has this too, with the shortcut and the log.
 | --- | --- | --- | --- |
 | ChatGPT subscription | None | To OpenAI, through Codex | Written down on your computer |
 | OpenRouter or OpenAI | Yours | To that provider | To that provider |
+| Gemini | Yours | To Google | Written down on your computer |
 | Ollama | None | Stay on your computer | Written down on your computer |
 | Server | If it wants one | To its address | To its address, if it takes speech. If not, written down on your computer |
 
@@ -118,7 +119,7 @@ The gear at the top has this too, with the shortcut and the log.
   codex login
   ```
 
-- **OpenRouter or OpenAI**: paste your key.
+- **OpenRouter, OpenAI or Gemini**: paste your key. A Gemini key comes from Google AI Studio.
 - **Ollama**: pick a model. Only those on your computer that can read a picture are listed, such as `qwen3-vl:4b`.
 - **Server**: write its address, such as `http://localhost:1234/v1`, and the name of a model. It must start with
   `https://`, unless it is on this computer. For its own speech it needs
