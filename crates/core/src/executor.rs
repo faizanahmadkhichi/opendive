@@ -109,6 +109,11 @@ impl<I: Input> Executor<I> {
         Ok(self.input.pointer()?)
     }
 
+    /// Whether the person is holding a key down now.
+    pub fn typing(&mut self) -> Result<bool, Error> {
+        Ok(self.input.typing()?)
+    }
+
     /// Lists the controls of the window in front for a model, one a line, each with its place on the
     /// frame. Numbers in the commands that follow are of this list.
     pub fn list_controls(&mut self, map: &FrameMap) -> String {
