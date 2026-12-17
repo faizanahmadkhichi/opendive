@@ -36,6 +36,13 @@ pub trait Input {
     /// Where the pointer is now.
     fn pointer(&mut self) -> Result<Point, DesktopError>;
 
+    /// Whether a key is held down now. The run's own keys are let go as soon as they are
+    /// pressed, so a key still down between commands is the person's: they are typing, and
+    /// the run waits, as it does for the mouse. Where the system cannot say, this is false.
+    fn typing(&mut self) -> Result<bool, DesktopError> {
+        Ok(false)
+    }
+
     /// Press and release a button where the pointer is.
     fn click(&mut self, button: Button) -> Result<(), DesktopError>;
 
