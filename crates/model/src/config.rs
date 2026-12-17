@@ -15,19 +15,22 @@ pub const MODEL: &str = "OPENDIVE_MODEL";
 pub(crate) const USUAL_SPEECH_MODEL: &str = "whisper-1";
 /// The model that writes speech down. Any model the server offers for that.
 pub const SPEECH_MODEL: &str = "OPENDIVE_SPEECH_MODEL";
-/// `openrouter` or `openai`, to choose between two keys that are both set.
+/// `openrouter`, `openai` or `gemini`, to choose between keys that are all set.
 pub const PROVIDER: &str = "OPENDIVE_PROVIDER";
 /// The address of any other server that speaks the same chat API, such as a local one.
 pub const BASE_URL: &str = "OPENDIVE_BASE_URL";
 /// The key for the server at [`BASE_URL`], if it wants one.
 pub const API_KEY: &str = "OPENDIVE_API_KEY";
 
-/// Written in settings as `openrouter`, `openai`, `chatgpt`, `ollama` or `server`.
+/// Written in settings as `openrouter`, `openai`, `gemini`, `chatgpt`, `ollama` or `server`.
 #[derive(Debug, Clone, Copy, PartialEq, Eq, Serialize, Deserialize)]
 #[serde(rename_all = "lowercase")]
 pub enum Provider {
     OpenRouter,
     OpenAi,
+    /// Google's Gemini, asked at the address where it speaks the same chat API as OpenAI.
+    /// It has no speech endpoint of that shape, so speech is written down on this computer.
+    Gemini,
     /// The person's ChatGPT subscription, asked through their own Codex: see [`crate::codex`].
     /// It has no address and no key, so no [`Config`] is ever made for it.
     ChatGpt,
@@ -45,6 +48,7 @@ impl Provider {
         match self {
             Self::OpenRouter => "openrouter",
             Self::OpenAi => "openai",
+            Self::Gemini => "gemini",
             Self::ChatGpt => "chatgpt",
             Self::Ollama => "ollama",
             Self::Other => "server",
@@ -56,6 +60,7 @@ impl Provider {
         match self {
             Self::OpenRouter => "OPENROUTER_API_KEY",
             Self::OpenAi => "OPENAI_API_KEY",
+            Self::Gemini => "GEMINI_API_KEY",
             Self::ChatGpt | Self::Ollama => "",
             Self::Other => API_KEY,
         }
@@ -65,6 +70,7 @@ impl Provider {
         match self {
             Self::OpenRouter => "https://openrouter.ai/api/v1",
             Self::OpenAi => "https://api.openai.com/v1",
+            Self::Gemini => "https://generativelanguage.googleapis.com/v1beta/openai",
             Self::ChatGpt | Self::Ollama | Self::Other => "",
         }
     }
@@ -74,6 +80,7 @@ impl Provider {
         match self {
             Self::OpenRouter => Some("openai/gpt-6.2-sol"),
             Self::OpenAi => Some("gpt-6.2-sol"),
+            Self::Gemini => Some("gemini-4-carbon"),
             Self::ChatGpt | Self::Ollama | Self::Other => None,
         }
     }
@@ -83,7 +90,8 @@ impl Provider {
         match self {
             Self::OpenRouter => Some("openai/whisper-large-v3"),
             Self::OpenAi => Some("gpt-transcribe"),
-            Self::ChatGpt | Self::Ollama | Self::Other => None,
+            // Gemini is asked none: what is said is written down on this computer.
+            Self::Gemini | Self::ChatGpt | Self::Ollama | Self::Other => None,
         }
     }
 
@@ -91,6 +99,7 @@ impl Provider {
         match name.to_ascii_lowercase().as_str() {
             "openrouter" => Some(Self::OpenRouter),
             "openai" => Some(Self::OpenAi),
+            "gemini" => Some(Self::Gemini),
             _ => None,
         }
     }
@@ -118,11 +127,11 @@ impl Config {
         let provider = match (var(BASE_URL), var(PROVIDER)) {
             (Some(_), _) => Provider::Other,
             (None, Some(name)) => Provider::named(&name)
-                .ok_or_else(|| ModelError::NotSetUp(format!("{PROVIDER} is \"{name}\". Use openrouter or openai.")))?,
-            (None, None) => [Provider::OpenRouter, Provider::OpenAi]
+                .ok_or_else(|| ModelError::NotSetUp(format!("{PROVIDER} is \"{name}\". Use openrouter, openai or gemini.")))?,
+            (None, None) => [Provider::OpenRouter, Provider::OpenAi, Provider::Gemini]
                 .into_iter()
                 .find(|provider| var(provider.key_name()).is_some())
-                .ok_or_else(|| ModelError::NotSetUp("Add OPENROUTER_API_KEY or OPENAI_API_KEY to the .env file.".into()))?,
+                .ok_or_else(|| ModelError::NotSetUp("Add OPENROUTER_API_KEY, OPENAI_API_KEY or GEMINI_API_KEY to the .env file.".into()))?,
         };
 
         let key = var(provider.key_name());
