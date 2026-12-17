@@ -652,6 +652,60 @@ fn in_dry_run_the_mouse_is_the_persons_and_is_never_waited_for() {
 }
 
 #[test]
+fn it_waits_while_the_person_is_typing_and_then_looks_again() {
+    let (screen, input) = (screen(), FakeInput::new());
+    let model = FakeModel::replying(["click 10 10\nclick 20 20", "done \"Left it to you.\""]);
+    // The person holds a key down as the first click lands, and lets go after two glances.
+    let person = input.clone();
+    let mut glances = 0;
+    let (mut agent, waits) = timed(&model, move |wait| {
+        if wait == GLANCE {
+            glances += 1;
+            if glances == 2 {
+                person.hold_key(false);
+            }
+        }
+    });
+    let person = input.clone();
+    let mut events = Vec::new();
+
+    let ending = agent.run(&mut session(&screen, &input, Mode::Drive), "open the settings", |event| {
+        if matches!(event, Event::Step(step) if step.line == "click 10 10") {
+            person.hold_key(true);
+        }
+        keep(&mut events, event);
+    });
+
+    assert!(matches!(ending, Ok(Ending::Done { .. })));
+    assert_eq!(input.sent(), [Sent::Move(Point::new(10, 10)), Sent::Click(Button::Left)]);
+    assert!(events.contains(&"waiting".to_owned()), "{events:?}");
+    // A glance with the key down, then a second with no key down, then the usual settle.
+    assert_eq!(*waits.lock().unwrap(), [vec![GLANCE; 1 + AT_REST], vec![SETTLE]].concat());
+    assert_eq!(
+        model.asked()[1].past[0].results,
+        [
+            "click 10 10 (carried out)",
+            "click 20 20 (not carried out: the person started typing first)"
+        ]
+    );
+}
+
+#[test]
+fn in_dry_run_typing_is_the_persons_and_is_never_waited_for() {
+    let input = FakeInput::new();
+    input.hold_key(true);
+    let model = FakeModel::replying(["click 10 10\nclick 20 20"]);
+    let mut events = Vec::new();
+
+    let ending = agent(&model).run(&mut session(&screen(), &input, Mode::DryRun), "click both", |event| {
+        events.push(told(event));
+    });
+
+    assert_eq!(ending, Ok(Ending::Shown));
+    assert!(!events.contains(&"waiting".to_owned()), "{events:?}");
+}
+
+#[test]
 fn it_gives_up_when_the_turns_run_out() {
     let model = FakeModel::replying(["wait 1", "wait 1", "wait 1"]);
     let mut agent = agent(&model).with_max_turns(2);
@@ -713,7 +767,8 @@ fn a_mouse_that_cannot_be_used_ends_the_run() {
     let (ending, _) = run(&mut agent(&model), &mut session(&screen(), &input, Mode::Drive));
 
     assert!(matches!(ending, Err(Error::Desktop(DesktopError::Input(_)))));
-    assert_eq!(model.asked().len(), 1);
+    // Noticed before the first look, so the model was never asked.
+    assert_eq!(model.asked().len(), 0);
 }
 
 #[test]
