@@ -11,14 +11,14 @@ export const metadata = companyPageMetadata(COMPANY_PAGES.terms);
 export default function TermsPage() {
   if (!COMPANY) notFound();
   return (
-    <TextPage title={COMPANY_PAGES.terms.title} intro="The agreement between you and us." updated="December 16, 2026">
+    <TextPage title={COMPANY_PAGES.terms.title} intro="The agreement between you and us." updated="December 17, 2026">
       <p>These terms are between you and {COMPANY.name}. They cover this website and the opendive installer{FREE_FOR_NOW ? "" : " we sell"}.</p>
 
       <h2>The source code</h2>
       <p>
         The code is free under the{" "}
         <a href={`${REPO_URL}/blob/main/LICENSE`} target="_blank" rel="noopener noreferrer">
-          GPL-3.0
+          MIT license
         </a>
         , and you can build the app from it without paying. Nothing here takes away a right that license gives you. The name opendive and its logo are not part of it.
       </p>
