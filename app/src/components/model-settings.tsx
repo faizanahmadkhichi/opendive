@@ -8,6 +8,7 @@ import { spentText } from "@/lib/spent";
 const PROVIDERS: { value: ProviderName; label: string }[] = [
   { value: "openrouter", label: "OpenRouter" },
   { value: "openai", label: "OpenAI" },
+  { value: "gemini", label: "Gemini" },
   { value: "chatgpt", label: "ChatGPT" },
   { value: "ollama", label: "Ollama" },
   { value: "server", label: "Server" },
@@ -17,12 +18,14 @@ const PROVIDERS: { value: ProviderName; label: string }[] = [
 const KEYS_FROM: Record<KeyProvider, string> = {
   openrouter: "openrouter.ai/keys",
   openai: "platform.openai.com/api-keys",
+  gemini: "aistudio.google.com/apikey",
 };
 
 /** Where what is sent goes, said under the form. */
 const GOES_TO: Record<ProviderName, string> = {
   openrouter: "Your key is stored on this computer and sent only to the provider.",
   openai: "Your key is stored on this computer and sent only to the provider.",
+  gemini: "Your key is stored on this computer and sent only to Google. Your voice is transcribed on this computer.",
   chatgpt: "Tasks and screenshots go to OpenAI through Codex and count toward your plan's limits. Your voice is transcribed on this computer.",
   ollama: "Tasks, screenshots and your voice stay on this computer.",
   server: "Tasks, screenshots and your key go only to this server. Your voice does too, if the server supports speech. Otherwise it is transcribed on this computer.",
