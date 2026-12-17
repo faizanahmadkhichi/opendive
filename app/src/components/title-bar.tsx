@@ -18,7 +18,7 @@ export function TitleBar({ newer, onUpdate, onSettings, onMinimize, onClose, mac
       {newer && (
         <button
           type="button"
-          title="Download it from your account page"
+          title="Download the new installer"
           onClick={onUpdate}
           className="mr-1 flex h-7 items-center gap-1 rounded-full bg-muted pr-2 pl-2.5 text-[12px] font-medium text-muted-foreground transition-colors hover:text-foreground"
         >
