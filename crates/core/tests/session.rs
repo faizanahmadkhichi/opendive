@@ -58,7 +58,8 @@ fn a_dense_display_is_clicked_in_its_own_units() {
 }
 
 #[test]
-fn it_looks_at_the_main_display() {
+fn it_looks_at_every_display_as_one_desktop() {
+    // A display left of the main one, so the desktop starts at a negative place.
     let side = Display {
         id: 7,
         origin: Point::new(-1280, 0),
@@ -71,9 +72,41 @@ fn it_looks_at_the_main_display() {
         size: Size::new(1920, 1080),
         primary: true,
     };
-    let mut session = session(&FakeScreen::with_displays(vec![side, main]), &FakeInput::new());
+    let input = FakeInput::new();
+    let screen = FakeScreen::with_displays(vec![side, main]);
+    let mut session = session(&screen, &input);
+    session.set_mode(Mode::Drive);
 
-    assert_eq!(session.look(4000).unwrap().display(), main);
+    let frame = session.look(4000).unwrap();
+
+    // One picture covering both, and a place on the side display is clicked there.
+    assert_eq!(frame.size(), Size::new(3200, 1080));
+    assert_eq!(frame.display().origin, Point::new(-1280, 0));
+    assert_eq!(frame.display().size, Size::new(3200, 1080));
+    assert_eq!(screen.captures(), 2);
+    session.act("move 0 0").unwrap();
+    session.act("move 1280 0").unwrap();
+    assert_eq!(input.sent(), [Sent::Move(Point::new(-1280, 0)), Sent::Move(Point::new(0, 0))]);
+}
+
+#[test]
+fn each_display_is_pictured_as_wide_as_asked() {
+    let side = Display {
+        id: 7,
+        origin: Point::new(1920, 0),
+        size: Size::new(1920, 1080),
+        primary: false,
+    };
+    let main = Display {
+        id: 8,
+        origin: Point::new(0, 0),
+        size: Size::new(1920, 1080),
+        primary: true,
+    };
+    let mut session = session(&FakeScreen::with_displays(vec![main, side]), &FakeInput::new());
+
+    // 960 for each of the two, not 960 shared between them.
+    assert_eq!(session.look(960).unwrap().size(), Size::new(1920, 540));
 }
 
 #[test]
