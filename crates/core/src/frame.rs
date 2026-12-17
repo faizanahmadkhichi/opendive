@@ -7,7 +7,7 @@ use image::imageops::FilterType;
 use image::{DynamicImage, ImageFormat, RgbaImage};
 
 use crate::desktop::DesktopError;
-use crate::geometry::{Display, Size};
+use crate::geometry::{Display, Point, Size};
 
 #[derive(Debug, Clone, PartialEq, Eq)]
 pub struct Frame {
@@ -49,6 +49,62 @@ impl Frame {
             display: self.display,
             image,
         }
+    }
+
+    /// The same picture at exactly this size, whatever it was. A display pictured at twice
+    /// its units, as a Retina one is, comes back to its units, so pictures of several
+    /// displays can be laid side by side in one set of units.
+    pub fn resized_to(self, size: Size) -> Self {
+        if self.size() == size {
+            return self;
+        }
+        let image = image::imageops::resize(&self.image, size.width, size.height, FilterType::Triangle);
+        Self {
+            display: self.display,
+            image,
+        }
+    }
+
+    /// Several displays' pictures as one picture of the whole desktop: each laid at its own
+    /// place, in its own units, on a canvas covering them all. The gaps between displays
+    /// that do not touch are black, and nothing is there to click. The one picture's display
+    /// is that canvas, so a place on it is a place on the desktop. One picture comes back
+    /// as it is.
+    pub fn stitched(frames: Vec<Frame>) -> Result<Self, DesktopError> {
+        let mut frames = frames.into_iter();
+        let Some(first) = frames.next() else {
+            return Err(DesktopError::NoDisplay);
+        };
+        let frames: Vec<Frame> = std::iter::once(first).chain(frames).collect();
+        if frames.len() == 1 {
+            return Ok(frames.into_iter().next().expect("one frame"));
+        }
+        let origin = Point::new(
+            frames.iter().map(|frame| frame.display.origin.x).min().expect("frames"),
+            frames.iter().map(|frame| frame.display.origin.y).min().expect("frames"),
+        );
+        let far = |pick: fn(&Display) -> i64| frames.iter().map(|frame| pick(&frame.display)).max().expect("frames");
+        let size = Size::new(
+            u32::try_from(far(|d| i64::from(d.origin.x) + i64::from(d.size.width)) - i64::from(origin.x))
+                .map_err(|_| DesktopError::Capture("the displays are too far apart".into()))?,
+            u32::try_from(far(|d| i64::from(d.origin.y) + i64::from(d.size.height)) - i64::from(origin.y))
+                .map_err(|_| DesktopError::Capture("the displays are too far apart".into()))?,
+        );
+        // Opaque black, so the gaps are plainly nothing rather than see-through.
+        let mut canvas = RgbaImage::from_pixel(size.width, size.height, image::Rgba([0, 0, 0, 255]));
+        for frame in &frames {
+            let at = frame.display.origin;
+            image::imageops::overlay(&mut canvas, &frame.image, i64::from(at.x - origin.x), i64::from(at.y - origin.y));
+        }
+        Ok(Self {
+            display: Display {
+                id: frames.iter().find(|frame| frame.display.primary).unwrap_or(&frames[0]).display.id,
+                origin,
+                size,
+                primary: true,
+            },
+            image: canvas,
+        })
     }
 
     /// `quality` is 1 to 100.
