@@ -1,13 +1,15 @@
 import { ArrowUpRight, Minus, Settings, X } from "lucide-react";
 import { Logo } from "@/components/logo";
+import { onMac } from "@/lib/mac";
 
 /**
- * The window's own top edge: it has no system title bar. Drag it to move the window. When a newer
- * version is out it says so: pressing that opens the account page, where the installer is.
+ * The window's own top edge. Drag it to move the window. On Windows there is no system title bar, so
+ * it has the window's buttons; macOS draws its own over the left of it. When a newer version is out
+ * it says so: pressing that opens the account page, where the installer is.
  */
-export function TitleBar({ newer, onUpdate, onSettings, onMinimize, onClose }: { newer: string; onUpdate: () => void; /** Null while they cannot be changed. */ onSettings: (() => void) | null; onMinimize: () => void; onClose: () => void }) {
+export function TitleBar({ newer, onUpdate, onSettings, onMinimize, onClose, mac = onMac() }: { newer: string; onUpdate: () => void; /** Null while they cannot be changed. */ onSettings: (() => void) | null; onMinimize: () => void; onClose: () => void; mac?: boolean }) {
   return (
-    <header data-tauri-drag-region className="flex h-12 shrink-0 items-center gap-2 pr-2 pl-4">
+    <header data-tauri-drag-region className={`flex h-12 shrink-0 items-center gap-2 pr-2 ${mac ? "pl-[88px]" : "pl-4"}`}>
       <span className="pointer-events-none flex items-center gap-2">
         <Logo />
         <span className="text-[14px] font-semibold tracking-tight">opendive</span>
@@ -26,12 +28,16 @@ export function TitleBar({ newer, onUpdate, onSettings, onMinimize, onClose }: {
       <WindowButton label="Settings" onClick={onSettings}>
         <Settings size={14} />
       </WindowButton>
-      <WindowButton label="Minimize" onClick={onMinimize}>
-        <Minus size={15} />
-      </WindowButton>
-      <WindowButton label="Close" onClick={onClose} danger>
-        <X size={15} />
-      </WindowButton>
+      {!mac && (
+        <>
+          <WindowButton label="Minimize" onClick={onMinimize}>
+            <Minus size={15} />
+          </WindowButton>
+          <WindowButton label="Close" onClick={onClose} danger>
+            <X size={15} />
+          </WindowButton>
+        </>
+      )}
     </header>
   );
 }

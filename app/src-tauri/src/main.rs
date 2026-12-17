@@ -18,7 +18,8 @@ use tauri::plugin::TauriPlugin;
 use tauri::{Manager, WindowEvent, Wry};
 use tauri_plugin_global_shortcut::ShortcutState;
 
-/// The window a person works in. Its label is also in `tauri.conf.json` and `capabilities/`.
+/// The window a person works in. Its label is also in `tauri.conf.json`,
+/// `tauri.macos.conf.json`, which repeats the window with the frame of macOS, and `capabilities/`.
 const PANEL: &str = "panel";
 
 fn main() {
