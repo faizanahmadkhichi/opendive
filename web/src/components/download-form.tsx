@@ -9,7 +9,7 @@ import { FREE_FOR_NOW } from "@/lib/pricing";
 import { COFFEE_URL, REPO_URL } from "@/lib/site";
 
 /** The robot checkbox, where there is one, and the button. Below them, ways to help: the buttons are lit once the download starts. */
-export function DownloadForm({ system, captchaKey, again }: { system: System; captchaKey: string; again?: string }) {
+export function DownloadForm({ system, captchaKey, again, supporters }: { system: System; captchaKey: string; again?: string; supporters: number }) {
   const [started, setStarted] = useState(false);
   const thanks = `btn btn-plain ${started ? "beam" : ""}`;
 
@@ -49,6 +49,14 @@ export function DownloadForm({ system, captchaKey, again }: { system: System; ca
             </a>
           )}
         </div>
+        {FREE_FOR_NOW && (
+          <p className="mt-4 text-sm text-muted-foreground">
+            <a href={COFFEE_URL} target="_blank" rel="noopener noreferrer">
+              {supporters === 0 ? "Support opendive" : supporters === 1 ? "1 supporter" : `${supporters} supporters`}
+            </a>
+            {supporters === 0 ? ": the" : " so far. The"} money goes to signing certificates for Windows and Mac.
+          </p>
+        )}
         <p className="mt-4 text-sm text-muted-foreground">
           I am looking for a contributor. If you are a developer, please help me{" "}
           <a href={`${REPO_URL}/issues`} target="_blank" rel="noopener noreferrer">
