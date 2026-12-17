@@ -1,5 +1,3 @@
-import { CHECKOUT, FREE_FOR_NOW, INSTALLER_PRICE } from "@/lib/pricing";
-
 /** Questions on the homepage. Each answer describes what the app does today. */
 
 export interface Question {
@@ -42,12 +40,10 @@ export const HOME_QUESTIONS: Question[] = [
   },
   {
     q: "What does it cost?",
-    a: `${FREE_FOR_NOW ? "Nothing: the installer is free." : `The installer costs $${INSTALLER_PRICE.yearly} a year or $${INSTALLER_PRICE.lifetime} once.`} Building the app from the source is free${FREE_FOR_NOW ? " too" : ""}. The model is not included. A ChatGPT subscription covers it within your plan's limits, and a model on your own computer costs nothing to ask. With a key you pay your provider for what you use, and the app shows what each goal cost: in dollars with OpenRouter, in tokens with OpenAI.`,
+    a: "Nothing: the installer is free, and so is building the app from the source. The model is not included. A ChatGPT subscription covers it within your plan's limits, and a model on your own computer costs nothing to ask. With a key you pay your provider for what you use, and the app shows what each goal cost: in dollars with OpenRouter, in tokens with OpenAI.",
   },
   {
     q: "Is there an installer?",
-    a: FREE_FOR_NOW || CHECKOUT
-      ? `Yes. ${FREE_FOR_NOW ? "Download it from this page, without an account." : "Sign in, pay, and download it from your account."} It is not signed yet, so Windows and macOS warn before they open it. You can also build the app from the source for free, which needs Rust, Node.js 22 and pnpm.`
-      : "Not yet. It is on the way, as the paid way to get the app. Today you run it from the source, which needs Rust, Node.js 22 and pnpm.",
+    a: "Yes. Download it from this page, without an account. It is not signed yet, so Windows and macOS warn before they open it. You can also build the app from the source for free, which needs Rust, Node.js 22 and pnpm.",
   },
 ];

@@ -1,7 +1,6 @@
 import Link from "next/link";
 import { Wordmark } from "@/components/logo";
 import { companyPages } from "@/lib/company-pages";
-import { FREE_FOR_NOW } from "@/lib/pricing";
 import { COFFEE_URL, REPO_URL, RUN_URL } from "@/lib/site";
 
 /** A new link is one line here, and a new group one more entry. */
@@ -9,12 +8,11 @@ const COLUMNS = [
   {
     title: "Product",
     links: [
-      { href: "/#download", label: FREE_FOR_NOW ? "Download" : "Pricing" },
+      { href: "/#download", label: "Download" },
       { href: "/#demo", label: "Try the demo" },
       { href: "/#abilities", label: "What it does" },
       { href: "/#faq", label: "Questions" },
       { href: "/skydive-alternative", label: "Skydive alternative" },
-      { href: "/account", label: "Your account" },
     ],
   },
   {

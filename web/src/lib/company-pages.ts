@@ -20,13 +20,7 @@ export const COMPANY_PAGES = {
     path: "/terms",
     label: "Terms",
     title: "Terms of service",
-    description: "The terms for using this website and for buying the opendive installer.",
-  },
-  refunds: {
-    path: "/refunds",
-    label: "Refunds",
-    title: "Refund and cancellation policy",
-    description: "How to get your money back for the opendive installer, and how to stop the yearly plan.",
+    description: "The terms for using this website and the opendive installer.",
   },
 };
 

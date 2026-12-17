@@ -1,4 +1,4 @@
-/** Who sells opendive, for the contact and legal pages. */
+/** Who is behind opendive, for the contact and legal pages. */
 export interface Company {
   name: string;
   email: string;

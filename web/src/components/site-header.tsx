@@ -1,15 +1,13 @@
 import { ArrowRight } from "lucide-react";
 import Link from "next/link";
-import { AccountLink } from "@/components/account-link";
 import { GithubMark } from "@/components/github-mark";
 import { Wordmark } from "@/components/logo";
 import { ThemeToggle } from "@/components/theme-toggle";
-import { FREE_FOR_NOW } from "@/lib/pricing";
 import { REPO_URL } from "@/lib/site";
 
 const navLink = "rounded-md px-2.5 py-1.5 text-sm text-muted-foreground transition-colors hover:text-foreground";
 
-/** Over every page. Its links go to parts of the home page, and to the visitor's account. */
+/** Over every page. Its links go to parts of the home page. */
 export function SiteHeader() {
   return (
     <header className="mx-auto flex w-full max-w-[88rem] items-center gap-6 px-5 py-3.5 sm:px-7">
@@ -18,7 +16,7 @@ export function SiteHeader() {
       </Link>
       <nav className="hidden items-center sm:flex">
         <Link href="/#download" className={navLink}>
-          {FREE_FOR_NOW ? "Download" : "Pricing"}
+          Download
         </Link>
         <Link href="/#demo" className={navLink}>
           Demo
@@ -39,7 +37,6 @@ export function SiteHeader() {
           <GithubMark size={18} />
         </a>
         <ThemeToggle />
-        <AccountLink className={navLink} />
         <Link href="/#download" className="btn btn-ink h-8 px-3 text-[13px]">
           Get it <ArrowRight size={14} />
         </Link>

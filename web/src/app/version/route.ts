@@ -1,5 +1,5 @@
 import type { System } from "@/lib/installers";
-import { installers } from "@/lib/plan";
+import { installers } from "@/lib/installer-store";
 
 // Answered on each request: a new installer arrives while the site runs.
 export const dynamic = "force-dynamic";

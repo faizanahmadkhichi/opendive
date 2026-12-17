@@ -1,13 +1,12 @@
 import { Check } from "lucide-react";
 import Link from "next/link";
-import { InstallerNotes } from "@/components/landing/pricing-plans";
 import { OpeningSteps } from "@/components/opening-steps";
 import { SystemMark } from "@/components/system-mark";
 import { SYSTEMS, type System } from "@/lib/installers";
 
 const FEATURES = ["Free, no account or card", "No build tools", "Your ChatGPT plan or your own key"];
 
-/** The way to the installer while it is free (FREE_FOR_NOW in src/lib/pricing.ts), in place of the plans. */
+/** The way to the installer for each system, how to open it, and what to know before getting it. */
 export function FreeInstaller() {
   return (
     <div>
@@ -32,7 +31,8 @@ export function FreeInstaller() {
         </div>
       </div>
 
-      <InstallerNotes />
+      <p className="mt-6 text-center text-[13px] text-muted-foreground">The model is not included. Use your ChatGPT plan, or a key and pay your provider for what you use.</p>
+      <p className="mt-1.5 text-center text-[13px] text-muted-foreground">The installer is not signed yet: Windows and macOS warn before they open it.</p>
     </div>
   );
 }

@@ -5,7 +5,6 @@ import { Sheet, Title } from "@/components/landing/sheet";
 import { SiteFooter } from "@/components/site-footer";
 import { SiteHeader } from "@/components/site-header";
 import { companyPageMetadata } from "@/lib/company-pages";
-import { FREE_FOR_NOW, INSTALLER_PRICE } from "@/lib/pricing";
 import { REPO_URL } from "@/lib/site";
 import { CHECKED, LOOKS_A_MINUTE, MODELS, PRICES_URL, RUN_TOKENS, SKYDIVE_URL, tokensCost, USUAL_MODEL } from "@/lib/skydive";
 import modelPicture from "./model.png";
@@ -20,7 +19,7 @@ export const metadata = companyPageMetadata({
 
 const ROWS: { what: string; opendive: string; skydive: string }[] = [
   { what: "Runs on", opendive: "Windows and macOS", skydive: "Mac. Windows is “soon”" },
-  { what: "To get it", opendive: FREE_FOR_NOW ? "Free, as an installer or from source" : `Free from source, or $${INSTALLER_PRICE.yearly} a year, or $${INSTALLER_PRICE.lifetime} once`, skydive: "ChatGPT Pro, from $100 a month, or Business Premium" },
+  { what: "To get it", opendive: "Free, as an installer or from source", skydive: "ChatGPT Pro, from $100 a month, or Business Premium" },
   { what: "Model use", opendive: "Your ChatGPT plan, your provider's price, or free on your own computer", skydive: "Inside the plan, shared with Work and Codex" },
   { what: "Model", opendive: "Any that can read a picture", skydive: "OpenAI's, with no choice of model" },
   { what: "Weekly limit", opendive: "None of ours. Your plan or provider may have one", skydive: "Up to 5 hours on Pro 100, 10 on Pro 200" },
@@ -83,7 +82,7 @@ export default function SkydiveAlternativePage() {
           <Title first="Use it a little?" second="Pay a little." />
           <CostCompare />
           <p className="mx-auto mt-5 max-w-2xl text-center text-[13px] text-muted-foreground">
-            An estimate for work without a break, with an API key: {LOOKS_A_MINUTE} looks a minute, at <Out href={PRICES_URL}>OpenAI&apos;s prices</Out>. Voice adds a little{FREE_FOR_NOW ? "" : ", and the installer is extra"}. The ChatGPT plan is the US price and includes the rest of ChatGPT. With a key the app starts on {USUAL_MODEL.name}; you can switch to {MODELS[0].name} in its settings.
+            An estimate for work without a break, with an API key: {LOOKS_A_MINUTE} looks a minute, at <Out href={PRICES_URL}>OpenAI&apos;s prices</Out>. Voice adds a little. The ChatGPT plan is the US price and includes the rest of ChatGPT. With a key the app starts on {USUAL_MODEL.name}; you can switch to {MODELS[0].name} in its settings.
           </p>
         </Sheet>
 

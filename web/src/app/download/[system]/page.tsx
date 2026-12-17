@@ -1,11 +1,11 @@
 import type { Metadata } from "next";
-import { notFound, redirect } from "next/navigation";
+import { notFound } from "next/navigation";
 import { DownloadForm } from "@/components/download-form";
 import { OpeningSteps } from "@/components/opening-steps";
 import { TextPage } from "@/components/text-page";
 import { captchaSiteKey } from "@/lib/captcha";
+import { installers } from "@/lib/installer-store";
 import { isSystem, SYSTEMS } from "@/lib/installers";
-import { installers, turnedAway } from "@/lib/plan";
 import { supporters } from "@/lib/supporters";
 
 export const metadata: Metadata = { title: "Download", robots: { index: false } };
@@ -14,8 +14,6 @@ export const metadata: Metadata = { title: "Download", robots: { index: false } 
 export default async function DownloadPage({ params, searchParams }: { params: Promise<{ system: string }>; searchParams: Promise<{ again?: string }> }) {
   const { system } = await params;
   if (!isSystem(system)) notFound();
-  const elsewhere = await turnedAway();
-  if (elsewhere) redirect(elsewhere);
 
   const installer = (await installers())[system];
   if (!installer) notFound();

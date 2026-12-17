@@ -2,9 +2,9 @@ import { notFound } from "next/navigation";
 import { checkCaptcha } from "@/lib/captcha";
 import { db } from "@/lib/db";
 import { gathered, recordDownload } from "@/lib/downloads";
+import { installers, openInstaller } from "@/lib/installer-store";
 import { isSystem, type Installer, type System } from "@/lib/installers";
 import { tellSlack } from "@/lib/notify";
-import { installers, openInstaller, turnedAway } from "@/lib/plan";
 
 const tellSoon = gathered(db, tellSlack);
 
@@ -30,9 +30,6 @@ export async function POST(request: Request, { params }: { params: Promise<{ sys
   const { system } = await params;
   if (!isSystem(system)) notFound();
 
-  const elsewhere = await turnedAway();
-  if (elsewhere) return goTo(elsewhere);
-
   // Google's checkbox puts its token in the form under this name. Anything that is not a form has none.
   const form = await request.formData().catch(() => new FormData());
   if (await checkCaptcha(String(form.get("g-recaptcha-response") ?? ""))) return goTo(`/download/${system}?again=1`);
@@ -48,7 +45,7 @@ export async function POST(request: Request, { params }: { params: Promise<{ sys
       "Content-Type": "application/octet-stream",
       ...(size && { "Content-Length": size }),
       "Content-Disposition": `attachment; filename="${installer.file.replace(/[^\w.\- ]/g, "_")}"`,
-      // When it is sold, it is for this account only: nothing between here and the browser may keep a copy.
+      // Nothing between here and the browser may keep a copy: each download is asked for and counted here.
       "Cache-Control": "private, no-store",
     },
   });

@@ -6,11 +6,9 @@ import { Demo } from "@/components/landing/demo";
 import { Dive } from "@/components/landing/dive";
 import { Faq } from "@/components/landing/faq";
 import { FreeInstaller } from "@/components/landing/free-installer";
-import { PricingPlans } from "@/components/landing/pricing-plans";
 import { Sheet, Title } from "@/components/landing/sheet";
 import { SiteFooter } from "@/components/site-footer";
 import { SiteHeader } from "@/components/site-header";
-import { FREE_FOR_NOW } from "@/lib/pricing";
 import { COFFEE_URL, REPO_URL } from "@/lib/site";
 
 /** The one address search engines should list this page under. */
@@ -51,7 +49,7 @@ export default function HomePage() {
             <p className="mx-auto mt-6 max-w-md text-[17px] leading-relaxed text-muted-foreground">Say it or type it. It clicks and types until it is done.</p>
 
             <div id="download" className="mt-8 scroll-mt-6">
-              {FREE_FOR_NOW ? <FreeInstaller /> : <PricingPlans />}
+              <FreeInstaller />
             </div>
             <div className="mt-8 flex flex-wrap justify-center gap-2.5">
               <a href="#demo" className="btn btn-plain">
@@ -60,11 +58,9 @@ export default function HomePage() {
               <a href={REPO_URL} target="_blank" rel="noopener noreferrer" className="btn btn-plain">
                 <GithubMark size={16} /> GitHub
               </a>
-              {FREE_FOR_NOW && (
-                <a href={COFFEE_URL} target="_blank" rel="noopener noreferrer" className="btn btn-plain">
-                  <Coffee size={14} /> Buy me a coffee
-                </a>
-              )}
+              <a href={COFFEE_URL} target="_blank" rel="noopener noreferrer" className="btn btn-plain">
+                <Coffee size={14} /> Buy me a coffee
+              </a>
             </div>
           </div>
 

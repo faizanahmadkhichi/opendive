@@ -2,7 +2,7 @@ import type { DatabaseSync } from "node:sqlite";
 import type { System } from "./installers";
 
 /**
- * How many times the installers were downloaded, in the same SQLite file as the accounts (src/lib/db.ts).
+ * How many times the installers were downloaded, in a SQLite file (src/lib/db.ts).
  * Nothing about who downloaded is kept. Every function is given the database, so a test can hand it one of its own.
  */
 

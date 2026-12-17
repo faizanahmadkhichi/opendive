@@ -5,11 +5,11 @@ import { COMPANY_PAGES, companyPageMetadata } from "@/lib/company-pages";
 
 export const metadata = companyPageMetadata(COMPANY_PAGES.privacy);
 
-/** What this says must match what the app and the site do (src/instrumentation-client.ts, src/lib/auth.ts, the chat in src/app/layout.tsx). */
+/** What this says must match what the app and the site do (src/instrumentation-client.ts, the chat in src/app/layout.tsx). */
 export default function PrivacyPage() {
   if (!COMPANY) notFound();
   return (
-    <TextPage title={COMPANY_PAGES.privacy.title} intro="The app sends us nothing about you. This website records visits, and keeps your email address if you make an account." updated="December 16, 2026">
+    <TextPage title={COMPANY_PAGES.privacy.title} intro="The app sends us nothing about you. This website records visits." updated="December 17, 2026">
       <h2>The app</h2>
       <p>The app has no accounts and no server of its own. What you ask for, your screen and your voice never come to us.</p>
       <p>When you ask for something in plain words, each turn gives the model you chose:</p>
@@ -52,31 +52,20 @@ export default function PrivacyPage() {
         <li>a replay of the visit: what the page showed, and how you scrolled, moved and clicked;</li>
         <li>your browser, your device and your IP address.</li>
       </ul>
-      <p>Anything typed into a field is masked, and we do not log clicks apart from the replay. Visits are never tied to an account, so they do not say who you are.</p>
+      <p>Anything typed into a field is masked, and we do not log clicks apart from the replay. Visits are never tied to a name, so they do not say who you are.</p>
       <p>PostHog sets no cookie. It keeps a random number in your browser&apos;s storage to tell one visitor from another, and the site keeps your choice of light or dark there. Clear the site&apos;s data in your browser to remove both.</p>
       <p>Turn on &quot;Do Not Track&quot; in your browser and PostHog records nothing.</p>
       <p>As with any website, the company that hosts this one also receives your IP address when you open a page.</p>
 
       <p>We count downloads: the system, the version and the time. Nothing about you is kept with them.</p>
-      <p>Before a download or a sign-in code, we may ask Google&apos;s reCAPTCHA whether you are a robot. Google then receives your IP address and details of your browser, may set a cookie, and its own privacy policy covers them.</p>
+      <p>Before a download, we may ask Google&apos;s reCAPTCHA whether you are a robot. Google then receives your IP address and details of your browser, may set a cookie, and its own privacy policy covers them.</p>
 
       <h2>The chat</h2>
       <p>Where the site shows a chat button, the chat loads with each page. It tells our chat service the address and title of the page and the page you came from, and the service receives your IP address. It keeps a random token in your browser&apos;s storage, so a conversation is still there when you come back.</p>
       <p>What you write or attach there is stored, and answered by an AI model or by a person. The model&apos;s provider receives what it answers. A replay of your visit can show the conversation.</p>
 
-      <h2>If you make an account</h2>
-      <p>Signing in for the first time makes an account. We keep:</p>
-      <ul>
-        <li>your email address, and when the account was made;</li>
-        <li>each sign-in code, in a form we cannot read back, with the IP address that asked for it. That is how we limit how many are sent. Those over an hour old are deleted when the next one is asked for.</li>
-      </ul>
-      <p>The code comes by email, so the mail service that delivers it receives your address and the code.</p>
-      <p>We may be told of a new account in Slack, a messaging service, which then holds your address too.</p>
-      <p>Signing in sets two cookies for 30 days: one keeps you signed in, and one lets the page show &quot;Account&quot; in place of &quot;Sign in&quot;. Signing out removes both.</p>
-
-      <h2>If you buy the installer</h2>
-      <p>Payments are taken by Dodo Payments, not by us. It asks for your name, email address, billing address and payment details, and its own privacy policy covers them.</p>
-      <p>When you come back from paying, we ask it whether the payment was made, and are told your name, email address, country and what you bought, so your account gets its download and we can give money back. We never see your card number.</p>
+      <h2>If you made an account before</h2>
+      <p>This website no longer has accounts or sells anything. If you made an account while it did, we still have your email address, when the account was made, what you bought, and the IP address of your last sign-in codes. Write to us and we delete it.</p>
 
       <h2>If you write to us</h2>
       <p>We keep your message and email address to answer you. We do not sell them, or anything else about you.</p>

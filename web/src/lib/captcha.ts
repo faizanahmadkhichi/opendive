@@ -1,8 +1,7 @@
 /**
- * Google's "I'm not a robot" checkbox (reCAPTCHA v2) in front of the form that mails a sign-in code
- * and of each download.
+ * Google's "I'm not a robot" checkbox (reCAPTCHA v2) in front of each download.
  * Only where both keys are set (RECAPTCHA_SITE_KEY and RECAPTCHA_SECRET_KEY in web/.env.example):
- * without them both work as if there were none.
+ * without them downloads work as if there were none.
  */
 
 const VERIFY_URL = "https://www.google.com/recaptcha/api/siteverify";

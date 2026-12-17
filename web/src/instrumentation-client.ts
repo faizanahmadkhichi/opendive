@@ -16,7 +16,7 @@ if (token && host) {
         // No cookie of its own, and nobody who asked not to be tracked.
         persistence: "localStorage",
         respect_dnt: true,
-        // A signed-in visitor is never named to PostHog: every visitor stays anonymous.
+        // Nobody is named to PostHog: every visitor stays anonymous.
         person_profiles: "identified_only",
         // Pages and replays, nothing else.
         capture_pageview: "history_change",
