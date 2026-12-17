@@ -56,7 +56,7 @@ describe("ShortcutSetting", () => {
 
     await start();
 
-    expect(alert()).toBe("Another program holds these keys. Choose others.");
+    expect(alert()).toBe("Another app is using these keys. Choose others.");
   });
 
   it("takes the keys pressed, and goes back to the default when asked", async () => {
@@ -118,7 +118,7 @@ describe("ShortcutSetting", () => {
     await press({ code: "ControlLeft", key: "Control", ctrlKey: true });
     await press({ code: "ControlLeft", key: "Control" }, "keyup");
 
-    expect(alert()).toBe("Nothing yet. Another program may hold those keys.");
+    expect(alert()).toBe("No keys received. Another app may be using them.");
     expect(keys().textContent).toBe("Press keys");
   });
 });

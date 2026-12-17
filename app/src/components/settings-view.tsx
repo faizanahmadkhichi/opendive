@@ -17,12 +17,12 @@ export function SettingsView({ desktop, model, onModel, onBack }: { desktop: Des
     <Page title="Settings" label="Settings" onBack={onBack}>
       <div className="divide-y divide-border overflow-hidden rounded-2xl bg-surface shadow-float">
         <button type="button" aria-label="Model" onClick={onModel} className="block w-full text-left transition-colors hover:bg-muted">
-          <SettingRow name="Model" about={model || "None yet"}>
+          <SettingRow name="Model" about={model || "Not set up"}>
             <ChevronRight size={15} aria-hidden="true" className="text-muted-foreground" />
           </SettingRow>
         </button>
         <ShortcutSetting desktop={desktop} />
-        <SettingRow name="Log" about="Kept on this computer" problem={error}>
+        <SettingRow name="Log" about="Stored on this computer" problem={error}>
           <Button onClick={openLogs}>Open</Button>
         </SettingRow>
       </div>

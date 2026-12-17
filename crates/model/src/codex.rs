@@ -187,7 +187,7 @@ impl<W: Wire> CodexModel<W> {
         let model = match &self.model {
             None => offered
                 .next()
-                .ok_or_else(|| ModelError::Codex("your plan offers no model that can read a picture.".into()))?,
+                .ok_or_else(|| ModelError::Codex("your plan has no model that supports images.".into()))?,
             Some(name) => offered
                 .find(|value| value == name)
                 .ok_or_else(|| ModelError::Codex(format!("your plan does not offer {name}. Pick another model in the settings.")))?,
@@ -425,14 +425,14 @@ fn id_in(answer: &Value, what: &str) -> Result<String, ModelError> {
 }
 
 fn not_allowed(kind: &str) -> ModelError {
-    ModelError::Codex(format!("it began something other than an answer ({kind}), so it was stopped."))
+    ModelError::Codex(format!("it tried to do something other than answer ({kind}), so it was stopped."))
 }
 
 /// Why Codex failed. Its message may be the JSON its own server answered with.
 fn reason(error: &Value) -> String {
     let Some(message) = error["message"].as_str() else {
         return match error {
-            Value::Null => "it ended the turn without an answer and did not say why.".to_owned(),
+            Value::Null => "it stopped without an answer and gave no reason.".to_owned(),
             error => format!("it failed with {error}."),
         };
     };

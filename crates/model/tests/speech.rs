@@ -93,7 +93,7 @@ fn another_server_must_have_its_speech_model_named_before_anything_is_said() {
 
     assert_eq!(
         error.to_string(),
-        "No model is set up. Name the model that writes speech down in OPENDIVE_SPEECH_MODEL."
+        "No model is set up. Set the speech model in OPENDIVE_SPEECH_MODEL."
     );
 }
 
@@ -122,7 +122,7 @@ fn a_refusal_carries_the_servers_own_message() {
 
     assert_eq!(
         error.to_string(),
-        "The model turned the request down (401): Incorrect API key provided."
+        "The model rejected the request (401): Incorrect API key provided."
     );
 }
 

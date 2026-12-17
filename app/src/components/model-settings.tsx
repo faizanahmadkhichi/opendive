@@ -21,11 +21,11 @@ const KEYS_FROM: Record<KeyProvider, string> = {
 
 /** Where what is sent goes, said under the form. */
 const GOES_TO: Record<ProviderName, string> = {
-  openrouter: "The key is kept on this computer and sent only to the provider.",
-  openai: "The key is kept on this computer and sent only to the provider.",
-  chatgpt: "Goals and pictures of your screen go to OpenAI through Codex, and count toward what your plan allows. What you say is written down on this computer.",
-  ollama: "Goals and pictures of your screen stay on this computer. What you say is written down on this computer.",
-  server: "Goals and pictures of your screen go to this server, and the key only there. So does what you say, if it takes speech. If not, it is written down on this computer.",
+  openrouter: "Your key is stored on this computer and sent only to the provider.",
+  openai: "Your key is stored on this computer and sent only to the provider.",
+  chatgpt: "Tasks and screenshots go to OpenAI through Codex and count toward your plan's limits. Your voice is transcribed on this computer.",
+  ollama: "Tasks, screenshots and your voice stay on this computer.",
+  server: "Tasks, screenshots and your key go only to this server. Your voice does too, if the server supports speech. Otherwise it is transcribed on this computer.",
 };
 
 /** The choice in the list that lets a model be written by hand. No model has this name. */
@@ -108,7 +108,7 @@ export function ModelSettings({ desktop, onDone }: { desktop: Desktop; /** Back 
   const listing = subscription || provider === "ollama";
   const found = lister?.state === "ready" ? lister.models : [];
   // The first model of a plan is its usual one, which is saved as "" so that it follows the plan.
-  const offered = isKeyProvider(provider) ? MODELS[provider] : subscription ? found.map((each, index) => (index === 0 ? { value: "", label: `${each.label} (the usual one)` } : each)) : found;
+  const offered = isKeyProvider(provider) ? MODELS[provider] : subscription ? found.map((each, index) => (index === 0 ? { value: "", label: `${each.label} (default)` } : each)) : found;
   const chosen = listing && !offered.some((each) => each.value === model) ? (offered[0]?.value ?? "") : model;
 
   // A key saved for this provider stays as it is unless another is written. A server's stays with its address.
@@ -169,7 +169,7 @@ export function ModelSettings({ desktop, onDone }: { desktop: Desktop; /** Back 
         )}
         {listing ? (
           <Program title={subscription ? "ChatGPT subscription" : "On this computer"} ready={lister?.state === "ready"} onCheck={lister && checkAgain}>
-            {subscription ? codex ? <CodexNews state={codex} /> : <p>Looking for Codex.</p> : ollama ? <OllamaNews state={ollama} /> : <p>Looking for Ollama.</p>}
+            {subscription ? codex ? <CodexNews state={codex} /> : <p>Checking for Codex…</p> : ollama ? <OllamaNews state={ollama} /> : <p>Checking for Ollama…</p>}
           </Program>
         ) : (
           <div>
@@ -181,12 +181,12 @@ export function ModelSettings({ desktop, onDone }: { desktop: Desktop; /** Back 
               type="password"
               value={key}
               onChange={(event) => setKey(event.target.value)}
-              placeholder={kept ? (saved.keyEnd ? `Saved, ends in ${saved.keyEnd}` : "Saved") : server ? "Only if it wants one" : "Paste your key"}
+              placeholder={kept ? (saved.keyEnd ? `Saved, ends in ${saved.keyEnd}` : "Saved") : server ? "Optional" : "Paste your key"}
               autoComplete="off"
               spellCheck={false}
               className={field}
             />
-            {isKeyProvider(provider) && <p className="mt-1.5 px-0.5 text-[11.5px] text-muted-foreground select-text">From {KEYS_FROM[provider]}</p>}
+            {isKeyProvider(provider) && <p className="mt-1.5 px-0.5 text-[11.5px] text-muted-foreground select-text">Get one at {KEYS_FROM[provider]}</p>}
           </div>
         )}
         {(server || offered.length > 0) && (
@@ -210,7 +210,7 @@ export function ModelSettings({ desktop, onDone }: { desktop: Desktop; /** Back 
               </div>
             )}
             {custom && <ModelName label="Model name" value={model} placeholder={provider === "openrouter" ? "maker/model-name" : "model-name"} className="mt-2" onChange={setModel} />}
-            {(custom || server) && <p className="mt-1.5 px-0.5 text-[11.5px] text-muted-foreground">Any model that can read a picture.</p>}
+            {(custom || server) && <p className="mt-1.5 px-0.5 text-[11.5px] text-muted-foreground">The model must support images.</p>}
           </div>
         )}
         <div className="flex items-center gap-2 pt-1">
@@ -228,7 +228,7 @@ export function ModelSettings({ desktop, onDone }: { desktop: Desktop; /** Back 
         {error || GOES_TO[provider]}
       </p>
       {/* What was spent was spent on keys. A subscription and a model of one's own add nothing to it. */}
-      {spent && isKeyProvider(provider) && <p className="mt-1 px-2 text-[12px] leading-snug text-muted-foreground tabular-nums select-text">Spent through opendive on this computer: {spent}.</p>}
+      {spent && isKeyProvider(provider) && <p className="mt-1 px-2 text-[12px] leading-snug text-muted-foreground tabular-nums select-text">Total cost on this computer: {spent}.</p>}
     </Page>
   );
 }
@@ -258,11 +258,11 @@ function Program({ title, ready, onCheck, children }: { title: string; ready: bo
 function CodexNews({ state }: { state: CodexState }) {
   switch (state.state) {
     case "ready":
-      return state.models.length > 0 ? <p>Codex is signed in with ChatGPT. No key is needed.</p> : <p>Codex is signed in, but your plan offers no model that can read a picture.</p>;
+      return state.models.length > 0 ? <p>Codex is signed in with ChatGPT. No key is needed.</p> : <p>Codex is signed in, but your plan has no model that supports images.</p>;
     case "missing":
       return (
         <>
-          <p>Codex, OpenAI&apos;s own program, was not found. Install it, then sign in with ChatGPT. In a terminal:</p>
+          <p>Codex was not found. To install it and sign in with ChatGPT, run these in a terminal:</p>
           <Typed>npm install -g @openai/codex</Typed>
           <Typed>codex login</Typed>
         </>
@@ -270,14 +270,14 @@ function CodexNews({ state }: { state: CodexState }) {
     case "signed-out":
       return (
         <>
-          <p>Codex is here, but not signed in. In a terminal, run this and sign in with ChatGPT:</p>
+          <p>Codex is not signed in. Run this in a terminal and sign in with ChatGPT:</p>
           <Typed>codex login</Typed>
         </>
       );
     case "other-account":
       return (
         <>
-          <p>Codex is signed in with an API key, which is paid for by use. In a terminal, run this and sign in with ChatGPT:</p>
+          <p>Codex is signed in with an API key, which is billed by use. Run this in a terminal and sign in with ChatGPT:</p>
           <Typed>codex login</Typed>
         </>
       );
@@ -289,13 +289,13 @@ function CodexNews({ state }: { state: CodexState }) {
 function OllamaNews({ state }: { state: OllamaState }) {
   switch (state.state) {
     case "ready":
-      return <p>Ollama is running. Only models that can read a picture are listed.</p>;
+      return <p>Ollama is running. Only models that support images are listed.</p>;
     case "missing":
       return <p>Ollama is not running. Open it, or install it from ollama.com.</p>;
     case "no-models":
       return (
         <>
-          <p>Ollama has no model that can read a picture. In a terminal, get one:</p>
+          <p>Ollama has no model that supports images. To get one, run this in a terminal:</p>
           <Typed>ollama pull qwen3-vl:4b</Typed>
         </>
       );

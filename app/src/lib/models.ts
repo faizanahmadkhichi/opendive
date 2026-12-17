@@ -9,7 +9,7 @@ export type KeyProvider = "openrouter" | "openai";
  */
 export const MODELS: Record<KeyProvider, Offered[]> = {
   openrouter: [
-    { value: "", label: "GPT-6.2 Sol (the usual one)" },
+    { value: "", label: "GPT-6.2 Sol (default)" },
     { value: "openai/gpt-6.3-astra", label: "GPT-6.3 Astra" },
     { value: "openai/gpt-6.1-terra", label: "GPT-6.1 Terra" },
     { value: "openai/gpt-6-luna", label: "GPT-6 Luna" },
@@ -21,7 +21,7 @@ export const MODELS: Record<KeyProvider, Offered[]> = {
     { value: "qwen/qwen4-max", label: "Qwen4 Max" },
   ],
   openai: [
-    { value: "", label: "GPT-6.2 Sol (the usual one)" },
+    { value: "", label: "GPT-6.2 Sol (default)" },
     { value: "gpt-6.3-astra", label: "GPT-6.3 Astra" },
     { value: "gpt-6.1-terra", label: "GPT-6.1 Terra" },
     { value: "gpt-6-luna", label: "GPT-6 Luna" },

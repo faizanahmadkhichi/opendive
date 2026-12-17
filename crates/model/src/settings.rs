@@ -70,7 +70,7 @@ impl Settings {
             ..Self::new(provider, key, model)
         };
         if matches!(provider, Provider::Other | Provider::Ollama) && settings.model.is_none() {
-            return Err("Name the model first.");
+            return Err("Enter a model name.");
         }
         Ok(settings)
     }

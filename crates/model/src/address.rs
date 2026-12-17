@@ -12,20 +12,20 @@ const CHAT: &str = "/chat/completions";
 pub(crate) fn checked(written: &str) -> Result<String, &'static str> {
     let written = written.trim();
     if written.is_empty() {
-        return Err("Write the server's address first.");
+        return Err("Enter the server's address.");
     }
     let url = Url::parse(written)
         .ok()
         .filter(|url| matches!(url.scheme(), "http" | "https"))
-        .ok_or("Write the address whole, such as http://localhost:1234/v1")?;
+        .ok_or("Enter the full address, such as http://localhost:1234/v1")?;
     if !url.username().is_empty() || url.password().is_some() {
-        return Err("Leave the name and password out of the address. A key goes in its own field.");
+        return Err("Remove the name and password from the address. Enter a key in the Key field.");
     }
     if url.query().is_some() || url.fragment().is_some() {
-        return Err("Leave out the ? or # in the address, and what comes after it.");
+        return Err("Remove the ? or # from the address, and everything after it.");
     }
     if url.scheme() == "http" && !on_this_computer(&url) {
-        return Err("Use https:// for a server on another computer. Only one on this computer can use http://");
+        return Err("Use https:// for a server on another computer. http:// works only on this computer.");
     }
     let address = url.as_str().trim_end_matches('/');
     Ok(address.strip_suffix(CHAT).unwrap_or(address).trim_end_matches('/').to_owned())

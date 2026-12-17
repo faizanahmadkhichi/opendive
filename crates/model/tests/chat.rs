@@ -97,7 +97,7 @@ fn a_refusal_carries_the_servers_own_message() {
 
     assert_eq!(
         error.to_string(),
-        "The model turned the request down (401): Incorrect API key provided."
+        "The model rejected the request (401): Incorrect API key provided."
     );
 }
 
@@ -105,10 +105,7 @@ fn a_refusal_carries_the_servers_own_message() {
 fn a_refusal_that_is_not_json_is_quoted() {
     let error = ask(&FakeTransport::answering(502, "<html>Bad Gateway</html>")).unwrap_err();
 
-    assert_eq!(
-        error.to_string(),
-        "The model turned the request down (502): <html>Bad Gateway</html>"
-    );
+    assert_eq!(error.to_string(), "The model rejected the request (502): <html>Bad Gateway</html>");
 }
 
 #[test]
@@ -119,10 +116,7 @@ fn an_error_inside_a_successful_answer_is_still_a_refusal() {
     ))
     .unwrap_err();
 
-    assert_eq!(
-        error.to_string(),
-        "The model turned the request down (200): The model is overloaded."
-    );
+    assert_eq!(error.to_string(), "The model rejected the request (200): The model is overloaded.");
 }
 
 #[test]

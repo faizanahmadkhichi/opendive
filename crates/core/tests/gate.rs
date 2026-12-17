@@ -545,7 +545,10 @@ fn a_yes_is_to_what_was_shown_and_not_to_what_came_in_its_place() {
     });
 
     assert_eq!(events[..2], [ASKED, "yes"]);
-    assert!(events[2].starts_with("the screen changed while the person was asked"), "{events:?}");
+    assert!(
+        events[2].starts_with("the screen changed before the question was answered"),
+        "{events:?}"
+    );
     assert_eq!(run.input.sent(), []);
 }
 

@@ -132,8 +132,5 @@ fn an_ollama_that_was_closed_is_named() {
 fn a_model_that_is_gone_is_refused_in_ollamas_words() {
     let error = ask(FakeTransport::answering(404, r#"{"error":"model 'sees:4b' not found"}"#)).unwrap_err();
 
-    assert_eq!(
-        error.to_string(),
-        "The model turned the request down (404): model 'sees:4b' not found"
-    );
+    assert_eq!(error.to_string(), "The model rejected the request (404): model 'sees:4b' not found");
 }

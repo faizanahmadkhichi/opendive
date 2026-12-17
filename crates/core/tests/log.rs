@@ -51,7 +51,7 @@ fn an_error_keeps_its_cause() {
     };
     assert_eq!(
         refused(429, "Rate limit reached for gpt-6.2-sol"),
-        "The model turned the request down (429): Rate limit reached for gpt-6.2-sol"
+        "The model rejected the request (429): Rate limit reached for gpt-6.2-sol"
     );
     assert_eq!(
         log::error(&ModelError::Unreachable("https://example.com took too long to answer.".into()).into()),

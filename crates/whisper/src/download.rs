@@ -80,7 +80,7 @@ fn fetch(
         on_part(file.len());
     }
     if fingerprint(&file) != sha256 {
-        return Err(WhisperError::Download("what came is not the file that was asked for.".to_owned()));
+        return Err(WhisperError::Download("the wrong file was received.".to_owned()));
     }
     if stopped.load(Ordering::Relaxed) {
         return Ok(false);
@@ -94,7 +94,7 @@ fn part(source: &impl Source, from: usize, length: usize) -> Result<Vec<u8>, Whi
     for _ in 0..TRIES {
         match source.part(from, length) {
             Ok(part) if part.len() == length => return Ok(part),
-            Ok(_) => why = "a part of it was cut short.".to_owned(),
+            Ok(_) => why = "part of it was missing.".to_owned(),
             Err(error) => why = error,
         }
     }
