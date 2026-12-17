@@ -34,6 +34,8 @@ pub struct FakeInput {
     sent: Arc<Mutex<Vec<Sent>>>,
     /// Where the pointer is: where it was last sent, or where [`FakeInput::nudge`] put it.
     pointer: Arc<Mutex<Point>>,
+    /// Whether the person is holding a key down: see [`FakeInput::hold_key`].
+    typing: Arc<AtomicBool>,
     broken: Arc<AtomicBool>,
 }
 
@@ -50,6 +52,11 @@ impl FakeInput {
     /// From now on every request fails, as when the system refuses input.
     pub fn break_it(&self) {
         self.broken.store(true, Ordering::SeqCst);
+    }
+
+    /// The person holds a key down, or lets it go. Nothing was asked of the fake.
+    pub fn hold_key(&self, down: bool) {
+        self.typing.store(down, Ordering::SeqCst);
     }
 
     /// The person moves the mouse: the pointer is here now, and nothing was asked of the fake.
@@ -80,6 +87,13 @@ impl Input for FakeInput {
             return Err(DesktopError::Input("the fake is broken".into()));
         }
         Ok(*self.pointer.lock().expect("the pointer"))
+    }
+
+    fn typing(&mut self) -> Result<bool, DesktopError> {
+        if self.broken.load(Ordering::SeqCst) {
+            return Err(DesktopError::Input("the fake is broken".into()));
+        }
+        Ok(self.typing.load(Ordering::SeqCst))
     }
 
     fn click(&mut self, button: Button) -> Result<(), DesktopError> {
