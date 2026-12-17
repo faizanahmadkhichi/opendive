@@ -207,6 +207,18 @@
 .pill .pill-arrow { color: var(--ink-quiet); transition: transform 200ms var(--ease-out); }
 .pill:hover .pill-arrow { transform: translateX(2px); }
 
+/* A button that asks to be noticed: the pill's line of light, running round and round. */
+.beam { position: relative; }
+.beam::before {
+  content: ""; position: absolute; inset: -1px; padding: 1.5px; border-radius: 9px; pointer-events: none;
+  background: conic-gradient(from var(--pill-angle), transparent 0 55%, var(--primary) 88%, transparent 100%);
+  -webkit-mask: linear-gradient(#000 0 0) content-box, linear-gradient(#000 0 0);
+  -webkit-mask-composite: xor;
+  mask: linear-gradient(#000 0 0) content-box exclude, linear-gradient(#000 0 0);
+  animation: beam 2.8s linear infinite;
+}
+@keyframes beam { to { --pill-angle: 360deg; } }
+
 /* Words that arrive: out of a little blur. */
 .word-in { animation: word-in 600ms var(--ease-out) both; }
 @keyframes word-in { from { opacity: 0; filter: blur(4px); } }
@@ -331,6 +343,7 @@
   .word-in, .arrive, .companion-caption { animation: none; }
   .companion-ring { animation: none; opacity: 0; }
   .pill:hover::before { animation: none; }
+  .beam::before { animation: none; background: var(--primary); }
   .pill-tag > span, .pill .pill-arrow { transition: none; }
   .companion { transition: opacity 300ms ease-out; }
 }
