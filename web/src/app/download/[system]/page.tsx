@@ -6,6 +6,7 @@ import { TextPage } from "@/components/text-page";
 import { captchaSiteKey } from "@/lib/captcha";
 import { isSystem, SYSTEMS } from "@/lib/installers";
 import { installers, turnedAway } from "@/lib/plan";
+import { supporters } from "@/lib/supporters";
 
 export const metadata: Metadata = { title: "Download", robots: { index: false } };
 
@@ -22,7 +23,7 @@ export default async function DownloadPage({ params, searchParams }: { params: P
 
   return (
     <TextPage title={`Download for ${SYSTEMS[system].name}`} intro={`Version ${installer.version}`}>
-      <DownloadForm system={system} captchaKey={captchaSiteKey()} again={again} />
+      <DownloadForm system={system} captchaKey={captchaSiteKey()} again={again} supporters={supporters()} />
       <OpeningSteps />
     </TextPage>
   );
