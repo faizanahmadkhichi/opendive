@@ -8,7 +8,9 @@ use crate::frame::Frame;
 use crate::gate::Danger;
 use crate::geometry::{FrameMap, Point};
 
-/// The widest picture of the screen that is looked at. Commands point at its pixels.
+/// The widest picture of one display that is looked at. With several displays the picture
+/// is that much wider for each of them, so none of them is pictured smaller for the others
+/// being there. Commands point at its pixels.
 pub const FRAME_WIDTH: u32 = 1280;
 
 pub struct Session<S, I> {
@@ -35,16 +37,22 @@ impl<S: Screen, I: Input> Session<S, I> {
         self.executor.set_mode(mode);
     }
 
-    /// A picture of the main display, at most `max_width` wide. Commands that follow point at
-    /// places on this picture.
+    /// A picture of the whole desktop, every display in its place, at most `max_width` wide
+    /// for each display there is. Commands that follow point at places on this picture, on
+    /// whichever display they fall.
     pub fn look(&mut self, max_width: u32) -> Result<Frame, Error> {
         let displays = self.screen.displays()?;
-        let display = displays
-            .iter()
-            .find(|display| display.primary)
-            .or(displays.first())
-            .ok_or(DesktopError::NoDisplay)?;
-        let frame = self.screen.capture(display)?.fit_width(max_width);
+        if displays.is_empty() {
+            return Err(DesktopError::NoDisplay.into());
+        }
+        let mut frames = Vec::with_capacity(displays.len());
+        for display in &displays {
+            // In the display's own units, so displays pictured at different densities
+            // still line up in one picture.
+            frames.push(self.screen.capture(display)?.resized_to(display.size));
+        }
+        let wide = max_width.saturating_mul(u32::try_from(displays.len()).unwrap_or(u32::MAX));
+        let frame = Frame::stitched(frames)?.fit_width(wide);
         self.map = Some(FrameMap {
             frame: frame.size(),
             display: frame.display(),
@@ -65,6 +73,11 @@ impl<S: Screen, I: Input> Session<S, I> {
     /// Where the pointer is now, in the display's units.
     pub fn pointer(&mut self) -> Result<Point, Error> {
         self.executor.pointer()
+    }
+
+    /// Whether the person is holding a key down now.
+    pub fn typing(&mut self) -> Result<bool, Error> {
+        self.executor.typing()
     }
 
     /// Where a command line would act, without acting.
