@@ -688,7 +688,7 @@ fn a_model_that_fails_ends_the_run_with_its_reason() {
     let (ending, _) = run(&mut agent(&model), &mut session(&screen(), &input, Mode::Drive));
 
     let error = ending.unwrap_err();
-    assert_eq!(error.to_string(), "The model turned the request down (401): The key is not valid.");
+    assert_eq!(error.to_string(), "The model rejected the request (401): The key is not valid.");
     assert_eq!(input.sent(), []);
 }
 
@@ -744,7 +744,7 @@ fn a_model_that_writes_nothing_is_said_to_and_ends_the_run_when_it_keeps_at_it()
     assert_eq!(ending, Err(Error::Model(ModelError::Blank)));
     assert_eq!(
         events[1],
-        "problem an empty reply: The model sent back an empty reply. Try again, or choose another model."
+        "problem an empty reply: The model sent an empty reply. Try again, or choose another model."
     );
 }
 

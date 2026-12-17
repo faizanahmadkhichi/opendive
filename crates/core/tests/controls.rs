@@ -226,7 +226,7 @@ fn a_run_leaves_the_rest_of_a_turn_when_a_control_is_stale_and_looks_again() {
     let results = &asked[1].past[0].results;
     assert_eq!(results.len(), 2);
     assert!(
-        results[1].starts_with("click #3 (not carried out: the button \"Save\" is not as it was listed"),
+        results[1].starts_with("click #3 (not carried out: the button \"Save\" has moved or changed"),
         "{results:?}"
     );
     assert_eq!(asked[1].controls, "");

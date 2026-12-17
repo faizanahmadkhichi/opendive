@@ -13,7 +13,7 @@ describe("Panel", () => {
     drawn = await draw(<Panel desktop={desktop} />);
   };
   const button = (name: string) => [...drawn.box.querySelectorAll("button")].find((each) => (each.getAttribute("aria-label") ?? each.textContent)?.trim() === name)!;
-  const field = () => drawn.box.querySelector<HTMLInputElement>('input[aria-label="Ask or command"]')!;
+  const field = () => drawn.box.querySelector<HTMLInputElement>('input[aria-label="Task or command"]')!;
   const picture = () => drawn.box.querySelector<HTMLImageElement>('img[alt="Your screen"]');
   const note = () => drawn.box.querySelector("#command-note")!;
   const steps = () => [...drawn.box.querySelectorAll('ol[aria-label="Steps"] li')].map((each) => each.textContent);
@@ -123,7 +123,7 @@ describe("Panel", () => {
     await run("click 1 1");
 
     expect(note().getAttribute("role")).toBeNull();
-    expect(note().textContent).toBe("Dry-run shows where it would act. Nothing is clicked or typed.");
+    expect(note().textContent).toBe("Dry-run only shows what it would do.");
   });
 
   it("shows why the screen could not be looked at", async () => {
@@ -209,7 +209,7 @@ describe("Panel", () => {
       await tell({ kind: "asking", turn: 1, esc: true });
 
       expect(field().value).toBe("");
-      expect(field().placeholder).toBe("Say what to change");
+      expect(field().placeholder).toBe("Add or change something");
       expect(steps()[0]).toBe("open the settings");
     });
 
@@ -248,7 +248,7 @@ describe("Panel", () => {
       expect(note().textContent).toBe("Press Esc to stop.");
 
       await finish({ reason: "shown" });
-      expect(note().textContent).toBe("Dry-run shows where it would act. Nothing is clicked or typed.");
+      expect(note().textContent).toBe("Dry-run only shows what it would do.");
     });
 
     it("points at the Stop button when another program holds the Esc key", async () => {
@@ -257,7 +257,7 @@ describe("Panel", () => {
 
       await tell({ kind: "asking", turn: 1, esc: false });
 
-      expect(note().textContent).toBe("Press Stop to end it.");
+      expect(note().textContent).toBe("Press Stop to end the task.");
     });
 
     it("says it is stopping when Esc was pressed, and the button cannot be pressed twice", async () => {
@@ -268,13 +268,13 @@ describe("Panel", () => {
       // The Rust side hears the key and tells the panel.
       await tell({ kind: "stopping" });
 
-      expect(note().textContent).toBe("Stopping. Nothing more will be clicked or typed.");
+      expect(note().textContent).toBe("Stopping…");
       expect(button("Stop").disabled).toBe(true);
       expect(desktop.sent("stop")).toEqual([]);
 
       await finish({ reason: "stopped" });
       expect(steps()).toEqual(["open the settings", "Stopped"]);
-      expect(note().textContent).toBe("Dry-run shows where it would act. Nothing is clicked or typed.");
+      expect(note().textContent).toBe("Dry-run only shows what it would do.");
     });
 
     it("holds the mode as it is while the goal is worked on", async () => {
@@ -299,13 +299,13 @@ describe("Panel", () => {
       expect(field().value).toBe("");
     });
 
-    it("says when it gave up", async () => {
+    it("says when it ran out of steps", async () => {
       await start();
       await run("open the settings");
 
       await finish({ reason: "out-of-turns" });
 
-      expect(steps()).toEqual(["Gave up: it did not finish in the turns it has"]);
+      expect(steps()).toEqual(["Stopped: ran out of steps before finishing"]);
       expect(field().value).toBe("");
     });
 
@@ -359,16 +359,16 @@ describe("Panel", () => {
       expect(button("Stop")).toBeDefined();
     });
 
-    it("sends what is written with the Say button while the goal is worked on", async () => {
+    it("sends what is written with the Send button while the goal is worked on", async () => {
       await start();
       await run("open the settings");
       await tell({ kind: "asking", turn: 1, esc: true });
-      expect(button("Say").disabled).toBe(true);
+      expect(button("Send").disabled).toBe(true);
 
       await type(field(), "use the menu instead");
 
-      expect(button("Say").disabled).toBe(false);
-      expect(button("Say").getAttribute("type")).toBe("submit");
+      expect(button("Send").disabled).toBe(false);
+      expect(button("Send").getAttribute("type")).toBe("submit");
     });
 
     it("keeps what was said in the box when the goal ended in that moment", async () => {
@@ -419,12 +419,12 @@ describe("Panel", () => {
         expect(note().textContent).toBe("Press Esc to stop.");
 
         await pay(1.2, 101.2);
-        expect(note().textContent).toBe("Press Esc to stop. Spent $0.012 so far.");
+        expect(note().textContent).toBe("Press Esc to stop. Cost so far: $0.012.");
         await pay(0.8, 102);
-        expect(note().textContent).toBe("Press Esc to stop. Spent $0.02 so far.");
+        expect(note().textContent).toBe("Press Esc to stop. Cost so far: $0.02.");
         await finish({ reason: "done", summary: "Opened." });
 
-        expect(steps().at(-1)).toBe("Spent $0.02 · $1.02 in all");
+        expect(steps().at(-1)).toBe("Cost $0.02 · $1.02 in total");
       });
 
       it("is listed for a goal that failed, and starts again with the next one", async () => {
@@ -435,13 +435,13 @@ describe("Panel", () => {
         await tell({ kind: "asking", turn: 1, esc: true });
         await pay(1, 51);
         await act(async () => desktop.fail("The model could not be reached."));
-        expect(steps().at(-1)).toBe("Spent $0.01 · $0.51 in all");
+        expect(steps().at(-1)).toBe("Cost $0.01 · $0.51 in total");
 
         await run("open the settings");
         await tell({ kind: "asking", turn: 1, esc: true });
         await pay(2, 53);
         await finish({ reason: "stopped" });
-        expect(steps().at(-1)).toBe("Spent $0.02 · $0.53 in all");
+        expect(steps().at(-1)).toBe("Cost $0.02 · $0.53 in total");
       });
 
       it("is not mentioned when the provider does not say", async () => {
@@ -601,7 +601,7 @@ describe("Panel", () => {
     const say = (words: string) => act(async () => desktop.say(words));
     const tell = (progress: Progress) => act(async () => desktop.tell(progress));
     const heard = () => desktop.requests.filter((request) => request === "listen" || request === "stopListening");
-    const DRY_RUN = "Dry-run shows where it would act. Nothing is clicked or typed.";
+    const DRY_RUN = "Dry-run only shows what it would do.";
 
     it("listens from one press of its button, with nothing held", async () => {
       await start();
@@ -647,7 +647,7 @@ describe("Panel", () => {
 
       await tell({ kind: "writing" });
 
-      expect(note().textContent).toBe("Writing down what you said.");
+      expect(note().textContent).toBe("Transcribing…");
       expect(microphone().getAttribute("aria-pressed")).toBe("true");
       expect(microphone().disabled).toBe(false);
     });
@@ -744,7 +744,7 @@ describe("Panel", () => {
 
         await click(microphone());
 
-        expect(offer()!.textContent).toContain("Whisper speech model, 60 MB.");
+        expect(offer()!.textContent).toContain("Voice needs the Whisper model (60 MB).");
         expect(microphone().getAttribute("aria-pressed")).toBe("false");
         expect(note().textContent).toBe(DRY_RUN);
         expect(desktop.sent("getVoice")).toEqual([]);
@@ -881,19 +881,19 @@ describe("Panel", () => {
 
       expect(settings()).not.toBeNull();
       expect(field().closest(".hidden")).not.toBeNull();
-      expect(settingsNote().textContent).toBe("The key is kept on this computer and sent only to the provider.");
+      expect(settingsNote().textContent).toBe("Your key is stored on this computer and sent only to the provider.");
     });
 
     it("shows everything spent so far, once there is any", async () => {
       await start();
       await open();
-      expect(settings()!.textContent).not.toContain("Spent");
+      expect(settings()!.textContent).not.toContain("Total cost");
       await click(button("Back"));
 
       desktop.total = { dollars: 1.0234, tokens: 1200 };
       await open();
 
-      expect(settings()!.textContent).toContain("Spent through opendive on this computer: $1.0234 and 1,200 tokens.");
+      expect(settings()!.textContent).toContain("Total cost on this computer: $1.0234 and 1,200 tokens.");
     });
 
     it("starts empty when nothing is saved, and cannot be saved without a key", async () => {
@@ -924,7 +924,7 @@ describe("Panel", () => {
       expect(labelled("Key").type).toBe("password");
       expect(labelled("Key").value).toBe("");
       expect(labelled("Key").placeholder).toBe("Saved, ends in 6789");
-      expect(drawn.box.textContent).toContain("From platform.openai.com/api-keys");
+      expect(drawn.box.textContent).toContain("Get one at platform.openai.com/api-keys");
     });
 
     it("saves the provider, the key and the model, and goes back to show the model in use", async () => {
@@ -1067,7 +1067,7 @@ describe("Panel", () => {
         expect([...settings()!.querySelectorAll("label")].map((label) => label.textContent?.trim())).toEqual(["Model"]);
         expect(status().textContent).toBe("Codex is signed in with ChatGPT. No key is needed.");
         expect(settingsNote().textContent).toContain("go to OpenAI through Codex");
-        expect(settingsNote().textContent).toContain("What you say is written down on this computer.");
+        expect(settingsNote().textContent).toContain("Your voice is transcribed on this computer.");
       });
 
       it("asks Codex only once its provider is chosen, and cannot be saved until it answers", async () => {
@@ -1079,7 +1079,7 @@ describe("Panel", () => {
         await click(provider("ChatGPT"));
 
         expect(desktop.sent("codexState")).toEqual(["codexState"]);
-        expect(status().textContent).toBe("Looking for Codex.");
+        expect(status().textContent).toBe("Checking for Codex…");
         expect(button("Save").disabled).toBe(true);
       });
 
@@ -1096,7 +1096,7 @@ describe("Panel", () => {
 
         desktop.codex = { state: "other-account" };
         await click(button("Check again"));
-        expect(status().textContent).toContain("paid for by use");
+        expect(status().textContent).toContain("billed by use");
         expect(button("Save").disabled).toBe(true);
 
         desktop.codex = { state: "failed", message: "It ended by itself." };
@@ -1112,7 +1112,7 @@ describe("Panel", () => {
       it("offers the models of the plan, and saves the one picked", async () => {
         desktop.codex = READY;
         await choose();
-        expect([...models().options].map((option) => option.textContent)).toEqual(["First (the usual one)", "Second"]);
+        expect([...models().options].map((option) => option.textContent)).toEqual(["First (default)", "Second"]);
 
         await pick(models(), "second");
         await save();
@@ -1140,7 +1140,7 @@ describe("Panel", () => {
 
         await choose();
 
-        expect(settings()!.textContent).not.toContain("Spent");
+        expect(settings()!.textContent).not.toContain("Total cost");
       });
     });
 
@@ -1159,7 +1159,7 @@ describe("Panel", () => {
         expect([...settings()!.querySelectorAll("label")].map((label) => label.textContent?.trim())).toEqual(["Model"]);
         expect([...models().options].map((option) => option.textContent)).toEqual(["sees:4b", "sees:8b"]);
         expect(settingsNote().textContent).toContain("stay on this computer");
-        expect(settingsNote().textContent).toContain("What you say is written down on this computer.");
+        expect(settingsNote().textContent).toContain("your voice stay on this computer.");
 
         await pick(models(), "sees:8b");
         await save();
@@ -1203,7 +1203,7 @@ describe("Panel", () => {
         await start();
         await open();
         await click(provider("Server"));
-        expect(labelled("Key").placeholder).toBe("Only if it wants one");
+        expect(labelled("Key").placeholder).toBe("Optional");
         expect(button("Save").disabled).toBe(true);
 
         await type(labelled("Address"), ADDRESS);
@@ -1225,7 +1225,7 @@ describe("Panel", () => {
 
         await type(labelled("Address"), "https://elsewhere.example.com/v1");
 
-        expect(labelled("Key").placeholder).toBe("Only if it wants one");
+        expect(labelled("Key").placeholder).toBe("Optional");
       });
 
       it("does not show what was spent on keys, and does not give its model to another provider", async () => {
@@ -1233,11 +1233,11 @@ describe("Panel", () => {
         desktop.saved = { provider: "server", model: "local-model", keyEnd: "", address: ADDRESS };
         await start();
         await open();
-        expect(settings()!.textContent).not.toContain("Spent");
+        expect(settings()!.textContent).not.toContain("Total cost");
 
         await click(provider("OpenRouter"));
 
-        expect(settings()!.textContent).toContain("Spent");
+        expect(settings()!.textContent).toContain("Total cost");
         expect(models().value).toBe("");
       });
     });
@@ -1257,7 +1257,7 @@ describe("Panel", () => {
 
     it("clears what was said about the old setup once a new one is saved", async () => {
       await start();
-      desktop.refusal = "The model turned the request down (401): Incorrect API key provided.";
+      desktop.refusal = "The model rejected the request (401): Incorrect API key provided.";
       await run("click 1 1");
       await open();
 
@@ -1377,14 +1377,14 @@ describe("Panel", () => {
     await start();
 
     expect(desktop.sent("update")).toEqual(["update"]);
-    expect(drawn.box.textContent).not.toContain("is out");
+    expect(drawn.box.textContent).not.toContain("Update to");
   });
 
-  it("says when a newer version is out, and opens the account page for it", async () => {
+  it("says when a newer version is available, and opens the account page for it", async () => {
     desktop.newer = "0.2.0";
     await start();
 
-    await click(button("Version 0.2.0 is out"));
+    await click(button("Update to 0.2.0"));
 
     expect(desktop.sent("getUpdate")).toEqual(["getUpdate"]);
   });
@@ -1394,7 +1394,7 @@ describe("Panel", () => {
     await start();
     desktop.refusal = "The browser could not be opened: no browser";
 
-    await click(button("Version 0.2.0 is out"));
+    await click(button("Update to 0.2.0"));
 
     expect(note().textContent).toBe("The browser could not be opened: no browser");
   });

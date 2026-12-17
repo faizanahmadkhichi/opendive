@@ -175,7 +175,7 @@ export function Demo() {
         setLooks(++looked);
       };
       const finish = () => {
-        add({ kind: "spent", text: `Spent ${money(looked)}` });
+        add({ kind: "spent", text: `Cost ${money(looked)}` });
         end();
       };
       setEntries([]);
@@ -284,7 +284,7 @@ export function Demo() {
     const goal = ready[turn.current++ % ready.length];
     void start(goal, mode, true);
   };
-  const doing = `Press Esc to stop.${looks ? ` Spent ${money(looks)} so far.` : ""}`;
+  const doing = `Press Esc to stop.${looks ? ` Cost so far: ${money(looks)}.` : ""}`;
 
   return (
     <div role="group" aria-label="A demo of opendive" className="relative text-left">
@@ -401,7 +401,7 @@ export function Demo() {
           {pointer && (
             <p key={`caption-${pointer.step}`} className="companion-caption">
               Click
-              {!pointer.performed && <small>Dry-run: nothing was touched</small>}
+              {!pointer.performed && <small>Dry-run only</small>}
             </p>
           )}
         </div>
@@ -465,7 +465,7 @@ export function Demo() {
           </div>
 
           <div className="rounded-2xl bg-surface p-2 shadow-float">
-            <p className="flex h-9 items-center truncate px-2 text-[13px] text-ink-quiet">{working && !listening ? "Say what to change" : "Ask for something, or write a command"}</p>
+            <p className="flex h-9 items-center truncate px-2 text-[13px] text-ink-quiet">{working && !listening ? "Add or change something" : "Type a task or command"}</p>
             <div className="mt-1 flex items-center gap-2">
               {/* The mode cannot change under a goal that is being worked on. */}
               <ModeSwitch mode={mode} disabled={working} onChange={setMode} />

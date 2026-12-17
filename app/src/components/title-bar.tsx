@@ -18,11 +18,11 @@ export function TitleBar({ newer, onUpdate, onSettings, onMinimize, onClose, mac
       {newer && (
         <button
           type="button"
-          title="Opens your account, where the new installer is"
+          title="Download it from your account page"
           onClick={onUpdate}
           className="mr-1 flex h-7 items-center gap-1 rounded-full bg-muted pr-2 pl-2.5 text-[12px] font-medium text-muted-foreground transition-colors hover:text-foreground"
         >
-          Version {newer} is out <ArrowUpRight size={13} aria-hidden />
+          Update to {newer} <ArrowUpRight size={13} aria-hidden />
         </button>
       )}
       <WindowButton label="Settings" onClick={onSettings}>

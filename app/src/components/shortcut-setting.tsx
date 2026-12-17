@@ -43,7 +43,7 @@ export function ShortcutSetting({ desktop }: { desktop: Desktop }) {
     // Keys another program holds never get here: only the Ctrl or Alt held with them does.
     const up = (event: KeyboardEvent) => {
       event.preventDefault();
-      if (isModifier(event)) setProblem("Nothing yet. Another program may hold those keys.");
+      if (isModifier(event)) setProblem("No keys received. Another app may be using them.");
     };
     const stop = () => setRecording(false);
     window.addEventListener("keydown", down, true);
@@ -57,7 +57,7 @@ export function ShortcutSetting({ desktop }: { desktop: Desktop }) {
   });
 
   if (!shortcut && !problem) return null;
-  const note = problem || (shortcut?.taken ? "Another program holds these keys. Choose others." : "");
+  const note = problem || (shortcut?.taken ? "Another app is using these keys. Choose others." : "");
   return (
     <SettingRow name="Shortcut" about="Shows or hides opendive" problem={note}>
       {shortcut && !shortcut.usual && !recording && (

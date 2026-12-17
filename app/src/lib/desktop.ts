@@ -185,5 +185,5 @@ export type Subscribe = (handler: (step: Step) => void) => () => void;
 export function messageOf(error: unknown): string {
   if (typeof error === "string" && error) return error;
   if (error instanceof Error && error.message) return error.message;
-  return "It failed without saying why. The log in the settings may tell.";
+  return "Something went wrong. The log in Settings may have details.";
 }

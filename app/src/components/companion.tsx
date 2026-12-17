@@ -51,7 +51,7 @@ export function Companion({ subscribe, restAfterMs = REST_AFTER_MS }: { subscrib
       {step && (
         <p key={step.line} className="companion-caption" role="status">
           {stepTitle(step.command)}
-          {!step.performed && <small>Dry-run: nothing was touched</small>}
+          {!step.performed && <small>Dry-run only</small>}
         </p>
       )}
     </div>

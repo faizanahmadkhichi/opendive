@@ -444,7 +444,7 @@ pub fn send(app: AppHandle, desk: State<'_, Desk>, line: String) -> Result<Optio
     };
     // Without this the panel would never hear how a run ended that broke.
     let ending = catch_unwind(AssertUnwindSafe(|| agent.run(&mut session, line, on)))
-        .map_err(|_| "opendive itself failed, so this goal was left. The log says where.".to_owned())?;
+        .map_err(|_| "Something went wrong in opendive, so the task was stopped. Details are in the log.".to_owned())?;
     log::write(&log::ending(&ending));
     ending.map(Some).map_err(|error| error.to_string())
 }

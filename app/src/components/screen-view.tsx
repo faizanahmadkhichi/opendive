@@ -61,7 +61,7 @@ export function ScreenView({
                 <ScanEye size={14} />
                 {looking ? "Looking…" : "Look at the screen"}
               </Button>
-              <p className="mt-3 text-[12px] text-muted-foreground">Commands point at places on the picture.</p>
+              <p className="mt-3 text-[12px] text-muted-foreground">Then click the picture to pick a spot.</p>
             </div>
           </div>
         )}
@@ -72,7 +72,7 @@ export function ScreenView({
             <span className="font-mono">
               {shot.frame.width} × {shot.frame.height} · {shot.tookMs} ms
             </span>
-            <span>Click the picture to aim</span>
+            <span>Click the picture to pick a spot</span>
           </>
         ) : (
           // Keeps the line's height, so the window does not jump at the first look.

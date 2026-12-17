@@ -69,7 +69,7 @@ pub fn change(app: &AppHandle, keys: Option<&str>) -> Result<Summon, String> {
     }
     let held = app.global_shortcut();
     held.register(shortcut)
-        .map_err(|_| format!("{} is taken by another program.", label(shortcut, MAC)))?;
+        .map_err(|_| format!("{} is used by another app.", label(shortcut, MAC)))?;
     let kept = (shortcut != usual()).then(|| shortcut.to_string());
     let saved = commands::settings_file(app)
         .and_then(|file| shortcut::save(&file, kept.as_deref()).map_err(|error| format!("The shortcut could not be saved: {error}")));
@@ -93,17 +93,25 @@ fn chosen(app: &AppHandle) -> Chosen {
 fn read(keys: &str, mac: bool) -> Result<Shortcut, &'static str> {
     let shortcut: Shortcut = keys.parse().map_err(|_| "That key cannot be used.")?;
     if shortcut.key == Code::Escape {
-        return Err("Esc is kept for stopping a goal.");
+        return Err("Esc is used to stop a task.");
     }
     // Shift and a letter is only a capital letter.
     if !shortcut.mods.intersects(Modifiers::CONTROL | Modifiers::ALT | Modifiers::SUPER) {
-        return Err(if mac { "Add Cmd, Ctrl or Option." } else { "Add Ctrl or Alt." });
+        return Err(if mac {
+            "Include Cmd, Ctrl or Option."
+        } else {
+            "Include Ctrl or Alt."
+        });
     }
     if shortcut == Shortcut::new(Some(Modifiers::CONTROL), Code::Space) {
-        return Err("Ctrl+Space is the microphone.");
+        return Err("Ctrl+Space is used for the microphone.");
     }
     if is_reserved(shortcut, mac) {
-        return Err(if mac { "macOS needs that one." } else { "Windows needs that one." });
+        return Err(if mac {
+            "That shortcut is used by macOS."
+        } else {
+            "That shortcut is used by Windows."
+        });
     }
     Ok(shortcut)
 }
@@ -185,7 +193,7 @@ mod tests {
     #[test]
     fn a_shortcut_needs_a_modifier_other_than_shift() {
         for keys in ["KeyO", "Space", "shift+KeyO", "F9"] {
-            assert_eq!(refused(keys, false), "Add Ctrl or Alt.");
+            assert_eq!(refused(keys, false), "Include Ctrl or Alt.");
         }
     }
 
@@ -193,9 +201,9 @@ mod tests {
     fn esc_and_the_microphone_key_stay_what_they_are() {
         for mac in [false, true] {
             for keys in ["Escape", "ctrl+Escape", "ctrl+alt+Escape"] {
-                assert_eq!(refused(keys, mac), "Esc is kept for stopping a goal.");
+                assert_eq!(refused(keys, mac), "Esc is used to stop a task.");
             }
-            assert_eq!(refused("ctrl+Space", mac), "Ctrl+Space is the microphone.");
+            assert_eq!(refused("ctrl+Space", mac), "Ctrl+Space is used for the microphone.");
         }
     }
 
@@ -210,7 +218,7 @@ mod tests {
             "ctrl+KeyC",
             "ctrl+KeyV",
         ] {
-            assert_eq!(refused(keys, false), "Windows needs that one.", "{keys}");
+            assert_eq!(refused(keys, false), "That shortcut is used by Windows.", "{keys}");
         }
         for keys in [
             "super+Space",
@@ -220,7 +228,7 @@ mod tests {
             "super+shift+Digit4",
             "ctrl+alt+Space",
         ] {
-            assert_eq!(refused(keys, true), "macOS needs that one.", "{keys}");
+            assert_eq!(refused(keys, true), "That shortcut is used by macOS.", "{keys}");
         }
         assert!(read("ctrl+alt+Space", false).is_ok());
         assert!(read("super+shift+KeyO", true).is_ok());

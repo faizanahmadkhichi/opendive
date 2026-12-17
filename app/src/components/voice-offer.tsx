@@ -20,7 +20,7 @@ export function VoiceOffer({
     <section aria-label="Voice download" className="arrive mb-2 space-y-2.5 rounded-2xl bg-surface p-3 text-[12px] leading-snug shadow-float">
       {percent === null ? (
         <>
-          <p className="select-text">Whisper speech model, 60 MB. Runs only on this computer.</p>
+          <p className="select-text">Voice needs the Whisper model (60 MB). It runs on this computer.</p>
           <div className="flex gap-2">
             <Button variant="ink" title="From huggingface.co" onClick={onGet}>
               Download

@@ -40,9 +40,9 @@ export const CommandBox = forwardRef<
 >(function CommandBox({ value, mode, model, busy, stoppable, stopping, escStops, spent, voice, error, onChange, onMode, onRun, onStop, onTalk, onModel }, ref) {
   // One quiet line under the box: what went wrong, or how to stop what is going on, or else what
   // the mode does. An open microphone says so first.
-  const working = stopping ? "Stopping. Nothing more will be clicked or typed." : escStops ? "Press Esc to stop." : "Press Stop to end it.";
-  const doing = stoppable ? `${working}${spent && ` Spent ${spent} so far.`}` : MODE_ABOUT[mode];
-  const note = error || (voice === "writing" ? "Writing down what you said." : voice === "listening" ? `Listening. ${doing}` : doing);
+  const working = stopping ? "Stopping…" : escStops ? "Press Esc to stop." : "Press Stop to end the task.";
+  const doing = stoppable ? `${working}${spent && ` Cost so far: ${spent}.`}` : MODE_ABOUT[mode];
+  const note = error || (voice === "writing" ? "Transcribing…" : voice === "listening" ? `Listening. ${doing}` : doing);
   // A single command, or a goal the model has not been asked about yet, holds the box until it ends.
   const heldUp = busy && !stoppable;
   return (
@@ -55,12 +55,12 @@ export const CommandBox = forwardRef<
       <div className="rounded-2xl bg-surface p-2 shadow-float transition-shadow focus-within:shadow-[var(--elev-float),0_0_0_3px_color-mix(in_oklch,var(--ring)_26%,transparent)]">
         <input
           ref={ref}
-          aria-label="Ask or command"
+          aria-label="Task or command"
           aria-invalid={error ? true : undefined}
           aria-describedby="command-note"
           value={value}
           onChange={(event) => onChange(event.target.value)}
-          placeholder={stoppable ? "Say what to change" : "Ask for something, or write a command"}
+          placeholder={stoppable ? "Add or change something" : "Type a task or command"}
           autoComplete="off"
           spellCheck={false}
           className="block h-9 w-full bg-transparent px-2 text-[13px] outline-none select-text placeholder:text-ink-quiet"
@@ -100,7 +100,7 @@ export const CommandBox = forwardRef<
               <Square size={13} strokeWidth={0} fill="currentColor" />
             </button>
           )}
-          <button type="submit" aria-label={stoppable ? "Say" : "Run"} disabled={heldUp || !value.trim()} className="btn btn-ink btn-icon">
+          <button type="submit" aria-label={stoppable ? "Send" : "Run"} disabled={heldUp || !value.trim()} className="btn btn-ink btn-icon">
             <ArrowUp size={19} strokeWidth={2.4} />
           </button>
         </div>

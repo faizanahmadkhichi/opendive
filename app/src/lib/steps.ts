@@ -27,7 +27,7 @@ export function stepTitle(command: Command): string {
     case "wait":
       return command.ms >= 1000 ? `Wait ${command.ms / 1000} s` : `Wait ${command.ms} ms`;
     case "ask":
-      return command.question || "Go on?";
+      return command.question || "Continue?";
     case "done":
       return command.summary || "Done";
   }

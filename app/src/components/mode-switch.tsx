@@ -8,7 +8,7 @@ const MODES: { value: Mode; label: string }[] = [
 
 /** What each mode does, in one line. */
 export const MODE_ABOUT: Record<Mode, string> = {
-  "dry-run": "Dry-run shows where it would act. Nothing is clicked or typed.",
+  "dry-run": "Dry-run only shows what it would do.",
   drive: "Drive uses your real mouse and keyboard.",
 };
 

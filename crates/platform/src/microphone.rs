@@ -88,7 +88,7 @@ fn failed(error: cpal::Error) -> DesktopError {
     match error.kind() {
         ErrorKind::DeviceNotAvailable => DesktopError::NoMicrophone,
         ErrorKind::PermissionDenied => {
-            DesktopError::Microphone("the system does not let this app use it. Allow it in the system's privacy settings.".into())
+            DesktopError::Microphone("opendive does not have permission. Allow it in the system's privacy settings.".into())
         }
         _ => DesktopError::Microphone(error.to_string()),
     }

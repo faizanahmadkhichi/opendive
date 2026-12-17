@@ -131,7 +131,7 @@ impl<'a> Rest<'a> {
                 let bytes = self.take(count / PACK * PACK_BYTES)?;
                 bytes.as_chunks().0.iter().flat_map(unpack).collect()
             }
-            _ => return Err(broken("its weights are kept in a way opendive does not know")),
+            _ => return Err(broken("its format is not supported")),
         };
         // These are kept as a column.
         if name.contains("conv") && name.ends_with("bias") {

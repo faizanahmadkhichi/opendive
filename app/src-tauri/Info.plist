@@ -4,6 +4,6 @@
 <dict>
 	<!-- macOS shows this sentence when it asks whether opendive may use the microphone. -->
 	<key>NSMicrophoneUsageDescription</key>
-	<string>opendive listens while you hold the button to talk, to write down what you say.</string>
+	<string>opendive uses the microphone to transcribe what you say.</string>
 </dict>
 </plist>

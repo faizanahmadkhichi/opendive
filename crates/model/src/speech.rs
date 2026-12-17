@@ -34,7 +34,7 @@ impl<T: Transport> SpeechModel<T> {
         let model = config
             .speech_model
             .clone()
-            .ok_or_else(|| ModelError::NotSetUp(format!("Name the model that writes speech down in {SPEECH_MODEL}.")))?;
+            .ok_or_else(|| ModelError::NotSetUp(format!("Set the speech model in {SPEECH_MODEL}.")))?;
         Ok(Self {
             config,
             model,

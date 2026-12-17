@@ -16,7 +16,7 @@ function endingNote(ending: Ending): string {
     case "stopped":
       return "Stopped";
     case "out-of-turns":
-      return "Gave up: it did not finish in the turns it has";
+      return "Stopped: ran out of steps before finishing";
     case "done":
     case "shown":
       return "";
@@ -216,7 +216,7 @@ export function Panel({ desktop }: { desktop: Desktop }) {
     } finally {
       // However it ended, it was paid for.
       const cost = spentText(costs.current.goal);
-      if (cost) add({ kind: "spent", text: `Spent ${cost} · ${spentText(costs.current.total)} in all` });
+      if (cost) add({ kind: "spent", text: `Cost ${cost} · ${spentText(costs.current.total)} in total` });
       setBusy(false);
       setWorking(false);
       setAsking(false);

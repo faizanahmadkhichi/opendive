@@ -222,7 +222,7 @@ fn a_server_of_ones_own_is_asked_at_its_address() {
 fn a_server_of_ones_own_needs_its_model_named() {
     let unnamed = Settings::changed(None, Provider::Other, "", " ", "http://localhost:1234/v1");
 
-    assert_eq!(unnamed, Err("Name the model first."));
+    assert_eq!(unnamed, Err("Enter a model name."));
 }
 
 #[test]
@@ -250,15 +250,15 @@ fn an_address_is_kept_without_what_the_app_adds_itself() {
 #[test]
 fn an_address_that_is_not_safe_or_not_whole_is_refused() {
     for (written, why) in [
-        ("", "Write the server's address"),
-        ("localhost:1234/v1", "Write the address whole"),
-        ("example.com/v1", "Write the address whole"),
-        ("file:///etc/passwd", "Write the address whole"),
+        ("", "Enter the server's address"),
+        ("localhost:1234/v1", "Enter the full address"),
+        ("example.com/v1", "Enter the full address"),
+        ("file:///etc/passwd", "Enter the full address"),
         ("http://192.168.1.5:1234/v1", "Use https://"),
         ("http://localhost.example.com/v1", "Use https://"),
-        ("https://name:secret@example.com/v1", "Leave the name and password out"),
-        ("https://example.com/v1?key=secret", "Leave out the ?"),
-        ("https://example.com/v1#part", "Leave out the ?"),
+        ("https://name:secret@example.com/v1", "Remove the name and password"),
+        ("https://example.com/v1?key=secret", "Remove the ?"),
+        ("https://example.com/v1#part", "Remove the ?"),
     ] {
         let refused = server("", written).unwrap_err();
         assert!(refused.starts_with(why), "{written}: {refused}");
@@ -273,6 +273,6 @@ fn ollama_is_saved_with_its_model_and_no_key() {
 
     assert_eq!(settings, Settings::new(Provider::Ollama, "", "qwen3-vl:4b"));
     assert_eq!(serde_json::to_value(&settings).unwrap()["provider"], "ollama");
-    assert_eq!(choose(""), Err("Name the model first."));
+    assert_eq!(choose(""), Err("Enter a model name."));
     assert!(Config::from_settings(&settings).is_err());
 }

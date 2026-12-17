@@ -47,7 +47,7 @@ describe("Companion", () => {
 
     expect(companion().dataset.awake).toBe("true");
     expect(companion().style.transform).toBe("translate3d(49.9609375vw, 49.93055555555556vh, 0)");
-    expect(caption()!.textContent).toBe("ClickDry-run: nothing was touched");
+    expect(caption()!.textContent).toBe("ClickDry-run only");
   });
 
   it("stays where it was for a step with no place", async () => {

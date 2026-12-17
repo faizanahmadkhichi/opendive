@@ -17,7 +17,7 @@ use super::{LOCKED, Wire};
 const NAMES: &[&str] = if cfg!(windows) { &["codex.exe", "codex.cmd"] } else { &["codex"] };
 
 /// What is said once Codex has ended by itself.
-const ENDED: &str = "it ended by itself. Run codex in a terminal to see why, or update it.";
+const ENDED: &str = "it closed unexpectedly. Run codex in a terminal to see why, or update it.";
 
 /// How often, and how many times, a Codex that was let go is looked at before it is made to end.
 const LEAVING: (Duration, u32) = (Duration::from_millis(100), 30);
