@@ -1,7 +1,7 @@
 import type { Offered, ProviderName } from "@/lib/desktop";
 
 /** The providers with a list of models here. Codex and Ollama list their own, and a server's model is written by hand. */
-export type KeyProvider = "openrouter" | "openai";
+export type KeyProvider = "openrouter" | "openai" | "gemini";
 
 /**
  * The models offered by name for each provider. All of them read pictures and answer over the chat API.
@@ -19,6 +19,10 @@ export const MODELS: Record<KeyProvider, Offered[]> = {
     { value: "google/gemini-4-carbon", label: "Gemini 4 Carbon" },
     { value: "google/gemini-4-hydrogen", label: "Gemini 4 Hydrogen" },
     { value: "qwen/qwen4-max", label: "Qwen4 Max" },
+  ],
+  gemini: [
+    { value: "", label: "Gemini 4 Carbon (default)" },
+    { value: "gemini-4-hydrogen", label: "Gemini 4 Hydrogen" },
   ],
   openai: [
     { value: "", label: "GPT-6.2 Sol (default)" },
