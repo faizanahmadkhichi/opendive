@@ -234,8 +234,8 @@ impl<M: Model> Agent<M> {
     /// What is said to it meanwhile is shown to the model on the next turn. The commands the
     /// model had already written are left: they were written without knowing of it.
     ///
-    /// When the person moves the mouse, the run waits until they have let go of it, and then
-    /// looks at the screen again: they may have changed what is on it.
+    /// When the person moves the mouse or starts typing, the run waits until they have let go
+    /// of it, and then looks at the screen again: they may have changed what is on it.
     ///
     /// When the model asks the person something, nothing is done until they have said something
     /// back. What they said is shown to the model as anything else they say is.
@@ -312,8 +312,8 @@ impl<M: Model> Agent<M> {
                     results.push(format!("{line} (not carried out: the person said something new first)"));
                     break;
                 }
-                if self.give_way(session, &mut left, &mut on)? {
-                    results.push(format!("{line} (not carried out: the person used the mouse first)"));
+                if let Some(why) = self.give_way(session, &mut left, &mut on)? {
+                    results.push(format!("{line} (not carried out: {why})"));
                     break;
                 }
                 // `done` or `ask` after other commands was written before their effect could be
@@ -444,7 +444,7 @@ impl<M> Agent<M> {
             let back = session.give_back();
             (self.pause)(GLANCE);
             let now = session.pointer()?;
-            let rests = now == at;
+            let rests = now == at && !session.typing()?;
             at = now;
             // The yes was to this, and to nothing that came in its place.
             if back && rests && session.weigh(line)?.as_ref() == Some(&danger) {
@@ -466,21 +466,25 @@ impl<M> Agent<M> {
         }
     }
 
-    /// Waits while the person has the mouse: the pointer is not where the run left it. The wait
-    /// ends once the pointer has lain still for a second, or the run is asked to stop. True when
-    /// there was anything to wait for.
+    /// Waits while the person has taken over: the pointer is not where the run left it, or a
+    /// key is held down, which between commands can only be theirs. The wait ends once the
+    /// pointer has lain still and no key has been down for a second, or the run is asked to
+    /// stop. Why it waited, when there was anything to wait for. In dry-run nothing is the
+    /// run's to give way with, so it never waits.
     fn give_way<S: Screen, I: Input>(
         &mut self,
         session: &mut Session<S, I>,
         left: &mut Option<Point>,
         on: &mut impl FnMut(Event<'_>),
-    ) -> Result<bool, Error> {
-        let Some(was) = *left else {
-            return Ok(false);
-        };
+    ) -> Result<Option<&'static str>, Error> {
+        if session.mode() != Mode::Drive {
+            return Ok(None);
+        }
         let mut at = session.pointer()?;
-        if (at.x - was.x).abs() <= SHIVER && (at.y - was.y).abs() <= SHIVER {
-            return Ok(false);
+        let mouse = left.is_some_and(|was| (at.x - was.x).abs() > SHIVER || (at.y - was.y).abs() > SHIVER);
+        let typing = session.typing()?;
+        if !mouse && !typing {
+            return Ok(None);
         }
         // The pointer is the person's from here on, until the run next puts it somewhere.
         *left = None;
@@ -489,14 +493,20 @@ impl<M> Agent<M> {
         while rests < AT_REST && !self.stop.asked() {
             (self.pause)(GLANCE);
             let now = session.pointer()?;
-            if now == at {
+            // A person typing lets each key up between letters, so one glance with no key
+            // down proves nothing: a whole second of them does.
+            if now == at && !session.typing()? {
                 rests += 1;
             } else {
                 rests = 0;
                 at = now;
             }
         }
-        Ok(true)
+        Ok(Some(if mouse {
+            "the person used the mouse first"
+        } else {
+            "the person started typing first"
+        }))
     }
 }
 
