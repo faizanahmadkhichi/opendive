@@ -47,7 +47,7 @@ export type Ending = { reason: "done"; summary: string } | { reason: "shown" } |
  * The providers the app can be set up for from its own settings. "chatgpt" is a ChatGPT subscription and "ollama"
  * the models on this computer, which have no key. "server" is any other server that speaks the same chat API.
  */
-export type ProviderName = "openrouter" | "openai" | "chatgpt" | "ollama" | "server";
+export type ProviderName = "openrouter" | "openai" | "gemini" | "chatgpt" | "ollama" | "server";
 
 /** A model to choose: what it is called in a request, and what a person calls it. */
 export type Offered = { value: string; label: string };
