@@ -23,7 +23,8 @@ say, both on your own computer. Your voice, your screen and your goals never lea
 - [x] Opens apps, folders and websites by name
 - [x] Waits for your Yes before it sends, buys, deletes, installs or closes something
 - [x] Change your mind while it works
-- [x] Waits while you move the mouse
+- [x] Waits while you move the mouse or type
+- [x] Every display, as one desktop
 - [x] Dry-run, to only see where it would act
 - [x] Ctrl+Shift+Space or the tray icon to call it, Esc to stop it
 - [x] Shows what a goal cost, in dollars or tokens, when the provider says
@@ -67,7 +68,7 @@ pnpm --dir app tauri dev
 - The app starts in **Drive**. Pick **Dry-run** first if you only want to see what it would do.
 - The microphone, also Ctrl+Space while the window is in front, listens until you press it again. In Drive, anything
   it hears can start real clicks: close it when you talk to someone else.
-- Only the mouse makes it wait. Typing on the keyboard is not noticed yet.
+- Moving the mouse or holding a key down makes it wait until you have let go for a second. A key tapped and let go between its looks can be missed.
 - Hiding the window ends nothing. Closing it quits opendive.
 - A goal ends when the model says it is done, after 25 turns, or when you stop it.
 - You can write a [command](#commands) yourself, which is done without asking. In Dry-run, click
@@ -96,7 +97,7 @@ The gear at the top has this too, with the shortcut and the log.
 | Ollama | None | Stay on your computer | Written down on your computer |
 | Server | If it wants one | To its address | To its address, if it takes speech. If not, written down on your computer |
 
-- Each turn sends your goal, what was done so far and a picture of your main display.
+- Each turn sends your goal, what was done so far and a picture of your whole desktop, every display in its place.
 - On Windows it also sends the names and places of the controls in the front window, such as buttons, fields and list
   items. What is written in a field is not read, but the picture shows whatever you can see.
 - Of the microphone, only what was said is used, not the quiet between. A loud noise may be taken for speech. No sound is kept.
