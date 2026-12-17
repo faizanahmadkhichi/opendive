@@ -4,6 +4,7 @@
 //! cargo run -p opendive-platform --example probe -- displays
 //! cargo run -p opendive-platform --example probe -- shot screen.png [max width]
 //! cargo run -p opendive-platform --example probe -- pointer                 # where the pointer is
+//! cargo run -p opendive-platform --example probe -- typing [seconds]        # whether a key is held down
 //! cargo run -p opendive-platform --example probe -- act "move 640 360"      # dry-run
 //! cargo run -p opendive-platform --example probe -- drive "click 640 360"   # really clicks
 //! cargo run -p opendive-platform --example probe -- controls [seconds]      # of the window in front
@@ -12,7 +13,8 @@
 //! cargo run -p opendive-platform --example probe -- hear speech.wav [seconds]
 //! ```
 //!
-//! `act` and `drive` point at places on a 1280-wide picture of the main display, or at a control by its
+//! `act` and `drive` point at places on a picture of the whole desktop, 1280 wide for each
+//! display, or at a control by its
 //! number: `drive "click #12"`.
 //! `controls` waits for the seconds first, to bring a window in front.
 
@@ -62,6 +64,15 @@ fn run(args: &[&str]) -> Result<(), String> {
             println!("{}×{} in {} ms, saved to {path}", size.width, size.height, took.as_millis());
         }
         ["pointer"] => println!("{:?}", session.pointer().map_err(|error| error.to_string())?),
+        ["typing", rest @ ..] => {
+            let seconds: u64 = rest
+                .first()
+                .map_or(Ok(0), |seconds| seconds.parse())
+                .map_err(|_| "The seconds must be a number.")?;
+            // Time to hold a key down and see it noticed.
+            thread::sleep(Duration::from_secs(seconds));
+            println!("{}", session.typing().map_err(|error| error.to_string())?);
+        }
         ["controls", rest @ ..] => {
             let seconds: u64 = rest
                 .first()
